@@ -244,9 +244,19 @@ const TEXT={
   /* ===== 시스템 창 ===== */
   ed_t_system:'시스템 창', ed_sys_head:'시스템 · {제목}', ed_sys_body:'내용 없음',
   ed_f_sys_title:'제목 (예: 돌발 퀘스트)', ed_f_sys_body:'내용',
-  ed_sys_syntax:'줄 맨 앞에 "- " → 목록 · **글자** → 강조 · 빈 줄은 무시',
+  ed_sys_syntax:'줄 맨 앞에 "- " → 목록 · **글자** → 강조 · 빈 줄은 무시 · 장이 여러 개면 플레이 화면에서 옆으로 넘겨 봄 (넘기는 건 각자 화면에서만)',
   ed_f_sys_to:'보이는 사람', ed_sys_both:'두 사람 모두', ed_sys_only:'{역할}에게만',
   ed_sys_tip:'지나가는 순간 기록에 시스템 창 카드로 남음 · 역할을 지정하면 그 역할 화면에만 보임(화면에서만 숨김)',
   ed_e_sys_empty:'시스템 창 제목과 내용이 둘 다 비어 있음', ed_e_sys_roles:'역할 지정 시스템 창은 역할 분담이 켜진 시나리오에서만',
   sys_label:'SYSTEM', sys_label_mine:'SYSTEM · 나에게만',
+  /* ===== 미션 · 시스템 창 여러 장 ===== */
+  ed_t_mission:'미션', ed_mission_head:'미션 · {이름}', ed_mission_body:'미션 내용 없음',
+  ed_f_mission_name:'미션 이름', ed_f_mission_goal:'상황 · 지향점 (비워도 됨)', ed_f_mission:'미션 내용',
+  ed_mission_tip:'두 사람이 모두 "미션 완료"를 누르면 다음으로 · 진행 방식은 장면과 같음 · 기록과 서랍에 시스템 창 모양으로 보임',
+  ed_e_mission:'"{장면}" 미션 내용 비어 있음',
+  ed_sys_page:'{번호} / {수}장', ed_sys_pages:'{수}장', ed_pg_add:'+ 장 추가', ed_pg_up:'앞으로', ed_pg_down:'뒤로',
+  ed_e_sys_many:'시스템 창은 10장까지', ed_w_sys_blank:'빈 장이 있음 · 빈 장은 플레이에서 빠짐',
+  mission_label:'MISSION', mis_on:'미션 완료', mis_off:'진행 중', sum_meta_mission:' · 미션',
+  hint_mission:'두 사람 모두 미션 완료를 누르면 다음으로 · 다시 누르면 취소', log_done:'미션 완료 · {미션}',
+  sys_prev:'이전 장', sys_next:'다음 장',
 };

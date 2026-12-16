@@ -4,33 +4,37 @@
    - scene:  name, goal, next
    - check:  name, goal, target, okText, okNext, noText, noNext
    - choice: name, goal, opts:[{label, next}] (2~4)
+   - mission: name, goal(상황), body(미션 내용 · 시스템 창 문법), next   ※ 진행은 장면과 같음 (둘 다 '미션 완료')
    지나가는 노드(바로 다음으로 넘어감)
    - clue:   name(단서 이름), text(얻을 때 문구), next
    - clueIf: clue(단서 이름 또는 판정 결과 키), yes, no
    - random: outs:[id, id, …] (2~4)
    - secret: text0(역할 1에게), text1(역할 2에게), next   ※ 역할 분담이 켜진 시나리오에서만
-   - system: title, body('- '로 시작하는 줄은 목록, **글자**는 강조), to('both' | 0 | 1), next
+   - system: pages:[{title, body}] (1~10장 · 예전 형식 title/body도 읽음), to('both' | 0 | 1), next
+             본문 문법: '- '로 시작하는 줄은 목록, **글자**는 강조
    시나리오 설정: roles:[역할 1 이름, 역할 2 이름] (없으면 역할 분담 없음)
    그 밖
    - start: next · end: name(엔딩 이름) · memo: text                          */
 (function () {
   'use strict';
-  const TYPES = ['start', 'scene', 'check', 'choice', 'clue', 'clueIf', 'random', 'secret', 'system', 'end', 'memo'];
-  const COLOR = { start: 'var(--p2)', scene: 'var(--p1)', check: 'var(--p0)', choice: 'var(--p5)', clue: 'var(--p4)', clueIf: 'var(--p4)', random: 'var(--p3)', secret: 'var(--p2)', system: 'var(--p4)', end: 'var(--p3)', memo: 'var(--mute)' };
-  const WIDTH = { start: 120, scene: 200, check: 210, choice: 220, clue: 180, clueIf: 190, random: 170, secret: 200, system: 210, end: 180, memo: 210 };
+  const TYPES = ['start', 'scene', 'check', 'choice', 'mission', 'clue', 'clueIf', 'random', 'secret', 'system', 'end', 'memo'];
+  const COLOR = { start: 'var(--p2)', scene: 'var(--p1)', check: 'var(--p0)', choice: 'var(--p5)', mission: 'var(--p4)', clue: 'var(--p4)', clueIf: 'var(--p4)', random: 'var(--p3)', secret: 'var(--p2)', system: 'var(--p4)', end: 'var(--p3)', memo: 'var(--mute)' };
+  const WIDTH = { start: 120, scene: 200, check: 210, choice: 220, mission: 210, clue: 180, clueIf: 190, random: 170, secret: 200, system: 210, end: 180, memo: 210 };
   const FUTURE = [];
   const nid = () => 'n' + Math.random().toString(36).slice(2, 9);
-  const STOP = new Set(['scene', 'check', 'choice']), PASS = new Set(['clue', 'clueIf', 'random', 'secret', 'system']);
+  const STOP = new Set(['scene', 'check', 'choice', 'mission']), PASS = new Set(['clue', 'clueIf', 'random', 'secret', 'system']);
   const isStop = n => !!n && STOP.has(n.t);
   const hasIn = n => !!n && n.t !== 'start' && n.t !== 'memo';
   const isScene = isStop;
   const clone = v => JSON.parse(JSON.stringify(v));
   const chkKey = (id, ok) => `chk:${id}:${ok ? 'ok' : 'no'}`;
+  /* 시스템 창의 장 목록 (예전 형식: title/body 한 장) */
+  const sysPages = n => (Array.isArray(n.pages) && n.pages.length ? n.pages : [{ title: n.title || '', body: n.body || '' }]);
 
   /* 노드의 출구(연결점) */
   function outKeys(n) {
     switch (n.t) {
-      case 'start': case 'scene': case 'clue': case 'secret': case 'system': return ['next'];
+      case 'start': case 'scene': case 'mission': case 'clue': case 'secret': case 'system': return ['next'];
       case 'check': return ['okNext', 'noNext'];
       case 'clueIf': return ['yes', 'no'];
       case 'choice': return (n.opts || []).map((_, i) => 'opt' + i);
@@ -87,7 +91,7 @@
       if (n.t === 'end') return { end: true, endName: (n.name || '').trim(), gained, secrets, events, clues: [...have] };
       if (STOP.has(n.t)) return { end: false, stop: id, gained, secrets, events, clues: [...have] };
       if (n.t === 'secret') { [0, 1].forEach(r => { const tx = (n['text' + r] || '').trim(); if (tx) { secrets.push({ role: r, text: tx }); events.push({ k: 'secret', role: r, text: tx }); } }); id = n.next; continue; }
-      if (n.t === 'system') { const ti = (n.title || '').trim(), bo = (n.body || '').trim(); if (ti || bo) events.push({ k: 'system', title: ti, body: bo, role: n.to === 0 || n.to === 1 ? n.to : null }); id = n.next; continue; }
+      if (n.t === 'system') { const pg = sysPages(n).map(x => ({ title: (x.title || '').trim(), body: (x.body || '').trim() })).filter(x => x.title || x.body).slice(0, 10); if (pg.length) events.push({ k: 'system', pages: pg, role: n.to === 0 || n.to === 1 ? n.to : null }); id = n.next; continue; }
       if (n.t === 'clue') { const nm = (n.name || '').trim(); if (nm && !have.has(nm)) { have.add(nm); gained.push({ name: nm, text: n.text || '' }); events.push({ k: 'clue', name: nm, text: n.text || '' }); } id = n.next; }
       else if (n.t === 'clueIf') id = have.has(n.clue) ? n.yes : n.no;
       else if (n.t === 'random') { const o = (n.outs || []).filter(Boolean); id = o.length ? o[Math.floor(rnd() * o.length)] : ''; }
@@ -101,7 +105,7 @@
     if (ps.roles.length) g['^'] = { k: 'r', c: 0, to: reach(N, ps.startPtr) };
     ps.scenes.forEach(s => {
       const n = N[s.id];
-      if (n.t === 'scene') g[s.id] = { k: 's', c: 0, to: reach(N, n.next) };
+      if (n.t === 'scene' || n.t === 'mission') g[s.id] = { k: 's', c: 0, to: reach(N, n.next) };
       else if (n.t === 'check') g[s.id] = { k: 'c', c: s.check.target, ok: reach(N, n.okNext), no: reach(N, n.noNext) };
       else { const opt = {}; (n.opts || []).forEach((o, i) => { opt[String(i)] = reach(N, o.next); }); g[s.id] = { k: 'q', c: 0, n: (n.opts || []).length, opt }; }
     });
@@ -124,12 +128,13 @@
       if (n.t === 'clue') { if (!(n.name || '').trim()) add(id, t('ed_e_clue'), true); if (!linked(n, 'next')) add(id, t('ed_w_pass_open', { 노드: t('ed_t_clue') }), false); }
       if (n.t === 'clueIf') { if (!n.clue) add(id, t('ed_e_clueif'), true); if (!linked(n, 'yes') || !linked(n, 'no')) add(id, t('ed_w_pass_open', { 노드: t('ed_t_clueIf') }), false); }
       if (n.t === 'secret') { if (!roles.length) add(id, t('ed_e_secret_roles'), true); else if (!(n.text0 || '').trim() && !(n.text1 || '').trim()) add(id, t('ed_e_secret_empty'), true); if (!linked(n, 'next')) add(id, t('ed_w_pass_open', { 노드: t('ed_t_secret') }), false); }
-      if (n.t === 'system') { if (!(n.title || '').trim() && !(n.body || '').trim()) add(id, t('ed_e_sys_empty'), true); if ((n.to === 0 || n.to === 1) && !roles.length) add(id, t('ed_e_sys_roles'), true); if (!linked(n, 'next')) add(id, t('ed_w_pass_open', { 노드: t('ed_t_system') }), false); }
+      if (n.t === 'system') { const pg = sysPages(n); if (pg.every(x => !(x.title || '').trim() && !(x.body || '').trim())) add(id, t('ed_e_sys_empty'), true); else if (pg.some(x => !(x.title || '').trim() && !(x.body || '').trim())) add(id, t('ed_w_sys_blank'), false); if (pg.length > 10) add(id, t('ed_e_sys_many'), true); if ((n.to === 0 || n.to === 1) && !roles.length) add(id, t('ed_e_sys_roles'), true); if (!linked(n, 'next')) add(id, t('ed_w_pass_open', { 노드: t('ed_t_system') }), false); }
       if (n.t === 'random') { const o = n.outs || []; if (o.length < 2) add(id, t('ed_e_random'), true); if (o.some(x => !N[x])) add(id, t('ed_w_pass_open', { 노드: t('ed_t_random') }), false); }
       if (!isStop(n)) return;
       const name = (n.name || '').trim();
       if (!name) add(id, t('ed_e_name'), true);
-      if (!(n.goal || '').trim()) add(id, t('ed_e_goal', { 장면: nm(n) }), true);
+      if (n.t === 'mission') { if (!(n.body || '').trim()) add(id, t('ed_e_mission', { 장면: nm(n) }), true); }
+      else if (!(n.goal || '').trim()) add(id, t('ed_e_goal', { 장면: nm(n) }), true);
       if (n.t === 'check') {
         const tg = Number(n.target);
         if (!(Number.isInteger(tg) && tg >= 1 && tg <= 20)) add(id, t('ed_e_target', { 장면: nm(n) }), true);
@@ -143,7 +148,7 @@
         scenes.push({ id, kind: 'choice', name, goal: n.goal || '', next: '', check: null, ok: null, no: null, opts: o.map((x, i) => ({ label: (x.label || '').trim(), next: linked(n, 'opt' + i) })) });
       } else {
         if (!linked(n, 'next')) add(id, t('ed_w_open', { 장면: nm(n) }), false);
-        scenes.push({ id, kind: 'scene', name, goal: n.goal || '', next: linked(n, 'next'), check: null, ok: null, no: null });
+        scenes.push({ id, kind: n.t === 'mission' ? 'mission' : 'scene', name, goal: n.goal || '', body: n.t === 'mission' ? (n.body || '') : '', next: linked(n, 'next'), check: null, ok: null, no: null });
       }
     });
     const starts = ids.filter(id => N[id].t === 'start');
@@ -294,6 +299,8 @@
 .ed-ins .num{width:64px;text-align:center;font-weight:700}
 .ed-ins select{width:100%;min-height:36px;font-size:13px}
 .ed-ins .optrow{display:flex;gap:6px;align-items:center}
+.ed-ins .pgbox{display:grid;gap:8px;padding:10px;border:1px solid var(--line);border-radius:10px}
+.ed-ins .pgbox .acts button{min-height:26px;width:28px;padding:0}
 .ed-ins .optrow input{flex:1;font-size:14px}
 .ed-ins .optrow button{min-height:30px;width:30px;padding:0;flex:none}
 .ed-ins .line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--ink)}
@@ -388,8 +395,9 @@
     /* -------- 그리기 */
     const nameOf = id => { const n = N()[id]; if (!n) return ''; if (n.t === 'end') return n.name ? t('ed_end_named', { 엔딩: n.name }) : t('ed_t_end');
       if (n.t === 'clue') return n.name ? t('ed_clue_head', { 단서: n.name }) : t('ed_t_clue');
-      if (n.t === 'system') return n.title ? t('ed_sys_head', { 제목: n.title }) : t('ed_t_system');
+      if (n.t === 'system') { const f = sysPages(n)[0]; return f.title ? t('ed_sys_head', { 제목: f.title }) : t('ed_t_system'); }
       if (n.t === 'clueIf' || n.t === 'random' || n.t === 'secret') return t('ed_t_' + n.t);
+      if (n.t === 'mission') return n.name ? t('ed_mission_head', { 이름: n.name }) : t('ed_t_mission');
       return n.name || t('ed_t_' + n.t); };
     const muteKey = k => k === 'noNext' || k === 'no';
     const roleNames = () => { const r = data.roles || []; return [r[0] || t('ed_role_n', { 번호: 1 }), r[1] || t('ed_role_n', { 번호: 2 })]; };
@@ -408,10 +416,11 @@
       else if (n.t === 'clueIf') body = `<div class="ed-b" style="-webkit-line-clamp:2">${n.clue ? esc(clueLabel(N(), n.clue, t)) : tH('ed_clueif_pick')}</div>${row('yes', tH('ed_yes'))}${row('no', tH('ed_no'), 'var(--mute)')}<div style="height:6px"></div>`;
       else if (n.t === 'random') body = `<div class="ed-b">${tH('ed_random_body', { 수: (n.outs || []).length })}</div>${(n.outs || []).map((_, i) => row('rnd' + i, tH('ed_rnd_n', { 번호: i + 1 }))).join('')}<div style="height:6px"></div>`;
       else if (n.t === 'secret') { const rl = roleNames(); body = `<div class="ed-b" style="-webkit-line-clamp:4">${[0, 1].map(r => (n['text' + r] || '').trim() ? `<b style="color:var(--ink)">${esc(rl[r])}</b> ${esc(n['text' + r])}` : '').filter(Boolean).join('<br>') || tH('ed_secret_body')}</div>`; }
-      else if (n.t === 'system') { const rl = roleNames(), who = n.to === 0 || n.to === 1 ? rl[n.to] : t('ed_sys_both'); body = `<div class="ed-b" style="-webkit-line-clamp:4"><span style="color:var(--ink)">${esc(who)}</span> · ${esc((n.body || '').replace(/\*\*/g, '')) || tH('ed_sys_body')}</div>`; }
+      else if (n.t === 'system') { const rl = roleNames(), who = n.to === 0 || n.to === 1 ? rl[n.to] : t('ed_sys_both'), pg = sysPages(n); body = `<div class="ed-b" style="-webkit-line-clamp:4"><span style="color:var(--ink)">${esc(who)}${pg.length > 1 ? ' · ' + tH('ed_sys_pages', { 수: pg.length }) : ''}</span> · ${esc((pg[0].body || '').replace(/\*\*/g, '')) || tH('ed_sys_body')}</div>`; }
+      else if (n.t === 'mission') body = `<div class="ed-b" style="-webkit-line-clamp:4">${esc((n.body || '').replace(/\*\*/g, '')) || tH('ed_mission_body')}</div>`;
       else if (n.t === 'end') body = `<div class="ed-b">${tH(n.name ? 'ed_end_note' : 'ed_end_default')}</div>`;
       else if (n.t === 'memo') body = `<div class="ed-b">${esc(n.text || '')}</div>`;
-      if (n.t === 'start' || n.t === 'scene' || n.t === 'clue' || n.t === 'secret' || n.t === 'system') head = head.replace(/<\/div>$/, `${out('next')}</div>`);
+      if (n.t === 'start' || n.t === 'scene' || n.t === 'mission' || n.t === 'clue' || n.t === 'secret' || n.t === 'system') head = head.replace(/<\/div>$/, `${out('next')}</div>`);
       const sp = isPicked(id);
       return `<div class="ed-n ${n.t}${sp ? ' sel' : ''}" data-id="${esc(id)}" style="left:${n.x}px;top:${n.y}px;width:${WIDTH[n.t]}px">${inPin}${head}${body}</div>`;
     }
@@ -449,7 +458,7 @@
     }
     function renderPal() {
       q('.ed-pal').innerHTML = `<div class="ed-lab" style="margin-bottom:2px">${tH('ed_pal')}</div>` +
-        [['ed_pal_stop', ['scene', 'check', 'choice']], ['ed_pal_pass', ['system', 'clue', 'clueIf', 'random', 'secret']], ['ed_pal_etc', ['start', 'end', 'memo']]].map(([lab, ks], gi) =>
+        [['ed_pal_stop', ['scene', 'check', 'choice', 'mission']], ['ed_pal_pass', ['system', 'clue', 'clueIf', 'random', 'secret']], ['ed_pal_etc', ['start', 'end', 'memo']]].map(([lab, ks], gi) =>
           `<div class="ed-lab" style="margin-top:${gi ? 10 : 0}px">${tH(lab)}</div>` + ks.map(k => `<div class="ed-item" data-add="${k}"><span class="ed-dot" style="background:${COLOR[k]}"></span>${tH('ed_t_' + k)}</div>`).join('')).join('') +
         (FUTURE.length ? `<div class="ed-lab" style="margin-top:14px">${tH('ed_pal_next')}</div>` : '') +
         FUTURE.map(([k, c]) => `<div class="ed-item fut"><span class="ed-dot" style="background:${c}"></span>${tH(k)}</div>`).join('');
@@ -495,7 +504,7 @@ ${ro ? [0, 1].map(i => `<label>${tH('ed_role_n', { 번호: i + 1 })}<input data-
       const id = sel.id, n = N()[id], c = COLOR[n.t];
       let h = `<h4><span class="ed-dot" style="background:${c}"></span>${tH('ed_t_' + n.t)}<span class="acts">${n.t === 'start' ? '' : `<button data-act="dup">${tH('ed_dup')}</button>`}<button data-act="del">${tH('del')}</button></span></h4>`;
       if (n.t === 'start') h += `<p class="mute" style="margin:0">${tH('ed_start_tip')}</p>${linkLine(t('ed_l_next'), id, 'next')}`;
-      if (n.t === 'scene' || n.t === 'check' || n.t === 'choice') h += `<label>${tH('ed_f_name')}<input class="big" data-f="name" maxlength="40" value="${esc(n.name || '')}"></label>`;
+      if (n.t === 'scene' || n.t === 'check' || n.t === 'choice' || n.t === 'mission') h += `<label>${tH(n.t === 'mission' ? 'ed_f_mission_name' : 'ed_f_name')}<input class="big" data-f="name" maxlength="40" value="${esc(n.name || '')}"></label>`;
       if (n.t === 'check') { const tg = Number(n.target) || 0; h += `<label>${tH('ed_f_target')}<span class="line"><span>d20</span><input class="num" type="number" min="1" max="20" data-f="target" value="${esc(String(n.target ?? ''))}"><span class="mute" data-prob>${tg >= 1 && tg <= 20 ? tH('ed_prob', { 목표: tg, 확률: Math.round((21 - tg) * 5) }) : ''}</span></span></label>`; }
       if (n.t === 'scene' || n.t === 'check' || n.t === 'choice') h += `<label>${tH(n.t === 'choice' ? 'ed_f_ask' : 'ed_f_goal')}<textarea data-f="goal" rows="5">${esc(n.goal || '')}</textarea></label>`;
       if (n.t === 'scene') h += linkLine(t('ed_l_next'), id, 'next');
@@ -517,11 +526,16 @@ ${ro ? [0, 1].map(i => `<label>${tH('ed_role_n', { 번호: i + 1 })}<input data-
       }
       if (n.t === 'system') {
         const rl = roleNames(), ro = (data.roles || []).length > 0, to = n.to === 0 || n.to === 1 ? String(n.to) : 'both';
-        h += `<label>${tH('ed_f_sys_title')}<input class="big" data-f="title" maxlength="30" value="${esc(n.title || '')}"></label>`;
-        h += `<label>${tH('ed_f_sys_body')}<textarea data-f="body" rows="7">${esc(n.body || '')}</textarea></label><p class="mute" style="margin:0">${tH('ed_sys_syntax')}</p>`;
+        const pg = sysPages(n);
+        h += pg.map((x, i) => `<div class="pgbox"><div class="line"><b style="font-weight:600">${tH('ed_sys_page', { 번호: i + 1, 수: pg.length })}</b><span class="acts">${i > 0 ? `<button data-pgmv="${i}:-1" aria-label="${tH('ed_pg_up')}">↑</button>` : ''}${i < pg.length - 1 ? `<button data-pgmv="${i}:1" aria-label="${tH('ed_pg_down')}">↓</button>` : ''}${pg.length > 1 ? `<button data-pgdel="${i}" aria-label="${tH('del')}">×</button>` : ''}</span></div>
+<label>${tH('ed_f_sys_title')}<input data-pt="${i}" maxlength="30" value="${esc(x.title || '')}"></label>
+<label>${tH('ed_f_sys_body')}<textarea data-pb="${i}" rows="5">${esc(x.body || '')}</textarea></label></div>`).join('');
+        if (pg.length < 10) h += `<div><button data-pgadd>${tH('ed_pg_add')}</button></div>`;
+        h += `<p class="mute" style="margin:0">${tH('ed_sys_syntax')}</p>`;
         if (ro || to !== 'both') h += `<label>${tH('ed_f_sys_to')}<select data-f="to"><option value="both"${to === 'both' ? ' selected' : ''}>${tH('ed_sys_both')}</option>${[0, 1].map(r => `<option value="${r}"${to === String(r) ? ' selected' : ''}>${tH('ed_sys_only', { 역할: esc(rl[r]) })}</option>`).join('')}</select></label>`;
         h += `${linkLine(t('ed_l_next'), id, 'next')}<p class="mute" style="margin:0">${tH('ed_sys_tip')}</p>`;
       }
+      if (n.t === 'mission') h += `<label>${tH('ed_f_mission_goal')}<textarea data-f="goal" rows="3">${esc(n.goal || '')}</textarea></label><label>${tH('ed_f_mission')}<textarea data-f="body" rows="6">${esc(n.body || '')}</textarea></label><p class="mute" style="margin:0">${tH('ed_sys_syntax')}</p>${linkLine(t('ed_l_next'), id, 'next')}<p class="mute" style="margin:0">${tH('ed_mission_tip')}</p>`;
       if (n.t === 'secret') {
         const rl = roleNames();
         h += (data.roles || []).length ? '' : `<p class="mute" style="margin:0;color:var(--hot)">${tH('ed_secret_noroles')}</p>`;
@@ -553,7 +567,8 @@ ${ro ? [0, 1].map(i => `<label>${tH('ed_role_n', { 번호: i + 1 })}<input data-
       if (type === 'clueIf') Object.assign(n, { clue: '', yes: '', no: '' });
       if (type === 'random') n.outs = ['', ''];
       if (type === 'secret') Object.assign(n, { text0: '', text1: '', next: '' });
-      if (type === 'system') Object.assign(n, { title: '', body: '', to: 'both', next: '' });
+      if (type === 'system') Object.assign(n, { pages: [{ title: '', body: '' }], to: 'both', next: '' });
+      if (type === 'mission') Object.assign(n, { name: t('ed_t_mission'), goal: '', body: '', next: '' });
       if (type === 'end') n.name = '';
       if (type === 'memo') n.text = '';
       if (type === 'start') n.next = '';
@@ -706,7 +721,7 @@ ${ro ? [0, 1].map(i => `<label>${tH('ed_role_n', { 번호: i + 1 })}<input data-
       quickClose(); const r = cv.getBoundingClientRect();
       const el = document.createElement('div'); el.className = 'ed-quick';
       el.style.left = Math.min(e.clientX - r.left, r.width - 170) + 'px'; el.style.top = Math.min(e.clientY - r.top, r.height - 150) + 'px';
-      el.innerHTML = `<div class="ed-lab" style="padding:4px 8px">${tH('ed_quick')}</div>` + ['scene', 'check', 'choice', 'system', 'clue', 'clueIf', 'random', 'secret', 'end'].map(k => `<button data-q="${k}"><span class="ed-dot" style="background:${COLOR[k]}"></span>${tH('ed_t_' + k)}</button>`).join('');
+      el.innerHTML = `<div class="ed-lab" style="padding:4px 8px">${tH('ed_quick')}</div>` + ['scene', 'check', 'choice', 'mission', 'system', 'clue', 'clueIf', 'random', 'secret', 'end'].map(k => `<button data-q="${k}"><span class="ed-dot" style="background:${COLOR[k]}"></span>${tH('ed_t_' + k)}</button>`).join('');
       cv.appendChild(el); quick = { el, d, p };
       renderWires(wirePath(d.from, p));
     }
@@ -750,7 +765,7 @@ ${ro ? [0, 1].map(i => `<label>${tH('ed_role_n', { 번호: i + 1 })}<input data-
     });
 
     /* 오른쪽 칸 */
-    ins.addEventListener('focusin', e => { if (e.target.matches('[data-f],[data-opt],[data-role]')) fieldSnapped = false; });
+    ins.addEventListener('focusin', e => { if (e.target.matches('[data-f],[data-opt],[data-role],[data-pt],[data-pb]')) fieldSnapped = false; });
     ins.addEventListener('input', e => {
       if (e.target.matches('[data-roles-on]')) {
         snap(); data.roles = e.target.checked ? [t('ed_role_n', { 번호: 1 }), t('ed_role_n', { 번호: 2 })] : []; changed(true); renderIns(); return;
@@ -759,6 +774,14 @@ ${ro ? [0, 1].map(i => `<label>${tH('ed_role_n', { 번호: i + 1 })}<input data-
         if (!fieldSnapped) { snap(); fieldSnapped = true; }
         data.roles[+e.target.dataset.role] = e.target.value; check = compile(data, t); renderNodes(); renderState();
         const ov = ins.querySelector('.ov-iss'); if (ov) ov.innerHTML = issuesHTML();
+        clearTimeout(draftT); draftT = setTimeout(() => changed(false), 400); return;
+      }
+      if ((e.target.dataset.pt != null || e.target.dataset.pb != null) && sel && sel.type === 'node') {
+        if (!fieldSnapped) { snap(); fieldSnapped = true; }
+        const n = N()[sel.id]; if (!Array.isArray(n.pages) || !n.pages.length) { n.pages = sysPages(n).map(x => ({ ...x })); delete n.title; delete n.body; }
+        const i = +(e.target.dataset.pt ?? e.target.dataset.pb); n.pages[i][e.target.dataset.pt != null ? 'title' : 'body'] = e.target.value;
+        check = compile(data, t); rerenderNode(sel.id); renderWires(); renderState();
+        const iw = ins.querySelector('.iss-wrap'); if (iw) iw.innerHTML = nodeIssues(sel.id);
         clearTimeout(draftT); draftT = setTimeout(() => changed(false), 400); return;
       }
       if (e.target.dataset.opt != null && sel && sel.type === 'node') {
@@ -786,6 +809,10 @@ ${ro ? [0, 1].map(i => `<label>${tH('ed_role_n', { 번호: i + 1 })}<input data-
         const n = N()[sel.id];
         if (e.target.closest('[data-optadd]') && n.opts.length < 4) { snap(); n.opts.push({ label: t('ed_opt_n', { 번호: n.opts.length + 1 }), next: '' }); changed(true); renderIns(); }
         const od = e.target.closest('[data-optdel]'); if (od && n.opts.length > 2) { snap(); n.opts.splice(+od.dataset.optdel, 1); changed(true); renderIns(); }
+        const pgFix = () => { if (!Array.isArray(n.pages) || !n.pages.length) { n.pages = sysPages(n).map(x => ({ ...x })); delete n.title; delete n.body; } };
+        if (e.target.closest('[data-pgadd]')) { snap(); pgFix(); if (n.pages.length < 10) n.pages.push({ title: '', body: '' }); changed(true); renderIns(); }
+        const pd = e.target.closest('[data-pgdel]'); if (pd) { snap(); pgFix(); if (n.pages.length > 1) n.pages.splice(+pd.dataset.pgdel, 1); changed(true); renderIns(); }
+        const pm = e.target.closest('[data-pgmv]'); if (pm) { const [i, d] = pm.dataset.pgmv.split(':').map(Number); snap(); pgFix(); const j = i + d; if (j >= 0 && j < n.pages.length) { [n.pages[i], n.pages[j]] = [n.pages[j], n.pages[i]]; } changed(true); renderIns(); }
         if (e.target.closest('[data-rndadd]') && n.outs.length < 4) { snap(); n.outs.push(''); changed(true); renderIns(); }
         if (e.target.closest('[data-rnddel]') && n.outs.length > 2) { snap(); n.outs.pop(); changed(true); renderIns(); }
       }
@@ -903,5 +930,5 @@ ${ro ? [0, 1].map(i => `<label>${tH('ed_role_n', { 번호: i + 1 })}<input data-
     return { load, refresh, isDirty: dirty, currentId: () => doc.id, fit, focus: () => root.focus({ preventScroll: true }) };
   }
 
-  window.YullEditor = { compile, fromText, blank, readSrc, create, layout, graph, walk, reach, chkKey, clueLabel };
+  window.YullEditor = { compile, fromText, blank, readSrc, create, layout, graph, walk, reach, chkKey, clueLabel, sysPages };
 })();

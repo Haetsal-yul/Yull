@@ -352,8 +352,9 @@ service cloud.firestore {
             ||
             // 장면 시작: 방을 만들 때, 또는 장면이 바뀌는 거래 안에서만
             (d().t == 'scene'
-              && d().keys().hasOnly(['t', 'id', 'node', 'name', 'goal', 'opts', 'by', 'at'])
+              && d().keys().hasOnly(['t', 'id', 'node', 'name', 'goal', 'opts', 'mission', 'by', 'at'])
               && (!('opts' in d()) || (d().opts is list && d().opts.size() <= 4))
+              && (!('mission' in d()) || fits(d().mission, 2000))
               && d().node == after().state.scene
               && fits(d().name, 40)
               && fits(d().goal, 4000)
@@ -369,10 +370,19 @@ service cloud.firestore {
               && d().name in after().state.clues
               && (!exists(roomPath()) || !(d().name in get(roomPath()).data.state.clues)))
             ||
+            // 미션 완료: 미션 장면에서 다음으로 넘어가는 거래 안에서만
+            (d().t == 'done'
+              && d().keys().hasOnly(['t', 'id', 'label', 'by', 'at'])
+              && fits(d().label, 40)
+              && exists(roomPath())
+              && (get(roomPath()).data.state.scene != after().state.scene
+                  || (after().state.ended == true && get(roomPath()).data.state.ended == false)))
+            ||
             // 시스템 창: 방을 만들 때, 또는 장면이 바뀌거나 끝나는 거래 안에서만. 역할 지정은 역할이 잠긴 뒤에만
             (d().t == 'system'
-              && d().keys().hasOnly(['t', 'id', 'title', 'body', 'role', 'by', 'at'])
+              && d().keys().hasOnly(['t', 'id', 'title', 'body', 'pages', 'role', 'by', 'at'])
               && fits(d().title, 30) && fits(d().body, 2000)
+              && (!('pages' in d()) || (d().pages is list && d().pages.size() <= 10))
               && (!('role' in d()) || ((d().role == 0 || d().role == 1)
                   && after().state.roles.A != null && after().state.roles.B != null))
               && (!exists(roomPath())

@@ -101,6 +101,18 @@ nav > button[aria-selected=true],#menuBtn.on{color:var(--ink);border-bottom:3px 
 .syswin .sb ul{margin:2px 0;padding-left:18px}
 .syswin .sb .em{color:var(--hot);font-weight:700}
 .syswin.mine .sl{color:var(--hot)}
+.syswin.mission .sl{color:var(--hot)}
+.syswin .mgoal{margin:0 0 8px;font:14px/1.7 var(--fs),serif;color:var(--mute)}
+.syswin.sm{padding:12px 14px;margin:0}
+.syswin.slides{padding-bottom:10px}
+.syswin .sv{overflow:hidden;touch-action:pan-y}
+.syswin .st{display:flex;align-items:flex-start;transition:transform .28s ease}
+.syswin .sp{flex:0 0 100%;min-width:0;box-sizing:border-box}
+.syswin .sn{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:10px}
+.syswin .sn button{min-height:36px;min-width:44px;padding:0 12px;font-size:20px;line-height:1}
+.syswin .sn .sc{font:600 12px/1 "IBM Plex Sans KR",var(--fa),sans-serif;letter-spacing:.1em;color:var(--mute);min-width:44px;text-align:center}
+.syswin hr{border:0;border-top:1px dashed var(--line);margin:12px 0}
+@media (prefers-reduced-motion:reduce){.syswin .st{transition:none}}
 .feed-opts{margin:8px 0 0;padding-left:20px;font-size:14px}
 #toast{position:fixed;left:50%;bottom:calc(var(--dh,0px) + 84px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:30;max-width:90vw;display:none}
 </style>
@@ -748,9 +760,11 @@ function av(pid,name,color,cls){
   return`<span class="av ${cls||''}" style="background:${col((p&&p.color)||color)}" aria-hidden="true">${esc([...n][0]||'?')}</span>`;
 }
 function entry(e,live){
+  if(e.t==='scene'&&e.mission!=null)return`<div class="syswin mission">${CORNERS}${sysHead(e,e.name,'mission_label')}${e.goal?`<p class="mgoal">${esc(e.goal)}</p>`:''}${sysBody(e.mission||'')}</div>`;
+  if(e.t==='done')return`<p class="sys">${tH('log_done',{미션:esc(e.label)})}</p>`;
   if(e.t==='scene')return`<div class="card scene"><div class="ic">${LANTERN}</div><div class="tx"><span class="lab">${tH(e.opts?'choice_label':'scene_label')}</span><h3>${esc(e.name)}</h3><p class="goal">${esc(e.goal)}</p>${e.opts?`<ol class="feed-opts">${e.opts.map(o=>`<li>${esc(o)}</li>`).join('')}</ol>`:''}</div>${CR}</div>`;
   if(e.t==='sys')return`<p class="sys">${esc(e.text)}</p>`;
-  if(e.t==='system')return`<div class="syswin${e.role!=null?' mine':''}"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i><div class="sh"><span class="sl">${tH(e.role!=null?'sys_label_mine':'sys_label')}</span><span class="sr"></span>${e.title?`<b>${esc(e.title)}</b>`:''}</div>${sysBody(e.body||'')}</div>`;
+  if(e.t==='system')return sysCard(e,live);
   if(e.t==='secret')return`<div class="card clue secret"><div class="ic">${LANTERN}</div><div class="tx"><span class="lab">${tH('secret_label')}</span><p class="goal">${esc(e.text)}</p></div></div>`;
   if(e.t==='pick')return`<p class="sys">${tH('log_pick',{선택:esc(e.label)})}</p>`;
   if(e.t==='duel'){const pa=(ROOM&&ROOM.players)||{},na=(pa.A&&pa.A.name)||'A',nb=(pa.B&&pa.B.name)||'B';return`<p class="sys">${tH(e.win?'log_duel':'log_duel_tie',{A:esc(na),B:esc(nb),a:Number(e.a),b:Number(e.b)})}</p>`}
@@ -786,6 +800,29 @@ function startAnims(root){
   });
 }
 
+/* 시스템 창 카드: 여러 장이면 옆으로 넘기기 (넘기는 위치는 각자 화면에서만) */
+const SLIDE=new Map();
+const sysPagesOf=e=>Array.isArray(e.pages)&&e.pages.length?e.pages:[{title:e.title||'',body:e.body||''}];
+const sysHead=(e,title,label)=>`<div class="sh"><span class="sl">${tH(label||(e.role!=null?'sys_label_mine':'sys_label'))}</span><span class="sr"></span>${title?`<b>${esc(title)}</b>`:''}</div>`;
+const CORNERS='<i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i>';
+function sysCard(e,live){
+  const pg=sysPagesOf(e),mine=e.role!=null?' mine':'';
+  if(pg.length<2)return`<div class="syswin${mine}">${CORNERS}${sysHead(e,pg[0].title)}${sysBody(pg[0].body||'')}</div>`;
+  if(!live)return`<div class="syswin${mine}">${CORNERS}${pg.map((p,i)=>`<div class="sp-static">${sysHead(e,p.title)}${sysBody(p.body||'')}${i<pg.length-1?'<hr>':''}</div>`).join('')}</div>`;
+  const i=Math.min(SLIDE.get(e.id)||0,pg.length-1);
+  return`<div class="syswin slides${mine}" data-slide="${esc(e.id)}" data-n="${pg.length}">${CORNERS}<div class="sv"><div class="st" style="transform:translateX(${-i*100}%)">${pg.map((p,k)=>`<div class="sp" aria-hidden="${k!==i}">${sysHead(e,p.title)}${sysBody(p.body||'')}</div>`).join('')}</div></div>
+    <div class="sn"><button data-sp="-1" aria-label="${tH('sys_prev')}"${i===0?' disabled':''}>‹</button><span class="sc">${i+1} / ${pg.length}</span><button data-sp="1" aria-label="${tH('sys_next')}"${i===pg.length-1?' disabled':''}>›</button></div></div>`;
+}
+function slideTo(card,d){
+  const n=+card.dataset.n,id=card.dataset.slide,i=Math.max(0,Math.min(n-1,(SLIDE.get(id)||0)+d));SLIDE.set(id,i);
+  card.querySelector('.st').style.transform=`translateX(${-i*100}%)`;card.querySelector('.sc').textContent=`${i+1} / ${n}`;
+  card.querySelectorAll('.sp').forEach((p,k)=>p.setAttribute('aria-hidden',k!==i));
+  card.querySelector('[data-sp="-1"]').disabled=i===0;card.querySelector('[data-sp="1"]').disabled=i===n-1;
+}
+let swipe=null;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-sp]');if(!b)return;const c=b.closest('[data-slide]');if(c)slideTo(c,+b.dataset.sp)});
+document.addEventListener('pointerdown',e=>{const v=e.target.closest('[data-slide] .sv');if(v)swipe={x:e.clientX,y:e.clientY,card:v.closest('[data-slide]')}});
+document.addEventListener('pointerup',e=>{if(!swipe)return;const dx=e.clientX-swipe.x,dy=e.clientY-swipe.y;if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)*1.5)slideTo(swipe.card,dx<0?1:-1);swipe=null});
 /* 시스템 창 본문: '- '로 시작하는 줄은 목록, **글자**는 강조 */
 function sysBody(text){
   const em=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b class="em">$1</b>');
@@ -800,13 +837,15 @@ const visible=(log,role)=>log.filter(e=>!(e.t==='secret'||(e.t==='system'&&e.rol
 /* 지나간 순서대로 기록 항목 만들기 (단서 · 비밀 쪽지 · 시스템 창) */
 const eventLogs=w=>w.events.map(v=>v.k==='clue'?{t:'clue',id:uid(),name:v.name.slice(0,30),text:(v.text||'').slice(0,2000)}
   :v.k==='secret'?{t:'secret',id:uid(),role:v.role,text:v.text.slice(0,2000)}
-  :{t:'system',id:uid(),title:v.title.slice(0,30),body:v.body.slice(0,2000),...(v.role===0||v.role===1?{role:v.role}:{})});
+  :{t:'system',id:uid(),title:v.pages[0].title.slice(0,30),body:v.pages[0].body.slice(0,2000),
+     ...(v.pages.length>1?{pages:v.pages.map(p=>({title:p.title.slice(0,30),body:p.body.slice(0,2000)}))}:{}),
+     ...(v.role===0||v.role===1?{role:v.role}:{})});
 /* 방 상태 바꾸기: 한 번의 거래 안에서 방 상태와 기록을 같이 씀 */
 const FRESH={A:false,B:false},NONE={A:null,B:null};
 /* 한 거래에서 쓴 기록은 시각이 같아서, 문서 이름 순서로 차례를 지킴 */
 const seqIds=logs=>{if(logs.length<2)return logs;const base=Date.now().toString(36),r=Math.random().toString(36).slice(2,6);return logs.map((e,i)=>e.t==='dice'?e:{...e,id:base+String(i).padStart(2,'0')+r})};
 async function act(fn){try{return await FBAPI.step(ROOM.id,rd=>{const res=fn(rd);if(res)res.logs=seqIds(res.logs||[]);return res})}catch(e){toast(errText(e));return null}}
-const sceneLog=sc=>({t:'scene',id:uid(),node:sc.id,name:sc.name.slice(0,40),goal:sc.goal.slice(0,4000),...(sc.kind==='choice'?{opts:sc.opts.map(o=>o.label.slice(0,60))}:{})});
+const sceneLog=sc=>({t:'scene',id:uid(),node:sc.id,name:sc.name.slice(0,40),goal:sc.goal.slice(0,4000),...(sc.kind==='choice'?{opts:sc.opts.map(o=>o.label.slice(0,60))}:{}),...(sc.kind==='mission'?{mission:(sc.body||'').slice(0,2000)}:{})});
 /* 다음 멈춤 노드까지 지나가며 단서·갈림을 처리 */
 function moveTo(rd,ptr,extra,roles){
   const ps=scen(rd.src),w=YullEditor.walk(ps.nodes,ptr,[...(rd.state.clues||[]),...(extra||[])]),rl=roles||rd.state.roles||{...NONE};
@@ -856,7 +895,8 @@ async function toggleReady(w){
     const val=!st.ready[me];if(val&&g.c&&!st.check)return null;
     if(val&&st.ready[you]){
       const n=scen(rd.src).nodes[st.scene];
-      return g.k==='c'?moveTo(rd,st.check.ok?n.okNext:n.noNext,[YullEditor.chkKey(st.scene,st.check.ok)]):moveTo(rd,n.next);
+      if(g.k==='c')return moveTo(rd,st.check.ok?n.okNext:n.noNext,[YullEditor.chkKey(st.scene,st.check.ok)]);
+      const mv=moveTo(rd,n.next);if(n.t==='mission')mv.logs.unshift({t:'done',id:uid(),label:(n.name||'').slice(0,40)});return mv;
     }
     return{state:{...st,ready:{...st.ready,[me]:val}},logs:[]};
   });
@@ -984,9 +1024,9 @@ let drawerOpen=false;
 function renderStage(){
   const s=curS(),el=$('#stage');
   if(!s){el.innerHTML='';return}
-  const gateOn=s.scene==='^',sc=gateOn?{name:t('role_stage'),goal:t('role_goal')}:(sceneOf(s)||{name:s.scene,goal:''}),idx=Math.max(1,s.log.filter(e=>e.t==='scene').length),rolling=s.check&&anim.has(s.check.id),gr=ROOM.graph&&ROOM.graph[s.scene],isQ=sc.kind==='choice';
+  const gateOn=s.scene==='^',sc=gateOn?{name:t('role_stage'),goal:t('role_goal')}:(sceneOf(s)||{name:s.scene,goal:''}),idx=Math.max(1,s.log.filter(e=>e.t==='scene').length),rolling=s.check&&anim.has(s.check.id),gr=ROOM.graph&&ROOM.graph[s.scene],isQ=sc.kind==='choice',isM=sc.kind==='mission';
   const wait=(sc.check&&(!s.check||rolling))||!s.players||!s.players.B;
-  const rb=w=>{const p=slotP(w),nm=esc(slotNick(w)),st=tH(s.ready[w]?'ready_on':'ready_off');
+  const rb=w=>{const p=slotP(w),nm=esc(slotNick(w)),st=tH(s.ready[w]?(isM?'mis_on':'ready_on'):(isM?'mis_off':'ready_off'));
     if(w!==speaker)return`<div class="peer${s.ready[w]?' is-ready':''}">${av(p&&p.id,w,'',' sm')}<span class="who">${nm}<small>${st}</small></span></div>`;
     return`<button data-ready="${w}" aria-pressed="${s.ready[w]}" aria-label="${tH(s.ready[w]?'ready_cancel_aria':'ready_aria',{이름:nm})}"${wait?' disabled':''}>${av(p&&p.id,w,'',' sm')}<span class="who">${nm}<small>${st}</small></span><span class="tick">${CHECK}</span></button>`};
   // 접힌 상태에서도 보이는 줄: 장면 이름 + (판정 전이면 판정 버튼, 아니면 준비 완료)
@@ -999,14 +1039,15 @@ function renderStage(){
   else if(sc.check&&!s.check)act=`<button id="rollchk" class="hot cut">${tH('roll_check_btn',{이름:esc(slotNick(speaker))})}</button>`;
   else if(rolling)act=`<span class="big">${tH('check_rolling')}</span>`;
   else act=`<div class="ready">${rb('A')}${rb('B')}</div>`;
-  const meta=gateOn?tH('role_meta'):tH('sum_meta',{번호:idx})+(sc.check?tH('sum_meta_check',{목표:sc.check.target}):'')+(isQ?tH('sum_meta_choice'):'')+(s.ended?tH('stage_meta_end'):'');
+  const meta=gateOn?tH('role_meta'):tH('sum_meta',{번호:idx})+(sc.check?tH('sum_meta_check',{목표:sc.check.target}):'')+(isQ?tH('sum_meta_choice'):'')+(isM?tH('sum_meta_mission'):'')+(s.ended?tH('stage_meta_end'):'');
   const res=s.check&&!rolling?`<p class="hint">${tH('check_result',{숫자:s.check.total,결과:tH(s.check.ok?'success':'fail')})}</p>`:'';
   el.innerHTML=`<div class="sum">${LANTERN}<button class="st" id="sumBtn" aria-expanded="${drawerOpen}" aria-controls="stageMore"><b>${esc(sc.name)}</b><small>${esc(s.title)} · ${meta}</small></button><button id="sndBtn" class="snd" aria-pressed="${soundOn}" aria-label="${tH(soundOn?'snd_off':'snd_on')}">${soundOn?SPEAKER_ON:SPEAKER_OFF}</button>${act}</div>
   <div class="more" id="stageMore"${drawerOpen?'':' hidden'}>
     <p class="goal">${esc(sc.goal)}</p>
     <div class="snds">${soundRows(s)}<p class="small" style="margin:0">${tH('snd_hint')}</p></div>
     ${sc.check?`<p class="hint">${tH('check_rule',{목표:`<b>${sc.check.target}</b>`})}</p>${res}`:''}
-    <p class="hint">${tH(s.ended?'hint_ended':gateOn?'role_hint':isQ?'hint_choice':wait?'hint_wait':(gr&&gr.k==='s'&&gr.to.length===1&&gr.to[0]==='')?'hint_last':'hint_next')}</p>
+    <p class="hint">${tH(s.ended?'hint_ended':gateOn?'role_hint':isQ?'hint_choice':isM&&!wait?'hint_mission':wait?'hint_wait':(gr&&gr.k==='s'&&gr.to.length===1&&gr.to[0]==='')?'hint_last':'hint_next')}</p>
+    ${isM&&sc.body?`<div class="syswin mission sm">${CORNERS}${sysHead({},sc.name,'mission_label')}${sysBody(sc.body)}</div>`:''}
     ${roleLine(s)}
     ${s.clues.filter(c=>!c.startsWith('chk:')).length?`<p class="small" style="margin:0">${tH('clue_have',{단서:esc(s.clues.filter(c=>!c.startsWith('chk:')).join(', '))})}</p>`:''}
     <p class="small" style="margin:0">${tH('room_code_line',{코드:esc(s.code)})}</p>
@@ -1155,13 +1196,14 @@ function renderWrite(){
 function plain(s,ooc){
   const L=[`[${s.title}] ${day(s.started)}`];
   s.log.forEach(e=>{
-    if(e.t==='scene')L.push('',`── ${e.name} ──`,e.goal,...(e.opts?e.opts.map((o,i)=>`  ${i+1}. ${o}`):[]),'');
+    if(e.t==='scene')L.push('',`── ${e.mission!=null?t('mission_label')+' · ':''}${e.name} ──`,...(e.goal?[e.goal]:[]),...(e.mission?e.mission.split('\n').map(l=>l.replace(/\*\*(.+?)\*\*/g,'$1')):[]),...(e.opts?e.opts.map((o,i)=>`  ${i+1}. ${o}`):[]),'');
     else if(e.t==='sys')L.push(`* ${e.text}`,'');
     else if(e.t==='pick')L.push(`* ${t('log_pick',{선택:e.label})}`,'');
     else if(e.t==='duel')L.push(`* ${t(e.win?'log_duel':'log_duel_tie',{A:(s.players&&s.players.A&&s.players.A.name)||'A',B:(s.players&&s.players.B&&s.players.B.name)||'B',a:e.a,b:e.b})}`,'');
     else if(e.t==='clue')L.push(`[${t('clue_label')}] ${e.name}`,...(e.text?[e.text]:[]),'');
     else if(e.t==='secret')L.push(`[${t('secret_label')}]`,e.text,'');
-    else if(e.t==='system')L.push(`[${t('sys_label')}${e.title?' · '+e.title:''}]`,...(e.body||'').split('\n').map(l=>l.replace(/\*\*(.+?)\*\*/g,'$1')),'');
+    else if(e.t==='system')sysPagesOf(e).forEach(p=>L.push(`[${t('sys_label')}${p.title?' · '+p.title:''}]`,...(p.body||'').split('\n').map(l=>l.replace(/\*\*(.+?)\*\*/g,'$1')),''));
+    else if(e.t==='done')L.push(`* ${t('log_done',{미션:e.label})}`,'');
     else if(e.t==='dice')L.push(e.target!=null?t('txt_judge',{이름:e.name,숫자:e.total,목표:e.target,결과:t(e.ok?'success':'fail')}):t('txt_dice',{이름:e.name,숫자:e.total}),...(e.text?[e.text]:[]),'');
     else if(e.t==='msg'){L.push(`${e.name}`);segs(e.text).forEach(g=>L.push(g.k==='act'?`  (${g.text})`:`  ${g.text}`));L.push('')}
   });
