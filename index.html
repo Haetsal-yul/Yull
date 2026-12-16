@@ -328,29 +328,14 @@ label.f{display:grid;gap:4px;font-size:13px;color:var(--mute)}
 </div></section>
 
 <style>
-#src{min-height:62vh;font:15px/1.7 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
+#write.view.on{padding:0}
 .flow{display:grid;gap:8px}
 .step{border-inline-start:4px solid var(--p1);padding:4px 10px}
 .step.x{border-color:var(--hot)}
 .err{color:var(--hot);font-size:14px;margin:0}
 .help pre{background:var(--field);border-radius:10px;padding:10px;font-size:13px;white-space:pre-wrap;margin:0}
 </style>
-<section id="write" class="view"><div class="wrap two">
-  <div><label for="src" class="small" data-t="write_help"></label><textarea id="src" spellcheck="false"></textarea></div>
-  <div class="panel">
-    <h3 id="ptitle"></h3>
-    <div id="perr"></div>
-    <div class="flow" id="pflow"></div>
-    <div class="row"><button class="primary" id="scSave" data-t="sc_save"></button><button id="scNew" data-t="sc_new"></button><button id="scDel" data-t="del"></button></div>
-    <p class="small" id="scState" style="margin:0"></p>
-    <h3 data-t="sc_list"></h3>
-    <div id="scList" class="lib"></div>
-    <div class="help small">
-<pre data-t="write_syntax"></pre>
-      <p data-t="write_note"></p>
-    </div>
-  </div>
-</div></section>
+<section id="write" class="view"><div id="edHost"></div></section>
 
 <style>
 .ses{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px 8px 8px 12px}
@@ -480,6 +465,7 @@ body.locked #gate{display:flex}
 </div></section>
 
 <script src="texts.js"></script>
+<script src="editor.js"></script>
 <script>
 {
 const t=(k,v={})=>String(TEXT[k]??k).replace(/\{([^{}]+)\}/g,(m,n)=>n in v?v[n]:m);
@@ -613,7 +599,16 @@ function saveV(){try{localStorage.setItem(VKEY,JSON.stringify(V))}catch(e){}}
 let ROOM=null,ROOMLOG=[],ROOMOOC=[],MYROOMS=[],SCENARIOS=[],PROFS=new Map(),seenLog=new Set(),logLoaded=false;
 let unRoom=null,unLog=null,unOoc=null,unMyRooms=null,unScen=null;
 const curS=()=>ROOM?{id:ROOM.id,title:ROOM.title,src:ROOM.src,started:ROOM.createdAt,scene:ROOM.state.scene,ready:ROOM.state.ready||{A:false,B:false},check:ROOM.state.check,ended:ROOM.state.ended,log:ROOMLOG,ooc:ROOMOOC,sound:ROOM.sound||{},players:ROOM.players,code:ROOM.code}:null;
-const sceneOf=s=>parse(s.src).scenes.find(x=>x.name===s.scene);
+/* 시나리오 읽기: 노드 형식이면 편집기 해석, 예전 글 형식이면 장면 이름을 id로 사용 */
+const SCEN=new Map();
+function scen(src){
+  if(SCEN.has(src))return SCEN.get(src);
+  const d=YullEditor.readSrc(src);let r;
+  if(d)r=YullEditor.compile(d,t);
+  else{r=parse(src);r.scenes.forEach(s=>{s.id=s.name;if(s.check){s.ok=s.ok&&{...s.ok,next:s.ok.next||s.next};s.no=s.no&&{...s.no,next:s.no.next||s.next}}});r.first=r.scenes[0]?r.scenes[0].id:'';r.ends={}}
+  if(SCEN.size>20)SCEN.clear();SCEN.set(src,r);return r;
+}
+const sceneOf=s=>scen(s.src).scenes.find(x=>x.id===s.scene);
 const prof=id=>S.profiles.find(p=>p.id===id)||PROFS.get(id);
 const slotP=w=>{const pl=ROOM&&ROOM.players&&ROOM.players[w];if(!pl)return null;const key=pl.uid+'/'+pl.pid,live=PROFS.get(key)||{};return{id:key,name:pl.name,nick:pl.nick||'',color:live.color||pl.color,img:live.img||''}};
 const legacy=()=>!!ROOM&&!ROOM.graph;
@@ -756,17 +751,19 @@ async function freeRoll(){
 }
 /* 장면 연결표: 서버 규칙이 장면 이동·판정을 이 표대로만 허락함 */
 function buildGraph(ps){
-  const names=new Set(ps.scenes.map(x=>x.name)),f=n=>n&&names.has(n)?n:'',g={};
-  ps.scenes.forEach(s=>{g[s.name]={n:f(s.next),c:s.check?s.check.target:0,ok:s.check&&s.ok?f(s.ok.next||s.next):'',no:s.check&&s.no?f(s.no.next||s.next):''}});
+  const ids=new Set(ps.scenes.map(x=>x.id)),f=n=>n&&ids.has(n)?n:'',g={};
+  ps.scenes.forEach(s=>{g[s.id]={n:f(s.next),c:s.check?s.check.target:0,ok:s.check&&s.ok?f(s.ok.next):'',no:s.check&&s.no?f(s.no.next):''}});
   return g;
 }
 function advance(rd){
   const g=rd.graph&&rd.graph[rd.state.scene];if(!g)return null;
   if(g.c&&!rd.state.check)return null;
-  const n=g.c?(rd.state.check.ok?g.ok:g.no):g.n;
-  if(!n)return{end:true,text:t('end_sys')};
-  const ns=parse(rd.src).scenes.find(x=>x.name===n);
-  return{scene:n,goal:ns?ns.goal:''};
+  const n=g.c?(rd.state.check.ok?g.ok:g.no):g.n,ps=scen(rd.src);
+  if(!n){
+    const cur=ps.scenes.find(x=>x.id===rd.state.scene),raw=cur?(cur.check?(rd.state.check.ok?cur.ok:cur.no).next:cur.next):'',en=ps.ends&&ps.ends[raw];
+    return{end:true,text:en?t('end_named',{엔딩:en}):t('end_sys')}}
+  const ns=ps.scenes.find(x=>x.id===n);
+  return{scene:n,name:ns?ns.name:n,goal:ns?ns.goal:''};
 }
 let readyBusy=false;
 async function toggleReady(w){
@@ -824,12 +821,12 @@ function playerFor(pid){const p=S.profiles.find(x=>x.id===pid);return p?{uid:ME.
 async function createRoom(){
   const sid=$('#lbScen').value,pid=$('#lbChar').value,sc=SCENARIOS.find(x=>x.id===sid),pl=playerFor(pid);
   if(!sc){toast(t('lb_err_scen'));return}if(!pl){toast(t('lb_err_char'));return}
-  const ps=parse(sc.src);if(!ps.scenes.length||ps.errors.length){toast(t('lb_err_broken'));return}
+  const ps=scen(sc.src);if(!ps.scenes.length||ps.errors.length||!ps.first){toast(t('lb_err_broken'));return}
   $('#lbCreate').disabled=true;
   try{
     let code=newRoomCode();for(let k=0;k<4&&await FBAPI.codeInfo(code);k++)code=newRoomCode();
-    const first=ps.scenes[0];
-    const id=await FBAPI.createRoom({code,title:ps.title.slice(0,60),src:sc.src,sid:sc.id,graph:buildGraph(ps),player:pl,scene:first.name},{t:'scene',id:uid(),name:first.name,goal:first.goal});
+    const first=ps.scenes.find(x=>x.id===ps.first);
+    const id=await FBAPI.createRoom({code,title:ps.title.slice(0,60),src:sc.src,sid:sc.id,graph:buildGraph(ps),player:pl,scene:first.id},{t:'scene',id:uid(),node:first.id,name:first.name,goal:first.goal});
     openRoom(id);
   }catch(e){toast(errText(e))}
   $('#lbCreate').disabled=false;
@@ -862,7 +859,7 @@ let drawerOpen=false;
 function renderStage(){
   const s=curS(),el=$('#stage');
   if(!s){el.innerHTML='';return}
-  const all=parse(s.src).scenes,sc=sceneOf(s)||{name:s.scene,goal:''},idx=all.findIndex(x=>x.name===s.scene)+1,rolling=s.check&&anim.has(s.check.id);
+  const sc=sceneOf(s)||{name:s.scene,goal:''},idx=Math.max(1,s.log.filter(e=>e.t==='scene').length),rolling=s.check&&anim.has(s.check.id),gr=ROOM.graph&&ROOM.graph[s.scene];
   const wait=(sc.check&&(!s.check||rolling))||!s.players||!s.players.B;
   const rb=w=>{const p=slotP(w),nm=esc(slotNick(w)),st=tH(s.ready[w]?'ready_on':'ready_off');
     if(w!==speaker)return`<div class="peer${s.ready[w]?' is-ready':''}">${av(p&&p.id,w,'',' sm')}<span class="who">${nm}<small>${st}</small></span></div>`;
@@ -875,14 +872,14 @@ function renderStage(){
   else if(sc.check&&!s.check)act=`<button id="rollchk" class="hot cut">${tH('roll_check_btn',{이름:esc(slotNick(speaker))})}</button>`;
   else if(rolling)act=`<span class="big">${tH('check_rolling')}</span>`;
   else act=`<div class="ready">${rb('A')}${rb('B')}</div>`;
-  const meta=tH('sum_meta',{번호:idx,전체:all.length})+(sc.check?tH('sum_meta_check',{목표:sc.check.target}):'')+(s.ended?tH('stage_meta_end'):'');
+  const meta=tH('sum_meta',{번호:idx})+(sc.check?tH('sum_meta_check',{목표:sc.check.target}):'')+(s.ended?tH('stage_meta_end'):'');
   const res=s.check&&!rolling?`<p class="hint">${tH('check_result',{숫자:s.check.total,결과:tH(s.check.ok?'success':'fail')})}</p>`:'';
   el.innerHTML=`<div class="sum">${LANTERN}<button class="st" id="sumBtn" aria-expanded="${drawerOpen}" aria-controls="stageMore"><b>${esc(sc.name)}</b><small>${esc(s.title)} · ${meta}</small></button><button id="sndBtn" class="snd" aria-pressed="${soundOn}" aria-label="${tH(soundOn?'snd_off':'snd_on')}">${soundOn?SPEAKER_ON:SPEAKER_OFF}</button>${act}</div>
   <div class="more" id="stageMore"${drawerOpen?'':' hidden'}>
     <p class="goal">${esc(sc.goal)}</p>
     <div class="snds">${soundRows(s)}<p class="small" style="margin:0">${tH('snd_hint')}</p></div>
     ${sc.check?`<p class="hint">${tH('check_rule',{목표:`<b>${sc.check.target}</b>`})}</p>${res}`:''}
-    <p class="hint">${tH(s.ended?'hint_ended':wait?'hint_wait':sc.next||sc.check?'hint_next':'hint_last')}</p>
+    <p class="hint">${tH(s.ended?'hint_ended':wait?'hint_wait':(sc.check||(gr?gr.n:sc.next))?'hint_next':'hint_last')}</p>
     <p class="small" style="margin:0">${tH('room_code_line',{코드:esc(s.code)})}</p>
     <div class="row"><button id="leaveRoom">${tH('room_leave')}</button></div>
   </div>`;
@@ -945,17 +942,20 @@ function toAvatar(file){return new Promise((res,rej)=>{
     let d=c.toDataURL('image/webp',.82);if(!d.startsWith('data:image/webp'))d=c.toDataURL('image/jpeg',.85);URL.revokeObjectURL(u);res(d)};
   img.onerror=()=>{URL.revokeObjectURL(u);rej()};img.src=u})}
 
-/* scenario */
-let WR={id:null,dirty:false,arm:false};
+/* scenario: 노드 편집기 */
+let ED=null;
 function renderWrite(){
-  const sc=parse($('#src').value);
-  $('#scDel').disabled=!WR.id;$('#scDel').textContent=t(WR.arm?'del_confirm':'del');
-  $('#scState').textContent=t(WR.id?(WR.dirty?'sc_unsaved':'sc_saved'):'sc_new_state');
-  const scs=[...SCENARIOS].sort((a,b)=>b.updatedAt-a.updatedAt);
-  $('#scList').innerHTML=scs.length?scs.map(x=>`<div class="it sc${x.id===WR.id?' on':''}"><span>${esc(x.title||t('untitled'))}</span><span class="small" style="flex:none">${x.updatedAt?day(x.updatedAt):''}</span><button data-sc="${esc(x.id)}">${tH('sc_open')}</button></div>`).join(''):`<p class="small" style="margin:0">${tH('sc_none')}</p>`;
-  $('#ptitle').textContent=sc.title;
-  $('#perr').innerHTML=sc.errors.map(e=>`<p class="err">${esc(e)}</p>`).join('');
-  $('#pflow').innerHTML=sc.scenes.map(s=>`<div class="step ${s.check?'x':''}"><b>${esc(s.name)}</b>${s.check?` <span class="small">${tH('flow_check',{목표:s.check.target})}</span>`:''}<div class="small">${s.check?tH('flow_ok_no',{성공:esc((s.ok&&s.ok.next)||s.next||t('flow_end')),실패:esc((s.no&&s.no.next)||s.next||t('flow_end'))}):tH('flow_next',{다음:esc(s.next||t('flow_end'))})}</div></div>`).join('');
+  document.documentElement.style.setProperty('--hh',document.querySelector('header').offsetHeight+'px');
+  if(!ED){
+    ED=YullEditor.create($('#edHost'),{t,tH,esc,toast,saveFile,parseText:parse,sample:SAMPLE,
+      list:()=>[...SCENARIOS].sort((a,b)=>b.updatedAt-a.updatedAt),
+      onOpen:id=>{const sc=SCENARIOS.find(x=>x.id===id);ED.load(sc||null)},
+      onSave:async(id,d)=>{try{return await FBAPI.saveScenario(id,d)}catch(e){toast(errText(e));throw e}},
+      onDelete:async id=>{try{await FBAPI.deleteScenario(id)}catch(e){toast(errText(e));throw e}}});
+    const last=[...SCENARIOS].sort((a,b)=>b.updatedAt-a.updatedAt)[0];
+    ED.load(last||null);
+  }else ED.refresh();
+  ED.focus();
 }
 
 /* records */
@@ -1085,7 +1085,7 @@ async function onUser(u){
     const on=document.querySelector('.view.on');if(on)show(on.id);
   });
   if(ME.admin)unwatchInv=FBAPI.watchInvites(list=>{INVITES=list;if($('#admin').classList.contains('on'))renderAdmin()});
-  unScen=FBAPI.watchScenarios(list=>{SCENARIOS=list;const on=document.querySelector('.view.on');if(on&&(on.id==='write'||(on.id==='play'&&!ROOM)))show(on.id)});
+  unScen=FBAPI.watchScenarios(list=>{SCENARIOS=list;const on=document.querySelector('.view.on');if(on&&on.id==='write'&&ED)ED.refresh();else if(on&&on.id==='play'&&!ROOM)renderLobby()});
   unMyRooms=FBAPI.watchMyRooms(ME.uid,list=>{MYROOMS=list;const on=document.querySelector('.view.on');if(on&&on.id==='play'&&!ROOM)renderLobby();if(on&&on.id==='log')renderLog()});
   lock(false);
   if(V.curRoom)openRoom(V.curRoom);else show('play');
@@ -1214,21 +1214,6 @@ $('#invList').addEventListener('click',async e=>{
   if(c){try{await navigator.clipboard.writeText(c.dataset.copy);toast(t('toast_copied'))}catch(x){toast(c.dataset.copy)}}
   if(d){const code=d.dataset.delinv;if(invDelArm!==code){invDelArm=code;renderAdmin();return}invDelArm=null;try{await FBAPI.deleteInvite(code)}catch(x){toast(errText(x))}}
 });
-$('#src').addEventListener('input',()=>{S.src=$('#src').value;save();WR.dirty=true;renderWrite()});
-$('#scSave').addEventListener('click',async()=>{
-  if(!ME||!ME.admin)return;const src=$('#src').value,sc=parse(src);
-  if(sc.errors.length||!sc.scenes.length){toast(t('toast_fix'));return}
-  $('#scSave').disabled=true;
-  try{WR.id=await FBAPI.saveScenario(WR.id,{title:sc.title.slice(0,60),src});WR.dirty=false;toast(t('toast_saved'))}catch(e){toast(errText(e))}
-  $('#scSave').disabled=false;renderWrite();
-});
-$('#scNew').addEventListener('click',()=>{WR={id:null,dirty:false,arm:false};$('#src').value=SAMPLE;S.src=SAMPLE;save();renderWrite();$('#src').focus()});
-$('#scDel').addEventListener('click',async()=>{
-  if(!WR.id)return;if(!WR.arm){WR.arm=true;renderWrite();return}
-  try{await FBAPI.deleteScenario(WR.id);WR={id:null,dirty:false,arm:false};$('#src').value='';renderWrite()}catch(e){toast(errText(e))}
-});
-$('#scList').addEventListener('click',e=>{const b=e.target.closest('[data-sc]');if(!b)return;const sc=SCENARIOS.find(x=>x.id===b.dataset.sc);if(!sc)return;
-  WR={id:sc.id,dirty:false,arm:false};$('#src').value=sc.src;S.src=sc.src;save();renderWrite()});
 
 $('#list').addEventListener('click',async e=>{
   const o=e.target.closest('[data-open]'),d=e.target.closest('[data-del]');
@@ -1255,8 +1240,7 @@ applyText();
 $('#menuLabel').textContent=t('nav_menu');
 S=S&&typeof S==='object'?S:{};
 LOCAL_PROFILES=(Array.isArray(S.profiles)?S.profiles:[]).filter(p=>p&&p.name&&!/^p[0-9]$/.test(p.id));
-S={src:typeof S.src==='string'?S.src:'',profiles:[],slots:{}};
-$('#src').value=S.src;
+S={profiles:[],slots:{}};
 applyLook();
 lock(true);setGate('loading');
 const fbStart=()=>{if(!window.FBAPI)return;if(FBAPI.error){setGate('error',t('g_err_load',{내용:FBAPI.error}));return}FBAPI.onAuth(onUser)};

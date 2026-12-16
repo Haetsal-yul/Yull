@@ -146,7 +146,7 @@ async function real() {
         tx.set(lref, { t: 'sys', text: res.text, by: me, at: F.serverTimestamp() });
       } else {
         tx.update(rref, { state: { scene: res.scene, ready: { A: false, B: false }, check: null, ended: false } });
-        tx.set(lref, { t: 'scene', name: res.scene, goal: res.goal, by: me, at: F.serverTimestamp() });
+        tx.set(lref, { t: 'scene', node: res.scene, name: res.name || res.scene, goal: res.goal, by: me, at: F.serverTimestamp() });
       }
     }),
     /* 판정: 이미 누가 굴렸으면 무시 */
@@ -259,7 +259,7 @@ function mock() {
       const res = st.ready.A && st.ready.B ? advance(clone(r)) : null;
       if (res) {
         if (res.end) { st.ready = { A: false, B: false }; st.ended = true; db.logs[id].push({ t: 'sys', id: rid(), text: res.text, by: session, at: Date.now() }); }
-        else { r.state = { scene: res.scene, ready: { A: false, B: false }, check: null, ended: false }; db.logs[id].push({ t: 'scene', id: rid(), name: res.scene, goal: res.goal, by: session, at: Date.now() }); }
+        else { r.state = { scene: res.scene, ready: { A: false, B: false }, check: null, ended: false }; db.logs[id].push({ t: 'scene', id: rid(), node: res.scene, name: res.name || res.scene, goal: res.goal, by: session, at: Date.now() }); }
       }
       put();
     },

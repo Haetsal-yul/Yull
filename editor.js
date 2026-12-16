@@ -1,0 +1,604 @@
+/* 역극 테이블 · 노드 시나리오 편집기 (4-1)
+   시나리오 저장 형식: { v:1, title, nodes:{ id:{ t, x, y, ... } } }
+   - start: next
+   - scene: name, goal, next
+   - check: name, goal, target, okText, okNext, noText, noNext
+   - end:   name (엔딩 이름)
+   - memo:  text                                                      */
+(function () {
+  'use strict';
+  const TYPES = ['start', 'scene', 'check', 'end', 'memo'];
+  const COLOR = { start: 'var(--p2)', scene: 'var(--p1)', check: 'var(--p0)', end: 'var(--p3)', memo: 'var(--mute)' };
+  const WIDTH = { start: 120, scene: 200, check: 210, end: 180, memo: 210 };
+  const FUTURE = [['ed_t_clue', 'var(--p4)'], ['ed_t_clue_if', 'var(--p4)'], ['ed_t_choice', 'var(--p5)'], ['ed_t_random', 'var(--p3)'], ['ed_t_secret', 'var(--p2)']];
+  const nid = () => 'n' + Math.random().toString(36).slice(2, 9);
+  const OUTS = { start: ['next'], scene: ['next'], check: ['okNext', 'noNext'], end: [], memo: [] };
+  const hasIn = n => !!n && (n.t === 'scene' || n.t === 'check' || n.t === 'end');
+  const isScene = n => !!n && (n.t === 'scene' || n.t === 'check');
+  const clone = v => JSON.parse(JSON.stringify(v));
+
+  /* ---------------------------------------------------------------- 읽기 · 점검 */
+  function compile(d, t) {
+    const N = (d && d.nodes) || {}, ids = Object.keys(N), errList = [], warnList = [], issues = {};
+    const add = (id, msg, err) => { (err ? errList : warnList).push({ id, msg }); if (id) (issues[id] = issues[id] || []).push({ msg, err }); };
+    const link = (n, k) => (N[n[k]] && hasIn(N[n[k]]) ? n[k] : '');
+    const scenes = [], ends = {};
+    ids.forEach(id => {
+      const n = N[id];
+      if (n.t === 'end') ends[id] = (n.name || '').trim();
+      if (!isScene(n)) return;
+      const name = (n.name || '').trim();
+      if (!name) add(id, t('ed_e_name'), true);
+      if (!(n.goal || '').trim()) add(id, t('ed_e_goal', { 장면: name || t('ed_noname') }), true);
+      if (n.t === 'check') {
+        const tg = Number(n.target);
+        if (!(Number.isInteger(tg) && tg >= 1 && tg <= 20)) add(id, t('ed_e_target', { 장면: name || t('ed_noname') }), true);
+        if (!link(n, 'okNext') || !link(n, 'noNext')) add(id, t('ed_w_open', { 장면: name || t('ed_noname') }), false);
+        scenes.push({ id, name, goal: n.goal || '', next: '', check: { target: tg }, ok: { text: n.okText || '', next: link(n, 'okNext') }, no: { text: n.noText || '', next: link(n, 'noNext') } });
+      } else {
+        if (!link(n, 'next')) add(id, t('ed_w_open', { 장면: name || t('ed_noname') }), false);
+        scenes.push({ id, name, goal: n.goal || '', next: link(n, 'next'), check: null, ok: null, no: null });
+      }
+    });
+    const starts = ids.filter(id => N[id].t === 'start');
+    let first = '';
+    if (!starts.length) add('', t('ed_e_nostart'), true);
+    else {
+      starts.slice(1).forEach(id => add(id, t('ed_e_twostart'), true));
+      const s = N[starts[0]];
+      first = isScene(N[s.next]) ? s.next : '';
+      if (!first) add(starts[0], t('ed_e_startlink'), true);
+    }
+    if (!scenes.length) add('', t('ed_e_none'), true);
+    if (scenes.length > 200) add('', t('ed_e_many'), true);
+    if (first) {
+      const seen = new Set(), q = [first];
+      while (q.length) {
+        const id = q.shift(); if (seen.has(id) || !isScene(N[id])) continue; seen.add(id);
+        const s = scenes.find(x => x.id === id);
+        [s.next, s.ok && s.ok.next, s.no && s.no.next].forEach(x => x && q.push(x));
+      }
+      scenes.forEach(s => { if (!seen.has(s.id)) add(s.id, t('ed_w_unreach', { 장면: s.name || t('ed_noname') }), false); });
+    }
+    return { title: ((d && d.title) || '').trim() || t('untitled'), scenes, first, ends, errors: errList.map(e => e.msg), errList, warnList, issues };
+  }
+
+  /* 자동 배치: 시작에서 몇 걸음 떨어졌는지로 열을 정함 */
+  function layout(d) {
+    const N = d.nodes, ids = Object.keys(N), col = {};
+    const st = ids.find(id => N[id].t === 'start');
+    if (st) {
+      col[st] = 0; const q = [st];
+      while (q.length) {
+        const id = q.shift(), n = N[id];
+        (OUTS[n.t] || []).forEach(k => { const to = n[k]; if (to && N[to] && col[to] == null) { col[to] = col[id] + 1; q.push(to); } });
+      }
+    }
+    let max = Math.max(0, ...Object.values(col));
+    ids.forEach(id => { if (col[id] == null) col[id] = N[id].t === 'memo' ? 0 : ++max; });
+    const rows = {};
+    ids.forEach(id => {
+      const c = col[id]; rows[c] = rows[c] || 0;
+      N[id].x = 60 + c * 270; N[id].y = 60 + rows[c] * 200 + (N[id].t === 'memo' ? 260 : 0); rows[c]++;
+    });
+  }
+
+  /* 글 형식(예전 시나리오) → 노드 */
+  function fromText(p) {
+    const nodes = {}, idOf = {};
+    p.scenes.forEach(s => { idOf[s.name] = idOf[s.name] || nid(); });
+    const endId = nid(); let needEnd = false;
+    const to = n => { if (n && idOf[n]) return idOf[n]; needEnd = true; return endId; };
+    p.scenes.forEach(s => {
+      const k = idOf[s.name];
+      if (s.check) nodes[k] = { t: 'check', name: s.name, goal: s.goal, target: s.check.target, okText: s.ok ? s.ok.text : '', okNext: to((s.ok && s.ok.next) || s.next), noText: s.no ? s.no.text : '', noNext: to((s.no && s.no.next) || s.next) };
+      else nodes[k] = { t: 'scene', name: s.name, goal: s.goal, next: to(s.next) };
+    });
+    if (needEnd) nodes[endId] = { t: 'end', name: '' };
+    nodes[nid()] = { t: 'start', next: p.scenes[0] ? idOf[p.scenes[0].name] : '' };
+    const d = { v: 1, title: p.title || '', nodes }; layout(d); return d;
+  }
+
+  function blank(t) {
+    const a = nid(), b = nid(), c = nid();
+    return { v: 1, title: t('ed_new_title'), nodes: {
+      [a]: { t: 'start', x: 60, y: 120, next: b },
+      [b]: { t: 'scene', x: 240, y: 100, name: t('ed_first_scene'), goal: '', next: c },
+      [c]: { t: 'end', x: 520, y: 120, name: '' } } };
+  }
+
+  /* 저장된 문자열 → 노드 데이터 (글 형식이면 null) */
+  function readSrc(src) {
+    if (typeof src !== 'string' || !src.trim().startsWith('{')) return null;
+    try { const d = JSON.parse(src); return d && d.v === 1 && d.nodes && typeof d.nodes === 'object' ? d : null; } catch (e) { return null; }
+  }
+
+  /* ---------------------------------------------------------------- 편집기 */
+  const CSS = `
+.ed{position:relative;display:grid;grid-template-columns:172px minmax(0,1fr) 312px;grid-template-rows:auto minmax(0,1fr);height:calc(100dvh - var(--hh,64px));background:var(--bg);color:var(--ink);font-size:14px;user-select:none}
+.ed *{box-sizing:border-box}
+.ed [hidden]{display:none!important}
+.ed button{min-height:32px;padding:0 12px;font-size:13px;border-radius:999px}
+.ed-bar{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--head);flex-wrap:wrap}
+.ed-bar select{max-width:220px;min-height:32px;font-size:13px}
+.ed-bar .ed-title{font:700 17px/1.2 var(--fs),serif;min-width:160px;max-width:320px;min-height:32px;padding:0 10px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--ink)}
+.ed-bar .ed-title:hover,.ed-bar .ed-title:focus{border-color:var(--line);background:var(--field)}
+.ed-chip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:999px;border:1px solid var(--line);font-size:12px;color:var(--mute);white-space:nowrap}
+.ed-dot{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block}
+.ed-sp{flex:1}
+.ed-menu{position:relative}
+.ed-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:30;min-width:200px;padding:6px;border-radius:12px;border:1px solid var(--line);background:var(--panel);box-shadow:0 12px 30px rgba(0,0,0,.35);display:grid;gap:2px}
+.ed-pop button{border:0;background:transparent;text-align:start;border-radius:8px;width:100%}
+.ed-pop button:hover{background:var(--glass)}
+.ed-pal{padding:14px 12px;border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;gap:8px;overflow:auto}
+.ed-lab{font-size:11px;color:var(--mute);letter-spacing:.02em}
+.ed-item{display:flex;align-items:center;gap:10px;height:36px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:grab;font-size:13px}
+.ed-item:hover{border-color:var(--mute)}
+.ed-item.fut{cursor:default;border-style:dashed;color:var(--mute);opacity:.6}
+.ed-item small{margin-left:auto;font-size:10px;color:var(--mute)}
+.ed-cv{position:relative;overflow:hidden;background-color:var(--feed);background-image:radial-gradient(var(--line) 1px,transparent 1.4px);cursor:default;touch-action:none}
+.ed-cv.panning{cursor:grabbing}
+.ed-world{position:absolute;left:0;top:0;transform-origin:0 0}
+.ed-wires{position:absolute;left:-5000px;top:-5000px;width:20000px;height:20000px;overflow:visible;pointer-events:none}
+.ed-wires .hit{pointer-events:stroke;cursor:pointer}
+.ed-n{position:absolute;border-radius:9px;background:var(--panel);border:1px solid var(--line);box-shadow:0 6px 18px rgba(0,0,0,.28);cursor:move}
+.ed-n.sel{border:2px solid var(--ink);margin:-1px}
+.ed-n.drop{outline:3px solid var(--hot);outline-offset:2px}
+.ed-h{position:relative;height:34px;display:flex;align-items:center;gap:8px;padding:0 14px;border-bottom:1px solid var(--line);border-radius:8px 8px 0 0;font-weight:600;font-size:13px;white-space:nowrap}
+.ed-h b{overflow:hidden;text-overflow:ellipsis;font-weight:600;min-width:0;padding-right:6px}
+.ed-h .bad{margin-left:auto;flex:none;width:18px;height:18px;border-radius:50%;background:var(--hot);color:var(--on);font-size:12px;display:flex;align-items:center;justify-content:center}
+.ed-h .warn{margin-left:auto;flex:none;width:18px;height:18px;border-radius:50%;border:1px solid var(--mute);color:var(--mute);font-size:11px;display:flex;align-items:center;justify-content:center}
+.ed-b{padding:8px 14px 10px;font:12px/1.55 var(--fs),serif;color:var(--mute);overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.ed-b:empty{display:none}
+.ed-row{position:relative;height:26px;display:flex;align-items:center;justify-content:flex-end;padding-right:16px;font-size:12px}
+.ed-in,.ed-out{position:absolute;width:14px;height:14px;border-radius:50%;background:var(--bg);border:2px solid currentColor}
+.ed-in{left:-8px;top:10px;pointer-events:none}
+.ed-out{right:-8px;top:50%;margin-top:-7px;cursor:crosshair}
+.ed-out.on{background:currentColor}
+.ed-out:hover{transform:scale(1.25)}
+.ed-n.memo{border-style:dashed;background:var(--glass);box-shadow:none}
+.ed-n.memo .ed-b{-webkit-line-clamp:8;color:var(--mute)}
+.ed-n.start{border-radius:999px}
+.ed-n.start .ed-h{border:0;border-radius:999px}
+.ed-hint{position:absolute;left:14px;top:12px;font-size:12px;color:var(--mute);pointer-events:none}
+.ed-zoom{position:absolute;left:14px;bottom:14px;display:flex;gap:6px}
+.ed-zoom button{background:var(--panel)}
+.ed-quick{position:absolute;z-index:20;padding:6px;border-radius:12px;border:1px solid var(--line);background:var(--panel);box-shadow:0 12px 30px rgba(0,0,0,.35);display:grid;gap:2px;min-width:150px}
+.ed-quick button{border:0;background:transparent;text-align:start;border-radius:8px;display:flex;align-items:center;gap:8px}
+.ed-quick button:hover{background:var(--glass)}
+.ed-ins{border-left:1px solid var(--line);background:var(--panel);padding:16px;overflow:auto;display:flex;flex-direction:column;gap:12px;user-select:text}
+.ed-ins h4{margin:0;font-size:13px;display:flex;align-items:center;gap:8px}
+.ed-ins label{display:grid;gap:4px;font-size:12px;color:var(--mute)}
+.ed-ins input,.ed-ins textarea{width:100%;font:14px/1.6 var(--fs),serif;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.ed-ins input.big{font-size:16px;font-weight:700}
+.ed-ins textarea{resize:vertical;min-height:72px}
+.ed-ins .num{width:64px;text-align:center;font-weight:700}
+.ed-ins .line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--ink)}
+.ed-ins .mute{color:var(--mute);font-size:12px;line-height:1.6}
+.ed-ins .iss{display:grid;gap:6px}
+.ed-ins .iss button{min-height:0;padding:6px 10px;border-radius:8px;text-align:start;font-size:12px;line-height:1.5;border:1px solid var(--line);background:transparent;white-space:normal}
+.ed-ins .iss button.err{border-color:var(--hot);color:var(--hot)}
+.ed-ins .acts{display:flex;gap:6px;margin-left:auto}
+.ed-ins .acts button{min-height:28px;padding:0 10px;font-size:12px}
+.ed-ins kbd{font:11px ui-monospace,monospace;border:1px solid var(--line);border-radius:4px;padding:0 4px}
+.ed-banner{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--glass);border-bottom:1px solid var(--line);font-size:13px}
+.ed-modal{position:absolute;inset:0;z-index:40;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
+.ed-modal .box{width:min(720px,90%);max-height:86%;display:flex;flex-direction:column;gap:10px;padding:18px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+.ed-modal textarea{min-height:46vh;font:13px/1.6 ui-monospace,Menlo,Consolas,monospace;background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px}
+.ed-narrow{display:none;padding:40px 24px;text-align:center;color:var(--mute);line-height:1.7}
+@media (max-width:899px){.ed{display:none}.ed-narrow{display:block}}
+`;
+
+  function create(host, deps) {
+    const { t, tH, esc, toast } = deps;
+    if (!document.getElementById('ed-css')) { const st = document.createElement('style'); st.id = 'ed-css'; st.textContent = CSS; document.head.appendChild(st); }
+    host.innerHTML = `<div class="ed-narrow">${tH('ed_narrow')}</div><div class="ed" tabindex="-1">
+  <div class="ed-bar">
+    <select class="ed-list" aria-label="${tH('ed_list')}"></select>
+    <input class="ed-title" maxlength="60" aria-label="${tH('ed_title_label')}">
+    <span class="ed-chip ed-state"></span>
+    <span class="ed-sp"></span>
+    <button class="ed-newb">${tH('ed_new')}</button>
+    <span class="ed-menu"><button class="ed-impb" aria-haspopup="true">${tH('ed_import')}</button>
+      <div class="ed-pop ed-imp" hidden>
+        <button data-imp="file">${tH('ed_imp_file')}</button>
+        <button data-imp="text">${tH('ed_imp_text')}</button>
+        <button data-imp="sample">${tH('ed_imp_sample')}</button>
+      </div></span>
+    <button class="ed-expb">${tH('ed_export')}</button>
+    <button class="ed-delb"></button>
+    <button class="ed-saveb primary">${tH('sc_save')}</button>
+    <input type="file" class="ed-file" accept=".json,application/json" hidden>
+  </div>
+  <div class="ed-banner" hidden></div>
+  <div class="ed-pal"></div>
+  <div class="ed-cv"><div class="ed-world"><svg class="ed-wires"></svg><div class="ed-nodes"></div></div>
+    <div class="ed-hint">${tH('ed_hint')}</div>
+    <div class="ed-zoom"><button data-z="-">−</button><button data-z="0" class="ed-zv">100%</button><button data-z="+">+</button><button data-z="fit">${tH('ed_fit')}</button></div>
+  </div>
+  <div class="ed-ins"></div>
+</div>`;
+    const root = host.querySelector('.ed'), q = s => root.querySelector(s);
+    const cv = q('.ed-cv'), world = q('.ed-world'), svg = q('.ed-wires'), nodesEl = q('.ed-nodes'), ins = q('.ed-ins');
+    // grid rows: bar, (banner), main
+    const fixRows = () => { root.style.gridTemplateRows = q('.ed-banner').hidden ? 'auto minmax(0,1fr)' : 'auto auto minmax(0,1fr)'; };
+
+    let doc = { id: null, updatedAt: 0 }, data = blank(t), saved = '', view = { x: 40, y: 40, z: 1 }, sel = null;
+    let hist = [], fut = [], fieldSnapped = false, delArm = false, draftT = null, quick = null, check = compile(data, t);
+
+    /* -------- 상태 */
+    const json = () => JSON.stringify({ title: data.title, nodes: data.nodes });
+    const dirty = () => json() !== saved;
+    const N = () => data.nodes;
+    function snap() { hist.push(JSON.stringify(data)); if (hist.length > 120) hist.shift(); fut = []; }
+    function changed(full) {
+      check = compile(data, t);
+      if (full) renderNodes(); else renderWires();
+      renderState();
+      clearTimeout(draftT);
+      draftT = setTimeout(() => { try { localStorage.setItem('yull.draft.' + (doc.id || 'new'), JSON.stringify({ at: Date.now(), data })); } catch (e) {} }, 700);
+      deps.onDirty && deps.onDirty(dirty());
+    }
+    function undo() { if (!hist.length) return; fut.push(JSON.stringify(data)); data = JSON.parse(hist.pop()); afterJump(); }
+    function redo() { if (!fut.length) return; hist.push(JSON.stringify(data)); data = JSON.parse(fut.pop()); afterJump(); }
+    function afterJump() { if (sel && sel.id && !N()[sel.id]) sel = null; q('.ed-title').value = data.title || ''; changed(true); renderIns(); }
+
+    /* -------- 좌표 */
+    const applyView = () => { world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.z})`; q('.ed-zv').textContent = Math.round(view.z * 100) + '%'; cv.style.backgroundSize = `${22 * view.z}px ${22 * view.z}px`; cv.style.backgroundPosition = `${view.x}px ${view.y}px`; };
+    const toWorld = (cx, cy) => { const r = cv.getBoundingClientRect(); return { x: (cx - r.left - view.x) / view.z, y: (cy - r.top - view.y) / view.z }; };
+    const centerOf = el => { const r = el.getBoundingClientRect(); return toWorld(r.left + r.width / 2, r.top + r.height / 2); };
+    function zoomAt(z, cx, cy) {
+      z = Math.min(2, Math.max(0.3, z)); const r = cv.getBoundingClientRect();
+      const px = cx == null ? r.width / 2 : cx - r.left, py = cy == null ? r.height / 2 : cy - r.top;
+      view.x = px - (px - view.x) * (z / view.z); view.y = py - (py - view.y) * (z / view.z); view.z = z; applyView();
+    }
+    function fit() {
+      const ids = Object.keys(N()); if (!ids.length) { view = { x: 40, y: 40, z: 1 }; applyView(); return; }
+      let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      ids.forEach(id => { const n = N()[id], el = nodesEl.querySelector(`[data-id="${id}"]`), w = el ? el.offsetWidth : WIDTH[n.t], h = el ? el.offsetHeight : 90; x0 = Math.min(x0, n.x); y0 = Math.min(y0, n.y); x1 = Math.max(x1, n.x + w); y1 = Math.max(y1, n.y + h); });
+      const r = cv.getBoundingClientRect(), pad = 60, z = Math.min(1, Math.max(0.5, Math.min((r.width - pad * 2) / (x1 - x0), (r.height - pad * 2) / (y1 - y0))));
+      view = { z, x: (r.width - (x1 - x0) * z) / 2 - x0 * z, y: (r.height - (y1 - y0) * z) / 2 - y0 * z }; applyView();
+    }
+
+    /* -------- 그리기 */
+    const nameOf = id => { const n = N()[id]; if (!n) return ''; if (n.t === 'end') return n.name ? t('ed_end_named', { 엔딩: n.name }) : t('ed_t_end'); return n.name || t('ed_t_' + n.t); };
+    function nodeHTML(id) {
+      const n = N()[id], c = COLOR[n.t], iss = check.issues[id] || [], bad = iss.some(x => x.err);
+      const mark = iss.length ? `<span class="${bad ? 'bad' : 'warn'}" title="${esc(iss.map(x => x.msg).join('\n'))}">!</span>` : '';
+      const out = (k, cls = '') => `<span class="ed-out ${n[k] && N()[n[k]] ? 'on' : ''} ${cls}" data-out="${k}" style="color:${k === 'noNext' ? 'var(--mute)' : c}"></span>`;
+      const inPin = hasIn(n) ? `<span class="ed-in" style="color:${c}"></span>` : '';
+      let head = `<div class="ed-h" style="background:linear-gradient(90deg, color-mix(in srgb, ${c} 22%, transparent), transparent)"><span class="ed-dot" style="background:${c}"></span><b>${esc(n.t === 'memo' ? t('ed_t_memo') : nameOf(id))}</b>${mark}</div>`;
+      let body = '';
+      if (n.t === 'scene') body = `<div class="ed-b">${esc(n.goal || '')}</div>`;
+      else if (n.t === 'check') body = `<div class="ed-b" style="-webkit-line-clamp:2">${tH('ed_check_line', { 목표: Number(n.target) || '?' })}${n.goal ? ' · ' + esc(n.goal) : ''}</div><div class="ed-row" style="color:${c}">${tH('success')}${out('okNext')}</div><div class="ed-row" style="color:var(--mute);margin-bottom:6px">${tH('fail')}${out('noNext')}</div>`;
+      else if (n.t === 'end') body = `<div class="ed-b">${tH(n.name ? 'ed_end_note' : 'ed_end_default')}</div>`;
+      else if (n.t === 'memo') body = `<div class="ed-b">${esc(n.text || '')}</div>`;
+      if (n.t === 'start' || n.t === 'scene') head = head.replace('</div>', `${out('next')}</div>`);
+      const s = sel && sel.type === 'node' && sel.id === id;
+      return `<div class="ed-n ${n.t}${s ? ' sel' : ''}" data-id="${esc(id)}" style="left:${n.x}px;top:${n.y}px;width:${WIDTH[n.t]}px">${inPin}${head}${body}</div>`;
+    }
+    function renderNodes() { nodesEl.innerHTML = Object.keys(N()).map(nodeHTML).join(''); renderWires(); }
+    function wirePath(a, b) {
+      if (b.x >= a.x + 30) { const dx = Math.max(40, (b.x - a.x) / 2); return `M${a.x},${a.y} C${a.x + dx},${a.y} ${b.x - dx},${b.y} ${b.x},${b.y}`; }
+      const ym = (a.y + b.y) / 2 + (Math.abs(a.y - b.y) < 60 ? 90 : 0);
+      return `M${a.x},${a.y} C${a.x + 60},${a.y} ${a.x + 60},${ym} ${a.x},${ym} L${b.x},${ym} C${b.x - 60},${ym} ${b.x - 60},${b.y} ${b.x},${b.y}`;
+    }
+    function pinPos(id, key) {
+      const el = nodesEl.querySelector(`[data-id="${id}"]`); if (!el) return null;
+      if (key === 'in') { const n = N()[id]; return { x: n.x, y: n.y + 17 }; }
+      const p = el.querySelector(`[data-out="${key}"]`); return p ? centerOf(p) : null;
+    }
+    function renderWires(extra) {
+      let h = '';
+      Object.keys(N()).forEach(id => {
+        const n = N()[id];
+        (OUTS[n.t] || []).forEach(k => {
+          const to = n[k]; if (!to || !N()[to]) return;
+          const a = pinPos(id, k), b = pinPos(to, 'in'); if (!a || !b) return;
+          const d = wirePath(a, b), on = sel && sel.type === 'wire' && sel.id === id && sel.key === k;
+          const col = k === 'noNext' ? 'var(--mute)' : COLOR[n.t === 'start' ? 'start' : n.t === 'check' ? 'check' : 'scene'];
+          h += `<path d="${d}" fill="none" stroke="${col}" stroke-width="${on ? 4 : 2.2}" opacity="${on ? 1 : .85}"/><path class="hit" d="${d}" fill="none" stroke="transparent" stroke-width="14" data-wire="${esc(id)}" data-key="${k}"/>`;
+        });
+      });
+      if (extra) h += `<path d="${extra}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="6 5"/>`;
+      svg.innerHTML = '<g transform="translate(5000,5000)">' + h + '</g>';
+    }
+    function renderState() {
+      const st = q('.ed-state'), e = check.errList.length, w = check.warnList.length, d = dirty();
+      const col = d || !doc.id ? 'var(--p3)' : 'var(--p2)';
+      st.innerHTML = `<span class="ed-dot" style="background:${col}"></span>${tH(!doc.id ? 'sc_new_state' : d ? 'sc_unsaved' : 'sc_saved')}${e ? ' · ' + tH('ed_n_err', { 수: e }) : ''}${!e && w ? ' · ' + tH('ed_n_warn', { 수: w }) : ''}`;
+      const del = q('.ed-delb'); del.disabled = !doc.id; del.textContent = t(delArm ? 'del_confirm' : 'del');
+    }
+    function renderPal() {
+      q('.ed-pal').innerHTML = `<div class="ed-lab">${tH('ed_pal')}</div>` +
+        TYPES.map(k => `<div class="ed-item" data-add="${k}"><span class="ed-dot" style="background:${COLOR[k]}"></span>${tH('ed_t_' + k)}</div>`).join('') +
+        `<div class="ed-lab" style="margin-top:14px">${tH('ed_pal_next')}</div>` +
+        FUTURE.map(([k, c]) => `<div class="ed-item fut"><span class="ed-dot" style="background:${c}"></span>${tH(k)}</div>`).join('');
+    }
+    function renderList() {
+      const list = (deps.list && deps.list()) || [];
+      const sel2 = q('.ed-list');
+      sel2.innerHTML = (doc.id ? '' : `<option value="">${tH('ed_unsaved_item')}</option>`) + list.map(s => `<option value="${esc(s.id)}"${s.id === doc.id ? ' selected' : ''}>${esc(s.title || t('untitled'))}</option>`).join('');
+      if (!doc.id) sel2.value = '';
+    }
+    function issuesHTML() {
+      const all = [...check.errList.map(x => ({ ...x, err: true })), ...check.warnList];
+      if (!all.length) return `<p class="mute" style="margin:0">${tH('ed_ok')}</p>`;
+      return `<div class="iss">${all.map(x => `<button class="${x.err ? 'err' : ''}" data-go="${esc(x.id)}">${esc(x.msg)}</button>`).join('')}</div>`;
+    }
+    const linkLine = (lab, id, key) => { const n = N()[id], to = n[key]; return `<div class="line"><span class="mute" style="min-width:52px">${esc(lab)}</span>${to && N()[to] ? `<b style="font-weight:600">→ ${esc(nameOf(to))}</b><button data-unlink="${key}" style="min-height:24px;padding:0 8px;font-size:11px">${tH('ed_unlink')}</button>` : `<span class="mute">${tH('ed_nolink')}</span>`}</div>`; };
+    function renderIns() {
+      if (!sel || (sel.type === 'node' && !N()[sel.id])) {
+        const sc = check.scenes.length;
+        ins.innerHTML = `<h4>${tH('ed_overview')}</h4><p class="mute" style="margin:0">${tH('ed_count', { 장면: sc, 노드: Object.keys(N()).length })}</p>
+<h4 style="margin-top:6px">${tH('ed_check')}</h4>${issuesHTML()}
+<h4 style="margin-top:6px">${tH('ed_keys')}</h4><p class="mute" style="margin:0">${TEXT_KEYS()}</p>`;
+        return;
+      }
+      if (sel.type === 'wire') {
+        const n = N()[sel.id];
+        ins.innerHTML = `<h4>${tH('ed_wire')}</h4><p class="line" style="margin:0">${esc(nameOf(sel.id))} → ${esc(nameOf(n[sel.key]))}</p><div><button data-unlink="${sel.key}">${tH('ed_unlink')}</button></div><p class="mute" style="margin:0">${tH('ed_wire_tip')}</p>`;
+        return;
+      }
+      const id = sel.id, n = N()[id], c = COLOR[n.t];
+      let h = `<h4><span class="ed-dot" style="background:${c}"></span>${tH('ed_t_' + n.t)}<span class="acts">${n.t === 'start' ? '' : `<button data-act="dup">${tH('ed_dup')}</button>`}<button data-act="del">${tH('del')}</button></span></h4>`;
+      if (n.t === 'start') h += `<p class="mute" style="margin:0">${tH('ed_start_tip')}</p>${linkLine(t('ed_l_next'), id, 'next')}`;
+      if (n.t === 'scene' || n.t === 'check') h += `<label>${tH('ed_f_name')}<input class="big" data-f="name" maxlength="40" value="${esc(n.name || '')}"></label>`;
+      if (n.t === 'check') { const tg = Number(n.target) || 0; h += `<label>${tH('ed_f_target')}<span class="line"><span>d20</span><input class="num" type="number" min="1" max="20" data-f="target" value="${esc(String(n.target ?? ''))}"><span class="mute" data-prob>${tg >= 1 && tg <= 20 ? tH('ed_prob', { 목표: tg, 확률: Math.round((21 - tg) * 5) }) : ''}</span></span></label>`; }
+      if (n.t === 'scene' || n.t === 'check') h += `<label>${tH('ed_f_goal')}<textarea data-f="goal" rows="5">${esc(n.goal || '')}</textarea></label>`;
+      if (n.t === 'scene') h += linkLine(t('ed_l_next'), id, 'next');
+      if (n.t === 'check') h += `<label style="color:${c}">${tH('ed_f_ok')}<textarea data-f="okText" rows="3">${esc(n.okText || '')}</textarea></label>${linkLine(t('success'), id, 'okNext')}<label>${tH('ed_f_no')}<textarea data-f="noText" rows="3">${esc(n.noText || '')}</textarea></label>${linkLine(t('fail'), id, 'noNext')}`;
+      if (n.t === 'end') h += `<label>${tH('ed_f_end')}<input class="big" data-f="name" maxlength="30" value="${esc(n.name || '')}"></label><p class="mute" style="margin:0">${tH('ed_end_tip')}</p>`;
+      if (n.t === 'memo') h += `<label>${tH('ed_f_memo')}<textarea data-f="text" rows="8">${esc(n.text || '')}</textarea></label><p class="mute" style="margin:0">${tH('ed_memo_tip')}</p>`;
+      h += `<div class="iss-wrap">${nodeIssues(id)}</div>`;
+      ins.innerHTML = h;
+    }
+    const TEXT_KEYS = () => tH('ed_keys_list');
+    function nodeIssues(id) { const iss = check.issues[id] || []; return iss.length ? `<div class="iss">${iss.map(x => `<button class="${x.err ? 'err' : ''}" disabled>${esc(x.msg)}</button>`).join('')}</div>` : ''; }
+    function select(s) { sel = s; quickClose(); nodesEl.querySelectorAll('.ed-n.sel').forEach(x => x.classList.remove('sel')); if (s && s.type === 'node') { const el = nodesEl.querySelector(`[data-id="${s.id}"]`); if (el) el.classList.add('sel'); } renderWires(); renderIns(); }
+    function rerenderNode(id) { const el = nodesEl.querySelector(`[data-id="${id}"]`); if (!el) return; el.outerHTML = nodeHTML(id); }
+
+    /* -------- 편집 동작 */
+    function addNode(type, x, y) {
+      snap(); const id = nid(), n = { t: type, x: Math.round(x), y: Math.round(y) };
+      if (type === 'scene') Object.assign(n, { name: t('ed_t_scene'), goal: '', next: '' });
+      if (type === 'check') Object.assign(n, { name: t('ed_t_check'), goal: '', target: 11, okText: '', okNext: '', noText: '', noNext: '' });
+      if (type === 'end') n.name = '';
+      if (type === 'memo') n.text = '';
+      if (type === 'start') n.next = '';
+      N()[id] = n; changed(true); select({ type: 'node', id }); return id;
+    }
+    function delNode(id) {
+      snap(); delete N()[id];
+      Object.values(N()).forEach(n => (OUTS[n.t] || []).forEach(k => { if (n[k] === id) n[k] = ''; }));
+      sel = null; changed(true); renderIns();
+    }
+    function dupNode(id) {
+      const n = N()[id]; if (!n || n.t === 'start') return; snap();
+      const c = clone(n); c.x += 30; c.y += 30; (OUTS[c.t] || []).forEach(k => { c[k] = ''; });
+      if (c.name && (c.t === 'scene' || c.t === 'check')) c.name = t('ed_copy_of', { 이름: c.name });
+      const nid2 = nid(); N()[nid2] = c; changed(true); select({ type: 'node', id: nid2 });
+    }
+    function link(from, key, to) { snap(); N()[from][key] = to || ''; changed(true); renderIns(); }
+
+    /* -------- 포인터 */
+    let drag = null;
+    cv.addEventListener('pointerdown', e => {
+      if (e.button !== 0 && e.button !== 1) return;
+      if (e.target.closest('.ed-zoom') || e.target.closest('.ed-quick')) return;
+      root.focus({ preventScroll: true });
+      const out = e.target.closest('[data-out]'), nodeEl = e.target.closest('.ed-n'), wire = e.target.closest('[data-wire]');
+      quickClose();
+      if (out && nodeEl && e.button === 0) {
+        const id = nodeEl.dataset.id; drag = { kind: 'wire', id, key: out.dataset.out, from: pinPos(id, out.dataset.out) };
+      } else if (nodeEl && e.button === 0) {
+        const id = nodeEl.dataset.id, n = N()[id], p = toWorld(e.clientX, e.clientY);
+        drag = { kind: 'move', id, dx: p.x - n.x, dy: p.y - n.y, moved: false, before: JSON.stringify(data) };
+        if (!(sel && sel.type === 'node' && sel.id === id)) select({ type: 'node', id });
+      } else if (wire && e.button === 0) {
+        select({ type: 'wire', id: wire.dataset.wire, key: wire.dataset.key }); return;
+      } else {
+        drag = { kind: 'pan', sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y, moved: false }; cv.classList.add('panning');
+      }
+      cv.setPointerCapture(e.pointerId); e.preventDefault();
+    });
+    let dropEl = null;
+    cv.addEventListener('pointermove', e => {
+      if (!drag) return;
+      if (drag.kind === 'pan') { const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy; if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true; view.x = drag.vx + dx; view.y = drag.vy + dy; applyView(); }
+      else if (drag.kind === 'move') {
+        const p = toWorld(e.clientX, e.clientY), n = N()[drag.id];
+        const nx = Math.round(p.x - drag.dx), ny = Math.round(p.y - drag.dy); if (nx === n.x && ny === n.y) return;
+        n.x = nx; n.y = ny; drag.moved = true;
+        const el = nodesEl.querySelector(`[data-id="${drag.id}"]`); el.style.left = nx + 'px'; el.style.top = ny + 'px'; renderWires();
+      } else if (drag.kind === 'wire') {
+        const p = toWorld(e.clientX, e.clientY);
+        const over = document.elementFromPoint(e.clientX, e.clientY), tgt = over && over.closest('.ed-n');
+        const ok = tgt && tgt.dataset.id !== drag.id && hasIn(N()[tgt.dataset.id]);
+        if (dropEl && dropEl !== tgt) dropEl.classList.remove('drop'); dropEl = ok ? tgt : null; if (dropEl) dropEl.classList.add('drop');
+        renderWires(wirePath(drag.from, ok ? pinPos(tgt.dataset.id, 'in') : p));
+      }
+    });
+    const endDrag = e => {
+      if (!drag) return; const d = drag; drag = null; cv.classList.remove('panning');
+      if (dropEl) dropEl.classList.remove('drop');
+      if (d.kind === 'pan' && !d.moved) select(null);
+      if (d.kind === 'move' && d.moved) { hist.push(d.before); fut = []; changed(false); }
+      if (d.kind === 'wire') {
+        const over = e && document.elementFromPoint(e.clientX, e.clientY), tgt = over && over.closest('.ed-n');
+        if (tgt && tgt.dataset.id !== d.id && hasIn(N()[tgt.dataset.id])) link(d.id, d.key, tgt.dataset.id);
+        else if (e && over && over.closest('.ed-cv')) quickOpen(d, toWorld(e.clientX, e.clientY), e);
+        else renderWires();
+      }
+      dropEl = null;
+    };
+    cv.addEventListener('pointerup', endDrag);
+    cv.addEventListener('pointercancel', () => { drag = null; cv.classList.remove('panning'); renderWires(); });
+    cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(view.z * Math.pow(1.0015, -e.deltaY), e.clientX, e.clientY); }, { passive: false });
+    cv.addEventListener('dblclick', e => { if (e.target.closest('.ed-n') || e.target.closest('.ed-zoom')) return; const p = toWorld(e.clientX, e.clientY); addNode('scene', p.x - 20, p.y - 17); });
+
+    /* 선을 빈 곳에 놓으면 새 노드 메뉴 */
+    function quickOpen(d, p, e) {
+      quickClose(); const r = cv.getBoundingClientRect();
+      const el = document.createElement('div'); el.className = 'ed-quick';
+      el.style.left = Math.min(e.clientX - r.left, r.width - 170) + 'px'; el.style.top = Math.min(e.clientY - r.top, r.height - 150) + 'px';
+      el.innerHTML = `<div class="ed-lab" style="padding:4px 8px">${tH('ed_quick')}</div>` + ['scene', 'check', 'end'].map(k => `<button data-q="${k}"><span class="ed-dot" style="background:${COLOR[k]}"></span>${tH('ed_t_' + k)}</button>`).join('');
+      cv.appendChild(el); quick = { el, d, p };
+      renderWires(wirePath(d.from, p));
+    }
+    function quickClose() { if (quick) { quick.el.remove(); quick = null; renderWires(); } }
+    cv.addEventListener('click', e => {
+      const b = e.target.closest('[data-q]'); if (!b || !quick) return;
+      const { d, p } = quick; quickClose();
+      const id = addNode(b.dataset.q, p.x, p.y - 17);
+      N()[d.id][d.key] = id; changed(true); select({ type: 'node', id });
+    });
+
+    /* 확대 버튼 */
+    q('.ed-zoom').addEventListener('click', e => {
+      const b = e.target.closest('[data-z]'); if (!b) return; const z = b.dataset.z;
+      if (z === '+') zoomAt(view.z * 1.2); else if (z === '-') zoomAt(view.z / 1.2); else if (z === '0') zoomAt(1); else fit();
+    });
+
+    /* 왼쪽 목록에서 끌어다 놓기 / 누르면 화면 가운데에 추가 */
+    q('.ed-pal').addEventListener('pointerdown', e => {
+      const it = e.target.closest('[data-add]'); if (!it) return; e.preventDefault();
+      const type = it.dataset.add, sx = e.clientX, sy = e.clientY; let ghost = null;
+      const mv = ev => {
+        if (!ghost && Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) > 5) { ghost = it.cloneNode(true); Object.assign(ghost.style, { position: 'fixed', pointerEvents: 'none', zIndex: 50, width: it.offsetWidth + 'px', opacity: .85 }); document.body.appendChild(ghost); }
+        if (ghost) { ghost.style.left = ev.clientX - 20 + 'px'; ghost.style.top = ev.clientY - 18 + 'px'; }
+      };
+      const up = ev => {
+        window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up);
+        if (ghost) { ghost.remove(); const r = cv.getBoundingClientRect(); if (ev.clientX > r.left && ev.clientX < r.right && ev.clientY > r.top && ev.clientY < r.bottom) { const p = toWorld(ev.clientX, ev.clientY); addNode(type, p.x - 20, p.y - 17); } }
+        else { const r = cv.getBoundingClientRect(), p = toWorld(r.left + r.width / 2, r.top + r.height / 2); addNode(type, p.x - WIDTH[type] / 2 + (Math.random() * 40 - 20), p.y - 40 + (Math.random() * 40 - 20)); }
+      };
+      window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+    });
+
+    /* 오른쪽 칸 */
+    ins.addEventListener('focusin', e => { if (e.target.matches('[data-f]')) fieldSnapped = false; });
+    ins.addEventListener('input', e => {
+      const f = e.target.dataset.f; if (!f || !sel || sel.type !== 'node') return;
+      if (!fieldSnapped) { snap(); fieldSnapped = true; }
+      const n = N()[sel.id]; let v = e.target.value;
+      if (f === 'target') { v = v === '' ? '' : Math.round(Number(v)); const pr = ins.querySelector('[data-prob]'); if (pr) pr.textContent = v >= 1 && v <= 20 ? t('ed_prob', { 목표: v, 확률: Math.round((21 - v) * 5) }) : ''; }
+      n[f] = v; check = compile(data, t); rerenderNode(sel.id); renderWires(); renderState();
+      const iw = ins.querySelector('.iss-wrap'); if (iw) iw.innerHTML = nodeIssues(sel.id);
+      clearTimeout(draftT); draftT = setTimeout(() => changed(false), 400);
+    });
+    ins.addEventListener('click', e => {
+      const go = e.target.closest('[data-go]'), un = e.target.closest('[data-unlink]'), act = e.target.closest('[data-act]');
+      if (go && go.dataset.go && N()[go.dataset.go]) { select({ type: 'node', id: go.dataset.go }); focusNode(go.dataset.go); }
+      if (un && sel) { const id = sel.id, k = un.dataset.unlink; link(id, k, ''); if (sel.type === 'wire') select(null); }
+      if (act && sel && sel.type === 'node') { if (act.dataset.act === 'del') delNode(sel.id); else dupNode(sel.id); }
+    });
+    function focusNode(id) { const n = N()[id], r = cv.getBoundingClientRect(); view.x = r.width / 2 - (n.x + WIDTH[n.t] / 2) * view.z; view.y = r.height / 2 - (n.y + 40) * view.z; applyView(); }
+
+    /* 위 막대 */
+    q('.ed-title').addEventListener('focus', () => { fieldSnapped = false; });
+    q('.ed-title').addEventListener('input', e => { if (!fieldSnapped) { snap(); fieldSnapped = true; } data.title = e.target.value; renderState(); clearTimeout(draftT); draftT = setTimeout(() => changed(false), 400); });
+    q('.ed-list').addEventListener('change', e => {
+      const id = e.target.value; if (id === (doc.id || '')) return;
+      if (dirty() && !confirm(t('ed_leave'))) { e.target.value = doc.id || ''; return; }
+      deps.onOpen && deps.onOpen(id);
+    });
+    q('.ed-newb').addEventListener('click', () => { if (dirty() && !confirm(t('ed_leave'))) return; load(null); });
+    q('.ed-impb').addEventListener('click', () => { q('.ed-imp').hidden = !q('.ed-imp').hidden; });
+    document.addEventListener('pointerdown', e => { if (!e.target.closest('.ed-menu')) { const p = root.querySelector('.ed-imp'); if (p) p.hidden = true; } });
+    q('.ed-imp').addEventListener('click', e => {
+      const b = e.target.closest('[data-imp]'); if (!b) return; q('.ed-imp').hidden = true;
+      const k = b.dataset.imp;
+      if (k === 'file') q('.ed-file').click();
+      if (k === 'sample') replaceWith(fromText(deps.parseText(deps.sample)), t('ed_imported_sample'));
+      if (k === 'text') textModal();
+    });
+    q('.ed-file').addEventListener('change', async e => {
+      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      try { const d = JSON.parse(await f.text()); if (!(d && d.v === 1 && d.nodes && typeof d.nodes === 'object')) throw 0; replaceWith({ v: 1, title: String(d.title || ''), nodes: d.nodes }, t('ed_imported_file')); }
+      catch (x) { toast(t('ed_bad_file')); }
+    });
+    function replaceWith(d, msg) { snap(); data = d; sel = null; q('.ed-title').value = data.title || ''; changed(true); renderIns(); requestAnimationFrame(fit); toast(msg); }
+    function textModal() {
+      const m = document.createElement('div'); m.className = 'ed-modal';
+      m.innerHTML = `<div class="box"><b>${tH('ed_imp_text')}</b><p class="mute" style="margin:0;font-size:13px;color:var(--mute)">${tH('ed_imp_text_tip')}</p><textarea spellcheck="false"></textarea><div style="display:flex;gap:8px;justify-content:flex-end"><button data-m="x">${tH('ed_cancel')}</button><button data-m="ok" class="primary">${tH('ed_imp_go')}</button></div></div>`;
+      root.appendChild(m); const ta = m.querySelector('textarea'); ta.focus();
+      m.addEventListener('click', e => {
+        const b = e.target.closest('[data-m]'); if (!b && e.target !== m) return;
+        if (b && b.dataset.m === 'ok') { const p = deps.parseText(ta.value); if (!p.scenes.length) { toast(t('ed_bad_text')); return; } replaceWith(fromText(p), t('ed_imported_text')); }
+        m.remove(); root.focus();
+      });
+    }
+    q('.ed-expb').addEventListener('click', () => {
+      const name = (data.title || t('untitled')).replace(/[^\p{L}\p{N} ._-]/gu, '').trim() || 'scenario';
+      deps.saveFile(name + '.yull.json', JSON.stringify({ v: 1, title: data.title, nodes: data.nodes }, null, 1), 'application/json');
+    });
+    q('.ed-delb').addEventListener('click', async () => {
+      if (!doc.id) return; if (!delArm) { delArm = true; renderState(); setTimeout(() => { delArm = false; renderState(); }, 4000); return; }
+      delArm = false; try { await deps.onDelete(doc.id); try { localStorage.removeItem('yull.draft.' + doc.id); } catch (e) {} load(null); } catch (e) { renderState(); }
+    });
+    async function save() {
+      const b = q('.ed-saveb'); if (b.disabled) return; b.disabled = true;
+      try {
+        data.title = (data.title || '').trim().slice(0, 60) || t('untitled'); q('.ed-title').value = data.title;
+        const src = JSON.stringify({ v: 1, title: data.title, nodes: data.nodes });
+        const id = await deps.onSave(doc.id, { title: data.title, src });
+        try { localStorage.removeItem('yull.draft.' + (doc.id || 'new')); } catch (e) {}
+        doc = { id, updatedAt: Date.now() }; saved = json(); hideBanner(); renderList(); renderState(); deps.onDirty && deps.onDirty(false);
+        toast(check.errList.length ? t('ed_saved_err', { 수: check.errList.length }) : t('toast_saved'));
+      } catch (e) { /* 알림은 deps.onSave 쪽 */ }
+      b.disabled = false;
+    }
+    q('.ed-saveb').addEventListener('click', save);
+
+    /* 단축키 */
+    root.addEventListener('keydown', e => {
+      const typing = e.target.matches('input,textarea,select');
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); save(); return; }
+      if (typing) return;
+      if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+      if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
+      if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); if (sel && sel.type === 'node') dupNode(sel.id); return; }
+      if (e.key === 'Delete' || e.key === 'Backspace') { if (!sel) return; e.preventDefault(); if (sel.type === 'node') delNode(sel.id); else { link(sel.id, sel.key, ''); select(null); } return; }
+      if (e.key === 'Escape') { quickClose(); select(null); }
+    });
+
+    /* 임시 저장본 */
+    function hideBanner() { q('.ed-banner').hidden = true; fixRows(); }
+    function offerDraft() {
+      let dr = null; try { dr = JSON.parse(localStorage.getItem('yull.draft.' + (doc.id || 'new')) || 'null'); } catch (e) {}
+      if (!dr || !dr.data || !dr.data.nodes) return hideBanner();
+      if (JSON.stringify({ title: dr.data.title, nodes: dr.data.nodes }) === saved) return hideBanner();
+      if (doc.id && dr.at < (doc.updatedAt || 0)) return hideBanner();
+      const bn = q('.ed-banner'); bn.hidden = false; fixRows();
+      bn.innerHTML = `<span>${tH('ed_draft', { 시각: new Date(dr.at).toLocaleString() })}</span><button data-dr="use">${tH('ed_draft_use')}</button><button data-dr="drop">${tH('ed_draft_drop')}</button>`;
+      bn.onclick = e => {
+        const b = e.target.closest('[data-dr]'); if (!b) return;
+        if (b.dataset.dr === 'use') replaceWith(dr.data, t('ed_draft_done')); else { try { localStorage.removeItem('yull.draft.' + (doc.id || 'new')); } catch (x) {} }
+        hideBanner();
+      };
+    }
+
+    /* -------- 바깥에서 부르는 것 */
+    function load(sc) {
+      sel = null; hist = []; fut = []; delArm = false;
+      if (sc) {
+        const d = readSrc(sc.src);
+        doc = { id: sc.id, updatedAt: sc.updatedAt || 0 };
+        if (d) { data = { v: 1, title: d.title || sc.title || '', nodes: d.nodes }; saved = json(); }
+        else { data = fromText(deps.parseText(sc.src || '')); data.title = data.title || sc.title || ''; saved = ''; setTimeout(() => toast(t('ed_converted')), 50); }
+      } else { doc = { id: null, updatedAt: 0 }; data = blank(t); saved = json(); }
+      q('.ed-title').value = data.title || '';
+      check = compile(data, t); renderPal(); renderList(); renderNodes(); renderIns(); renderState(); offerDraft();
+      requestAnimationFrame(() => { renderWires(); fit(); });
+      deps.onDirty && deps.onDirty(dirty());
+    }
+    function refresh() { renderList(); renderState(); requestAnimationFrame(() => { renderWires(); }); }
+    window.addEventListener('beforeunload', e => { if (host.isConnected && dirty()) { e.preventDefault(); e.returnValue = ''; } });
+    applyView();
+    return { load, refresh, isDirty: dirty, currentId: () => doc.id, fit, focus: () => root.focus({ preventScroll: true }) };
+  }
+
+  window.YullEditor = { compile, fromText, blank, readSrc, create, layout };
+})();

@@ -1,5 +1,5 @@
 rules_version = '2';
-// 역극 테이블 · Firestore 접근 규칙 (2-3: 계정, 초대 코드, 캐릭터, 시나리오, 방, 도배 방지)
+// 역극 테이블 · Firestore 접근 규칙 (4-1: 계정, 초대 코드, 캐릭터, 시나리오, 방, 도배 방지)
 // Firebase 콘솔 → Firestore Database → 규칙 탭에 전체를 붙여넣고 게시.
 service cloud.firestore {
   match /databases/{db}/documents {
@@ -90,7 +90,7 @@ service cloud.firestore {
       allow create, update: if isAdmin()
         && request.resource.data.keys().hasOnly(['title', 'src', 'updatedAt'])
         && request.resource.data.title is string && request.resource.data.title.size() <= 60
-        && request.resource.data.src is string && request.resource.data.src.size() <= 100000;
+        && request.resource.data.src is string && request.resource.data.src.size() <= 250000;
       allow delete: if isAdmin();
     }
 
@@ -289,8 +289,9 @@ service cloud.firestore {
             ||
             // 장면 시작: 방을 만들 때, 또는 장면이 바뀌는 거래 안에서만
             (d().t == 'scene'
-              && d().keys().hasOnly(['t', 'id', 'name', 'goal', 'by', 'at'])
-              && d().name == after().state.scene
+              && d().keys().hasOnly(['t', 'id', 'node', 'name', 'goal', 'by', 'at'])
+              && d().node == after().state.scene
+              && fits(d().name, 40)
               && fits(d().goal, 4000)
               && (!exists(roomPath())
                   || get(roomPath()).data.state.scene != d().name
