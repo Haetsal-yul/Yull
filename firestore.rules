@@ -1,5 +1,5 @@
 rules_version = '2';
-// 역극 테이블 · Firestore 접근 규칙 (4-4: 계정, 초대 코드, 캐릭터, 시나리오, 방, 도배 방지)
+// 역극 테이블 · Firestore 접근 규칙 (4-5: 계정, 초대 코드, 캐릭터, 시나리오, 방, 도배 방지)
 // Firebase 콘솔 → Firestore Database → 규칙 탭에 전체를 붙여넣고 게시.
 service cloud.firestore {
   match /databases/{db}/documents {
@@ -150,8 +150,12 @@ service cloud.firestore {
       //   to / ok / no / opt[번호] = 단서·갈림 노드를 지나 닿을 수 있는 장면들 ('' = 끝)
       // 서버는 "갈 수 있는 장면 중 하나인지"까지만 확인함 (어느 갈래인지는 브라우저 계산)
       function rolesOf(s) { return s.get('roles', {'A': null, 'B': null}); }
+      // 미션 역할 나누기(동전): null = 아직, 'A' = A가 첫 번째 역할, 'B' = B가 첫 번째 역할
+      function castOf(s) { return s.get('cast', null); }
+      function needCoin(g) { return g.get('p', 0) == 1; }
       function stateShape(s) {
-        return s.keys().hasOnly(['scene', 'ready', 'check', 'ended', 'clues', 'pick', 'duel', 'roles'])
+        return s.keys().hasOnly(['scene', 'ready', 'check', 'ended', 'clues', 'pick', 'duel', 'roles', 'cast'])
+          && (castOf(s) == null || castOf(s) == 'A' || castOf(s) == 'B')
           && rolesOf(s).keys().hasOnly(['A', 'B'])
           && s.clues is list && s.clues.size() <= 60
           && s.ready.keys().hasOnly(['A', 'B']) && s.pick.keys().hasOnly(['A', 'B']) && s.duel.keys().hasOnly(['A', 'B']);
@@ -169,14 +173,15 @@ service cloud.firestore {
             && rolesOf(s1)[you] == rolesOf(s0)[you]
             && (rolesOf(s1)[me] == null || okRole(rolesOf(s1)[me]))
             && !(rolesOf(s1)[me] != null && rolesOf(s1)[me] == rolesOf(s0)[you])
-            && !(rolesOf(s1).A != null && rolesOf(s1).B != null))
+            && !(rolesOf(s1).A != null && rolesOf(s1).B != null)
+            && castOf(s1) == castOf(s0))
           ||
-          (g.k != 'r' && rolesOf(s1) == rolesOf(s0) && (
+          (g.k != 'r' && rolesOf(s1) == rolesOf(s0) && ((castOf(s1) == castOf(s0) && (
           // 1) 내 준비 완료만 켜고 끄기 (둘 다 켜지는 순간은 이동으로)
           (g.k != 'q' && s1.check == s0.check && s1.pick == s0.pick && s1.duel == s0.duel
             && s1.ready[me] is bool && s1.ready[you] == s0.ready[you]
             && !(s1.ready.A == true && s1.ready.B == true)
-            && (s1.ready[me] == false || g.c == 0 || s0.check != null))
+            && (s1.ready[me] == false || ((g.c == 0 || s0.check != null) && (!needCoin(g) || castOf(s0) != null))))
           ||
           // 2) 판정: 장면마다 한 번, 성공 여부는 목표값대로
           (g.k == 'c' && s0.check == null && s1.ready == s0.ready && s1.pick == s0.pick && s1.duel == s0.duel
@@ -199,6 +204,11 @@ service cloud.firestore {
           (g.k == 'q' && s1.ready == s0.ready && s1.check == s0.check && s1.pick == s0.pick
             && s0.pick.A != s0.pick.B && s0.duel[you] != null && s0.duel[me] == null
             && s1.duel == {'A': null, 'B': null})
+          ))
+          ||
+          // 6) 미션 역할 나누기: 동전은 미션마다 한 번
+          (needCoin(g) && castOf(s0) == null && (castOf(s1) == 'A' || castOf(s1) == 'B')
+            && s1.ready == s0.ready && s1.check == s0.check && s1.pick == s0.pick && s1.duel == s0.duel)
         )));
       }
       // 다음 장면으로 갈 수 있는 때
@@ -209,7 +219,7 @@ service cloud.firestore {
           ? (s0.pick[you] != null
               && ((s0.duel == {'A': null, 'B': null})
                   || (s0.pick.A != null && s0.pick.B != null && s0.pick.A != s0.pick.B && s0.duel[you] != null && s0.duel[me] == null)))
-          : (s0.ready[you] == true && s0.ready[me] == false && (g.c == 0 || s0.check != null));
+          : (s0.ready[you] == true && s0.ready[me] == false && (g.c == 0 || s0.check != null) && (!needCoin(g) || castOf(s0) != null));
       }
       function targets(g, s0, you) {
         return g.k == 'r' ? g.to : g.k == 'q'
@@ -226,7 +236,8 @@ service cloud.firestore {
         return canMove(g, s0, me, you) && s1.clues.hasAll(s0.clues) && rolesMove(g, s0, s1, me, you) && (
           (s1.ended == false && s1.scene != '' && s1.scene in targets(g, s0, you) && s1.scene in r.graph
             && s1.ready == {'A': false, 'B': false} && s1.check == null
-            && s1.pick == {'A': null, 'B': null} && s1.duel == {'A': null, 'B': null})
+            && s1.pick == {'A': null, 'B': null} && s1.duel == {'A': null, 'B': null}
+            && castOf(s1) == null)
           ||
           (s1.ended == true && '' in targets(g, s0, you) && s1.scene == s0.scene
             && s1.ready == {'A': false, 'B': false})
@@ -263,6 +274,7 @@ service cloud.firestore {
         && request.resource.data.state.check == null && request.resource.data.state.ended == false
         && request.resource.data.state.pick == {'A': null, 'B': null} && request.resource.data.state.duel == {'A': null, 'B': null}
         && rolesOf(request.resource.data.state) == {'A': null, 'B': null}
+        && castOf(request.resource.data.state) == null
         && request.resource.data.sound == {'music': null, 'amb': null}
         && request.resource.data.hidden == []
         && request.resource.data.createdAt == request.time;
@@ -369,6 +381,14 @@ service cloud.firestore {
               && fits(d().name, 30) && fits(d().text, 2000)
               && d().name in after().state.clues
               && (!exists(roomPath()) || !(d().name in get(roomPath()).data.state.clues)))
+            ||
+            // 동전 던지기 결과: 동전이 처음 정해지는 거래 안에서만
+            (d().t == 'coin'
+              && d().keys().hasOnly(['t', 'id', 'who', 'win', 'p0', 'p1', 'by', 'at'])
+              && (d().win == 'A' || d().win == 'B') && (d().who == 'A' || d().who == 'B')
+              && fits(d().p0, 12) && fits(d().p1, 12)
+              && get(roomPath()).data.state.get('cast', null) == null
+              && after().state.get('cast', null) == d().win)
             ||
             // 미션 완료: 미션 장면에서 다음으로 넘어가는 거래 안에서만
             (d().t == 'done'
