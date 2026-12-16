@@ -146,7 +146,7 @@ nav > button[aria-selected=true],#menuBtn.on{color:var(--ink);border-bottom:3px 
 #play .feedwrap{max-width:780px;padding-top:24px}
 #feed{display:flex;flex-direction:column;gap:18px;padding-bottom:calc(var(--dh,240px) + 28px)}
 #drawer{position:fixed;left:0;right:0;bottom:0;z-index:12;background:var(--panel);border-radius:22px 22px 0 0;box-shadow:0 -10px 30px color-mix(in srgb,#000 35%,transparent);padding:4px max(16px,4vw) max(12px,env(safe-area-inset-bottom,0px));display:grid;gap:10px;max-height:85vh;overflow-y:auto}
-#play:not(.on) #drawer{display:none}
+#play:not(.on) #drawer,#drawer[hidden],#play .feedwrap[hidden]{display:none}
 #drawer>*{width:100%;max-width:780px;margin-inline:auto}
 #handle{min-height:30px;border:0;background:transparent;padding:0;border-radius:8px;display:flex;justify-content:center;align-items:center}
 #handle span{width:44px;height:5px;border-radius:3px;background:var(--line);transition:background .2s}
@@ -166,6 +166,18 @@ nav > button[aria-selected=true],#menuBtn.on{color:var(--ink);border-bottom:3px 
 .crow .seg button{padding:0 6px}
 #composer{display:grid;gap:8px}
 .helpwrap{position:relative}
+.lobbygrid{grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.lobbygrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+#lobby{padding-top:24px}
+#lobby .panel select{width:100%}
+.lib .it.room{padding:8px 8px 8px 16px}
+.lib .it.room .rt{display:flex;flex-direction:column;flex:1;min-width:0}
+.lib .it.room .rt b{font-family:"Gowun Batang",serif;font-size:16px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.lib .it.room .rt small{font-size:13px;color:var(--mute)}
+.lib .it.sc.on{border-color:var(--hot)}
+.waitcode{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.waitcode code{font:700 20px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em}
+.waitcode small{font-size:13px;color:var(--mute)}
 .snd{width:44px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none}
 .snd[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .snds{display:grid;gap:8px}
@@ -233,6 +245,24 @@ input[type=range]{width:120px;padding:0;border:0;background:transparent;accent-c
 #oocSend{flex:none;white-space:nowrap}
 </style>
 <section id="play" class="view on">
+  <div class="wrap" id="lobby" hidden>
+    <div class="two lobbygrid">
+      <div class="panel">
+        <h3 data-t="lb_new"></h3>
+        <label class="f"><span data-t="lb_scen"></span><select id="lbScen"></select></label>
+        <label class="f"><span data-t="lb_char"></span><select id="lbChar"></select></label>
+        <p class="small" id="lbNote" style="margin:0"></p>
+        <div class="row"><button class="primary" id="lbCreate" data-t="lb_create"></button><button id="lbGoChars" data-t="lb_go_chars" hidden></button></div>
+      </div>
+      <div class="panel">
+        <h3 data-t="lb_join"></h3>
+        <label class="f"><span data-t="lb_code"></span><input id="lbCode" maxlength="6" autocapitalize="characters" spellcheck="false" autocomplete="off"></label>
+        <label class="f"><span data-t="lb_char"></span><select id="lbChar2"></select></label>
+        <div class="row"><button class="primary" id="lbJoin" data-t="lb_enter"></button></div>
+      </div>
+    </div>
+    <div class="panel" style="margin-top:18px"><h3 data-t="lb_rooms"></h3><div id="lbRooms" class="lib"></div></div>
+  </div>
   <div class="wrap feedwrap"><div id="feed" aria-live="polite"></div></div>
   <div id="drawer">
     <button id="handle" aria-expanded="false" aria-controls="stageMore" data-ta="drawer_toggle"><span></span></button>
@@ -311,7 +341,10 @@ label.f{display:grid;gap:4px;font-size:13px;color:var(--mute)}
     <h3 id="ptitle"></h3>
     <div id="perr"></div>
     <div class="flow" id="pflow"></div>
-    <button class="primary" id="start" data-t="start_btn"></button>
+    <div class="row"><button class="primary" id="scSave" data-t="sc_save"></button><button id="scNew" data-t="sc_new"></button><button id="scDel" data-t="del"></button></div>
+    <p class="small" id="scState" style="margin:0"></p>
+    <h3 data-t="sc_list"></h3>
+    <div id="scList" class="lib"></div>
     <div class="help small">
 <pre data-t="write_syntax"></pre>
       <p data-t="write_note"></p>
@@ -576,61 +609,18 @@ try{Object.assign(V,JSON.parse(localStorage.getItem(VKEY)||'{}'))}catch(e){}
 if(V.site!=='auto'&&!SITES.some(x=>x[0]===V.site))V.site='auto';if(!CARDS.some(x=>x[0]===V.card))V.card='glass';delete V.skin;if(!V.vol||typeof V.vol!=='object')V.vol={music:.6,amb:.6};if(!V.audioMap||typeof V.audioMap!=='object')V.audioMap={};if(!V.oocSeen||typeof V.oocSeen!=='object')V.oocSeen={};
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast(t('toast_storage'))}}
 function saveV(){try{localStorage.setItem(VKEY,JSON.stringify(V))}catch(e){}}
-function fresh(){
-  S={src:SAMPLE,profiles:[{id:uid(),name:'윤재',color:'#ff7a6b',img:''},{id:uid(),name:'서하',color:'#b49cf0',img:''}],slots:{},sessions:[],cur:null,view:null};
-  S.slots={A:S.profiles[0].id,B:S.profiles[1].id};seed();return S;
-}
-function migrate(){
-  let o=null;try{o=JSON.parse(localStorage.getItem('rpt.v1')||'null')}catch(e){}
-  if(!o||!o.sessions)return null;
-  const pa={id:uid(),name:(o.names&&o.names.A)||'A',color:'#ff7a6b',img:''},pb={id:uid(),name:(o.names&&o.names.B)||'B',color:'#b49cf0',img:''};
-  const pid={A:pa.id,B:pb.id};
-  S={src:o.src||SAMPLE,profiles:[pa,pb],slots:{...pid},sessions:[],cur:o.cur,view:o.view};
-  S.sessions=o.sessions.map(s=>{
-    const log=[],ooc=[];
-    s.log.forEach(e=>{
-      const p=e.who==='B'?pb:pa;
-      if(e.t==='say'||e.t==='act')log.push({t:'msg',id:uid(),who:e.who,pid:pid[e.who==='B'?'B':'A'],name:e.name||p.name,color:p.color,text:e.t==='act'?`(${e.text})`:e.text,at:e.at});
-      else if(e.t==='ooc')ooc.push({who:e.who,name:e.name||p.name,text:e.text,at:e.at});
-      else if(e.t==='dice')log.push({t:'dice',id:uid(),who:e.who,name:e.name,total:e.total,target:e.target,ok:e.ok,at:e.at});
-      else if(e.t==='scene')log.push({...e,id:uid()});
-      else log.push({...e});
-    });
-    return{...s,check:s.check?{...s.check,id:uid()}:null,slots:{...pid},log,ooc};
-  });
-  return S;
-}
-function newSession(src){
-  const sc=parse(src),first=sc.scenes[0];
-  const s={id:uid(),title:sc.title,src,started:Date.now(),scene:first.name,ready:{A:false,B:false},check:null,ended:false,log:[],ooc:[],slots:{...S.slots}};
-  s.log.push({t:'scene',id:uid(),name:first.name,goal:first.goal,at:Date.now()});
-  S.sessions.unshift(s);S.cur=s.id;S.view=s.id;return s;
-}
-function seed(){
-  const s=newSession(S.src);
-  pushMsg(s,'A','(젖은 우산을 접으며 대합실 벤치 끝에 앉는다. 시선은 시간표에만 고정.)');
-  pushMsg(s,'B','막차, 끊겼대요. 방금 역무원이 그러고 나갔어요.');
-  pushMsg(s,'A','……알아요. **잠깐 망설이다가 덧붙인다** 그래서 온 거니까.');
-  goScene(s,'창고 탐색');
-  pushMsg(s,'B','**역무실 문틈에 끼워진 쪽지를 펼친다** 창고에 비상 열쇠가 있대요. 같이 가볼래요?');
-  s.ooc.push({who:'B',name:'서하',text:'첫 마디부터 수상하다 ㅋㅋㅋ',at:Date.now()},{who:'A',name:'윤재',text:'판정 망하면 철길 엔딩이다',at:Date.now()});
-}
-
-const curS=()=>S.sessions.find(x=>x.id===S.cur);
+/* ===== 방 상태 ===== */
+let ROOM=null,ROOMLOG=[],ROOMOOC=[],MYROOMS=[],SCENARIOS=[],PROFS=new Map(),seenLog=new Set(),logLoaded=false;
+let unRoom=null,unLog=null,unOoc=null,unMyRooms=null,unScen=null;
+const curS=()=>ROOM?{id:ROOM.id,title:ROOM.title,src:ROOM.src,started:ROOM.createdAt,scene:ROOM.state.scene,ready:ROOM.state.ready||{A:false,B:false},check:ROOM.state.check,ended:ROOM.state.ended,log:ROOMLOG,ooc:ROOMOOC,sound:ROOM.sound||{},players:ROOM.players,code:ROOM.code}:null;
 const sceneOf=s=>parse(s.src).scenes.find(x=>x.name===s.scene);
-const prof=id=>S.profiles.find(p=>p.id===id);
-const slotP=w=>prof(S.slots[w]);
+const prof=id=>S.profiles.find(p=>p.id===id)||PROFS.get(id);
+const slotP=w=>{const pl=ROOM&&ROOM.players&&ROOM.players[w];if(!pl)return null;const key=pl.uid+'/'+pl.pid,live=PROFS.get(key)||{};return{id:key,name:pl.name,nick:pl.nick||'',color:live.color||pl.color,img:live.img||''}};
+const roleOf=u=>ROOM&&ROOM.players?(ROOM.players.A&&ROOM.players.A.uid===u?'A':ROOM.players.B&&ROOM.players.B.uid===u?'B':null):null;
 const slotName=w=>(slotP(w)||{}).name||w;
 const slotNick=w=>{const p=slotP(w)||{};return(p.nick||'').trim()||p.name||w};
-let speaker='A';
+let speaker=null;
 const anim=new Map();
-
-function pushMsg(s,who,text){const p=slotP(who)||{name:who,color:'#b49cf0'};s.log.push({t:'msg',id:uid(),who,pid:p.id,name:p.name,color:p.color,text,at:Date.now()})}
-function goScene(s,name){
-  const sc=parse(s.src).scenes.find(x=>x.name===name);
-  s.scene=name;s.ready={A:false,B:false};s.check=null;
-  s.log.push({t:'scene',id:uid(),name:sc.name,goal:sc.goal,at:Date.now()});
-}
 
 /* ===== 소리: 배경음(music) · 환경음(amb) =====
    기본 음원은 여기에 추가: {id:'rain', ch:'amb', name:'빗소리', url:'sound/rain.mp3'} */
@@ -678,12 +668,11 @@ function applySound(){
     if(!soundOn&&!a.paused)a.pause();
   });
 }
-function pickSound(c,val){
-  const s=curS();if(!s)return;s.sound=s.sound||{};
-  if(!val)s.sound[c]=null;
-  else if(val.startsWith('d:')){const d=DEFAULT_SOUNDS.find(x=>x.id===val.slice(2));s.sound[c]=d?{def:d.id,name:d.name,startedAt:Date.now()}:null}
-  else{const x=LIB.find(y=>y.hash===val.slice(2));s.sound[c]=x?{hash:x.hash,name:x.name,startedAt:Date.now()}:null}
-  save();applySound();renderStage();
+async function pickSound(c,val){
+  if(!ROOM)return;let v=null;
+  if(val&&val.startsWith('d:')){const d=DEFAULT_SOUNDS.find(x=>x.id===val.slice(2));v=d?{def:d.id,name:d.name,startedAt:Date.now()}:null}
+  else if(val){const x=LIB.find(y=>y.hash===val.slice(2));v=x?{hash:x.hash,name:x.name,startedAt:Date.now()}:null}
+  try{await FBAPI.setSound(ROOM.id,c,v)}catch(e){toast(errText(e))}
 }
 function soundRows(s){
   const snd=s.sound||{};
@@ -721,8 +710,8 @@ function entry(e,live){
     const res=chk?`<span class="res ${e.ok?'ok':'bad'}">${tH(e.ok?'success':'fail')}</span>`:`<span class="res">${Number(e.total)}</span>`;
     return`<div class="card judge${a?'':' done'}" data-r="${chk?(e.ok?'ok':'bad'):'free'}"${a?` data-anim="${esc(e.id)}"`:''}><div class="ic"><div class="die"><span class="shd"></span><div class="body">${DIE}<span class="num" data-v="${Number(e.total)}">${a?'':Number(e.total)}</span></div></div></div><div class="tx"><span class="lab">${chk?tH('judge_label',{이름:esc(e.name),목표:Number(e.target)}):tH('dice_label',{이름:esc(e.name)})}</span>${res}${e.text?`<p class="goal out">${esc(e.text)}</p>`:''}</div>${CR}</div>`}
   if(e.t==='msg'){
-    const c=col((prof(e.pid)||{}).color||e.color),nm=(prof(e.pid)||{}).name||e.name;
-    return`<div class="msg">${av(e.pid,e.name,e.color)}<div><span class="nm" style="color:${c}">${esc(nm)}<time>${hm(e.at)}</time></span>${segs(e.text).map(g=>`<p class="${g.k}">${esc(g.text)}</p>`).join('')}</div></div>`}
+    const k=e.pk||e.pid,c=col((prof(k)||{}).color||e.color),nm=e.name||(prof(k)||{}).name;
+    return`<div class="msg">${av(k,e.name,e.color)}<div><span class="nm" style="color:${c}">${esc(nm)}<time>${hm(e.at)}</time></span>${segs(e.text).map(g=>`<p class="${g.k}">${esc(g.text)}</p>`).join('')}</div></div>`}
   return'';
 }
 function startAnims(root){
@@ -747,65 +736,132 @@ function startAnims(root){
   });
 }
 
-function rollCheck(){
-  const s=curS();if(!s||s.ended||s.check)return;const sc=sceneOf(s);if(!sc.check)return;
+async function rollCheck(){
+  const s=curS();if(!s||s.ended||s.check||!speaker)return;const sc=sceneOf(s);if(!sc||!sc.check)return;
   const total=d20(),ok=total>=sc.check.target,res=ok?sc.ok:sc.no,id=uid(),p=slotP(speaker)||{name:speaker};
-  s.check={id,total,ok,next:res.next||sc.next};
-  s.log.push({t:'dice',id,who:speaker,name:p.name,total,target:sc.check.target,ok,text:res.text,at:Date.now()});
+  const entry={t:'dice',id,who:speaker,name:p.name,total,target:sc.check.target,ok,text:res.text};
   if(!reduce())anim.set(id,{start:Date.now(),dur:ROLL_MS});
-  save();renderPlay();
+  try{const done=await FBAPI.roll(ROOM.id,s.scene,{id,total,ok,next:res.next||sc.next},entry);if(!done)anim.delete(id)}
+  catch(e){anim.delete(id);toast(errText(e))}
 }
-function freeRoll(){
-  const s=curS();if(!s||s.ended)return;const id=uid(),p=slotP(speaker)||{name:speaker};
-  s.log.push({t:'dice',id,who:speaker,name:p.name,total:d20(),at:Date.now()});
+async function freeRoll(){
+  const s=curS();if(!s||s.ended||!speaker)return;const id=uid(),p=slotP(speaker)||{name:speaker};
   if(!reduce())anim.set(id,{start:Date.now(),dur:ROLL_MS});
-  save();renderPlay();
+  try{await FBAPI.addLog(ROOM.id,{t:'dice',id,who:speaker,name:p.name,total:d20()})}catch(e){anim.delete(id);toast(errText(e))}
 }
-function toggleReady(w){
-  const s=curS();if(!s||s.ended)return;const sc=sceneOf(s);
-  if(sc.check&&(!s.check||anim.has(s.check.id))){toast(t('judge_first'));return}
-  s.ready[w]=!s.ready[w];
-  if(s.ready.A&&s.ready.B){
-    const n=sc.check?s.check.next:sc.next;
-    if(n)goScene(s,n);else{s.ended=true;s.log.push({t:'sys',text:t('end_sys'),at:Date.now()})}
-  }
-  save();renderPlay();
+function advance(rd){
+  const sc=parse(rd.src).scenes,cur=sc.find(x=>x.name===rd.state.scene);if(!cur)return null;
+  if(cur.check&&!rd.state.check)return null;
+  const n=cur.check?rd.state.check.next:cur.next;
+  if(!n)return{end:true,text:t('end_sys')};
+  const ns=sc.find(x=>x.name===n);return ns?{scene:ns.name,goal:ns.goal}:{end:true,text:t('end_sys')};
 }
-function send(){
-  const box=$('#msg'),v=box.value.trim(),s=curS();if(!v||!s||s.ended)return;
+let readyBusy=false;
+async function toggleReady(w){
+  const s=curS();if(!s||s.ended||w!==speaker||readyBusy)return;const sc=sceneOf(s);
+  if(sc&&sc.check&&(!s.check||anim.has(s.check.id))){toast(t('judge_first'));return}
+  readyBusy=true;
+  try{await FBAPI.ready(ROOM.id,speaker,!s.ready[speaker],advance)}catch(e){toast(errText(e))}
+  readyBusy=false;
+}
+async function send(){
+  const box=$('#msg'),v=box.value.trim(),s=curS();if(!v||!s||s.ended||!speaker)return;
   if(!segs(v).length){toast(t('empty_msg'));return}
-  pushMsg(s,speaker,v);box.value='';growMsg();$('#pv').innerHTML='';drawerOpen=false;save();renderPlay();
+  const p=slotP(speaker)||{name:speaker};
+  box.value='';growMsg();$('#pv').innerHTML='';drawerOpen=false;renderStage();
+  try{await FBAPI.addLog(ROOM.id,{t:'msg',id:uid(),who:speaker,pk:p.id||'',name:p.name,color:p.color||'',text:v.slice(0,4000)})}
+  catch(e){box.value=v;growMsg();toast(errText(e))}
 }
-const oocLast={A:{at:0,text:'',rep:0},B:{at:0,text:'',rep:0}};
-function sendOoc(){
-  const inp=$('#oocIn'),v=inp.value.trim(),s=curS();if(!v||!s)return;
-  const L=oocLast[speaker],now=Date.now();
+const oocLast={at:0,text:'',rep:0};
+async function sendOoc(){
+  const inp=$('#oocIn'),v=inp.value.trim(),s=curS();if(!v||!s||!speaker)return;
+  const L=oocLast,now=Date.now();
   if(now-L.at<1000){toast(t('ooc_too_fast'));return}
   if(v===L.text){if(L.rep>=1){toast(t('ooc_repeat'));return}L.rep++}else L.rep=0;
-  const prev=s.ooc[s.ooc.length-1],p=slotP(speaker)||{name:speaker};
-  if(prev&&prev.who===speaker&&/^[ㅋㅎㅠㅜ!?~.]{1,3}$/.test(v)&&now-prev.at<10000&&prev.text.length<200)prev.text+=v,prev.at=now;
-  else s.ooc.push({who:speaker,name:p.name,text:v,at:now});
-  L.at=now;L.text=v;inp.value='';save();renderOoc();
+  L.at=now;L.text=v;inp.value='';
+  const p=slotP(speaker)||{name:speaker};
+  try{await FBAPI.addOoc(ROOM.id,{id:uid(),who:speaker,pk:p.id||'',name:p.name,text:v.slice(0,300)})}catch(e){inp.value=v;toast(errText(e))}
+}
+
+/* ===== 방 열기 · 닫기 · 로비 ===== */
+function closeRoom(){
+  [unRoom,unLog,unOoc].forEach(f=>f&&f());unRoom=unLog=unOoc=null;
+  ROOM=null;ROOMLOG=[];ROOMOOC=[];V.curRoom=null;saveV();speaker=null;
+}
+function openRoom(id){
+  closeRoom();V.curRoom=id;saveV();seenLog=new Set();logLoaded=false;drawerOpen=false;
+  unRoom=FBAPI.watchRoom(id,r=>{
+    if(!r){closeRoom();renderPlay();return}
+    ROOM=r;speaker=roleOf(ME.uid);
+    ['A','B'].forEach(w=>{const pl=r.players&&r.players[w];if(!pl||pl.uid===ME.uid)return;const key=pl.uid+'/'+pl.pid;
+      if(!PROFS.has(key)){PROFS.set(key,{name:pl.name,nick:pl.nick,color:pl.color,img:''});FBAPI.getProfile(pl.uid,pl.pid).then(p=>{if(p){PROFS.set(key,p);renderPlay()}}).catch(()=>{})}});
+    if($('#play').classList.contains('on'))renderPlay();
+  });
+  unLog=FBAPI.watchLog(id,list=>{
+    list.forEach(e=>{if(seenLog.has(e.id))return;seenLog.add(e.id);
+      if(logLoaded&&e.t==='dice'&&e.by!==ME.uid&&!anim.has(e.id)&&!reduce()&&Date.now()-e.at<6000)anim.set(e.id,{start:Date.now(),dur:ROLL_MS})});
+    logLoaded=true;ROOMLOG=list;
+    if($('#play').classList.contains('on')){renderFeed();renderStage()}
+  });
+  unOoc=FBAPI.watchOoc(id,list=>{ROOMOOC=list;renderDot();if(!$('#ooc').hidden)renderOoc()});
+  show('play');
+}
+const newRoomCode=()=>{const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r=new Uint32Array(6);crypto.getRandomValues(r);return[...r].map(x=>A[x%A.length]).join('')};
+function playerFor(pid){const p=S.profiles.find(x=>x.id===pid);return p?{uid:ME.uid,pid:p.id,name:p.name,nick:p.nick||'',color:p.color||''}:null}
+async function createRoom(){
+  const sid=$('#lbScen').value,pid=$('#lbChar').value,sc=SCENARIOS.find(x=>x.id===sid),pl=playerFor(pid);
+  if(!sc){toast(t('lb_err_scen'));return}if(!pl){toast(t('lb_err_char'));return}
+  const ps=parse(sc.src);if(!ps.scenes.length||ps.errors.length){toast(t('lb_err_broken'));return}
+  $('#lbCreate').disabled=true;
+  try{
+    let code=newRoomCode();for(let k=0;k<4&&await FBAPI.codeInfo(code);k++)code=newRoomCode();
+    const first=ps.scenes[0];
+    const id=await FBAPI.createRoom({code,title:ps.title,src:sc.src,player:pl,scene:first.name},{t:'scene',id:uid(),name:first.name,goal:first.goal});
+    openRoom(id);
+  }catch(e){toast(errText(e))}
+  $('#lbCreate').disabled=false;
+}
+async function joinRoom(){
+  const code=$('#lbCode').value.trim().toUpperCase(),pl=playerFor($('#lbChar2').value);
+  if(!/^[A-Z0-9]{6}$/.test(code)){toast(t('lb_err_code'));return}if(!pl){toast(t('lb_err_char'));return}
+  $('#lbJoin').disabled=true;
+  try{const id=await FBAPI.joinRoom(code,pl);$('#lbCode').value='';openRoom(id)}catch(e){toast(errText(e))}
+  $('#lbJoin').disabled=false;
+}
+const roomList=()=>MYROOMS.filter(r=>!(r.hidden||[]).includes(ME.uid)).sort((a,b)=>b.createdAt-a.createdAt);
+function partnerName(r){const me=r.players&&r.players.A&&r.players.A.uid===ME.uid?'B':'A',p=r.players&&r.players[me];return p?p.name:''}
+function renderLobby(){
+  const chars=S.profiles.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+  const keep=(sel,html)=>{const el=$(sel),v=el.value;el.innerHTML=html;if([...el.options].some(o=>o.value===v))el.value=v};
+  keep('#lbChar',chars);keep('#lbChar2',chars);
+  const scs=[...SCENARIOS].sort((a,b)=>b.updatedAt-a.updatedAt);
+  keep('#lbScen',scs.map(s=>`<option value="${esc(s.id)}">${esc(s.title||t('untitled'))}</option>`).join(''));
+  const noChar=!S.profiles.length,noScen=!scs.length;
+  $('#lbNote').textContent=noChar?t('lb_need_char'):noScen?t(ME&&ME.admin?'lb_need_scen_admin':'lb_need_scen'):'';
+  $('#lbGoChars').hidden=!noChar;$('#lbCreate').disabled=noChar||noScen;$('#lbJoin').disabled=noChar;
+  const rs=roomList();
+  $('#lbRooms').innerHTML=rs.length?rs.map(r=>{const pn=partnerName(r),st=r.state&&r.state.ended?t('st_end'):r.players&&r.players.B?t('st_now'):t('st_wait');
+    return`<div class="it room"><span class="rt"><b>${esc(r.title||t('untitled'))}</b><small>${tH('lb_room_meta',{상대:esc(pn||t('lb_nobody')),상태:esc(st),날짜:day(r.createdAt)})}</small></span><button data-room="${esc(r.id)}">${tH('lb_open')}</button></div>`}).join(''):`<p class="small" style="margin:0">${tH('lb_no_rooms')}</p>`;
 }
 
 /* render */
 let drawerOpen=false;
 function renderStage(){
   const s=curS(),el=$('#stage');
-  if(!s){el.innerHTML=`<div class="sum">${LANTERN}<div class="st"><b>${tH('no_session_title')}</b><small>${tH('no_session_body')}</small></div></div>`;return}
-  const all=parse(s.src).scenes,sc=sceneOf(s),idx=all.findIndex(x=>x.name===s.scene)+1,rolling=s.check&&anim.has(s.check.id);
-  const wait=sc.check&&(!s.check||rolling);
+  if(!s){el.innerHTML='';return}
+  const all=parse(s.src).scenes,sc=sceneOf(s)||{name:s.scene,goal:''},idx=all.findIndex(x=>x.name===s.scene)+1,rolling=s.check&&anim.has(s.check.id);
+  const wait=(sc.check&&(!s.check||rolling))||!s.players||!s.players.B;
   const rb=w=>{const p=slotP(w),nm=esc(slotNick(w)),st=tH(s.ready[w]?'ready_on':'ready_off');
     if(w!==speaker)return`<div class="peer${s.ready[w]?' is-ready':''}">${av(p&&p.id,w,'',' sm')}<span class="who">${nm}<small>${st}</small></span></div>`;
     return`<button data-ready="${w}" aria-pressed="${s.ready[w]}" aria-label="${tH(s.ready[w]?'ready_cancel_aria':'ready_aria',{이름:nm})}"${wait?' disabled':''}>${av(p&&p.id,w,'',' sm')}<span class="who">${nm}<small>${st}</small></span><span class="tick">${CHECK}</span></button>`};
   // 접힌 상태에서도 보이는 줄: 장면 이름 + (판정 전이면 판정 버튼, 아니면 준비 완료)
   let act;
   if(s.ended)act='';
+  else if(!s.players||!s.players.B)act=`<div class="waitcode"><small>${tH('wait_label')}</small><code>${esc(s.code)}</code><button data-copycode="${esc(s.code)}">${tH('copy_code')}</button></div>`;
   else if(sc.check&&!s.check)act=`<button id="rollchk" class="hot cut">${tH('roll_check_btn',{이름:esc(slotNick(speaker))})}</button>`;
   else if(rolling)act=`<span class="big">${tH('check_rolling')}</span>`;
   else act=`<div class="ready">${rb('A')}${rb('B')}</div>`;
   const meta=tH('sum_meta',{번호:idx,전체:all.length})+(sc.check?tH('sum_meta_check',{목표:sc.check.target}):'')+(s.ended?tH('stage_meta_end'):'');
-  const opt=w=>S.profiles.map(p=>`<option value="${esc(p.id)}"${S.slots[w]===p.id?' selected':''}>${esc(p.name)}</option>`).join('');
   const res=s.check&&!rolling?`<p class="hint">${tH('check_result',{숫자:s.check.total,결과:tH(s.check.ok?'success':'fail')})}</p>`:'';
   el.innerHTML=`<div class="sum">${LANTERN}<button class="st" id="sumBtn" aria-expanded="${drawerOpen}" aria-controls="stageMore"><b>${esc(sc.name)}</b><small>${esc(s.title)} · ${meta}</small></button><button id="sndBtn" class="snd" aria-pressed="${soundOn}" aria-label="${tH(soundOn?'snd_off':'snd_on')}">${soundOn?SPEAKER_ON:SPEAKER_OFF}</button>${act}</div>
   <div class="more" id="stageMore"${drawerOpen?'':' hidden'}>
@@ -813,8 +869,8 @@ function renderStage(){
     <div class="snds">${soundRows(s)}<p class="small" style="margin:0">${tH('snd_hint')}</p></div>
     ${sc.check?`<p class="hint">${tH('check_rule',{목표:`<b>${sc.check.target}</b>`})}</p>${res}`:''}
     <p class="hint">${tH(s.ended?'hint_ended':wait?'hint_wait':sc.next||sc.check?'hint_next':'hint_last')}</p>
-    <div class="cast"><label>${tH('slot_a')}<select data-slot="A">${opt('A')}</select></label><label>${tH('slot_b')}<select data-slot="B">${opt('B')}</select></label></div>
-    <p class="small" style="margin:0">${tH('slot_note')}</p>
+    <p class="small" style="margin:0">${tH('room_code_line',{코드:esc(s.code)})}</p>
+    <div class="row"><button id="leaveRoom">${tH('room_leave')}</button></div>
   </div>`;
   $('#handle').setAttribute('aria-expanded',drawerOpen);
 }
@@ -828,21 +884,27 @@ function renderFeed(){
 }
 function renderComposer(){
   const s=curS();
-  $('#spk').innerHTML=['A','B'].map(w=>{const p=slotP(w);return`<button data-p="${w}" aria-pressed="${speaker===w}" aria-label="${esc(slotName(w))}">${av(p&&p.id,w,'','sm')}</button>`}).join('');
-  $('#composer').style.display=!s||s.ended?'none':'grid';
+  $('#spk').hidden=true;
+  $('#composer').style.display=!s||s.ended||!speaker?'none':'grid';
   renderDot();
 }
 const unread=s=>!!s&&s.ooc.length>(V.oocSeen[s.id]||0);
-function renderDot(){const u=unread(curS());if($('#ooc').hidden)$('#oocBtn').hidden=!curS();$('#oocDot').hidden=!u;$('#oocBtn').setAttribute('aria-label',u?`${t('ooc_btn')} · ${t('ooc_new')}`:t('ooc_btn'))}
+function renderDot(){const u=unread(curS());if($('#ooc').hidden)$('#oocBtn').hidden=!curS()||!$('#play').classList.contains('on');$('#oocDot').hidden=!u;$('#oocBtn').setAttribute('aria-label',u?`${t('ooc_btn')} · ${t('ooc_new')}`:t('ooc_btn'))}
 function renderOoc(){
   const s=curS(),f=$('#oocFeed');
-  f.innerHTML=s&&s.ooc.length?s.ooc.map(o=>{const p=slotP(o.who);return`<div class="oc">${av(p&&p.id,o.name,'','sm')}<div><b>${esc(o.name)} <span class="small">${hm(o.at)}</span></b>${esc(o.text)}</div></div>`}).join(''):`<p class="small">${tH('ooc_empty')}</p>`;
+  f.innerHTML=s&&s.ooc.length?s.ooc.map(o=>{return`<div class="oc">${av(o.pk,o.name,'','sm')}<div><b>${esc(o.name)} <span class="small">${hm(o.at)}</span></b>${esc(o.text)}</div></div>`}).join(''):`<p class="small">${tH('ooc_empty')}</p>`;
   f.scrollTop=f.scrollHeight;
   $('#oocWho').textContent=t('ooc_rule',{이름:slotName(speaker)});
   if(s){V.oocSeen[s.id]=s.ooc.length;saveV()}
   renderDot();
 }
-function renderPlay(){renderStage();renderFeed();renderComposer();applySound();if(!$('#ooc').hidden)renderOoc()}
+function renderPlay(){
+  const inRoom=!!ROOM;
+  $('#lobby').hidden=inRoom;$('#play .feedwrap').hidden=!inRoom;$('#drawer').hidden=!inRoom;
+  document.documentElement.style.setProperty('--dh',(inRoom?$('#drawer').offsetHeight:0)+'px');
+  if(!inRoom){renderLobby();renderDot();applySound();return}
+  renderStage();renderFeed();renderComposer();applySound();if(!$('#ooc').hidden)renderOoc();
+}
 
 /* characters */
 let edit=null;
@@ -870,8 +932,13 @@ function toAvatar(file){return new Promise((res,rej)=>{
   img.onerror=()=>{URL.revokeObjectURL(u);rej()};img.src=u})}
 
 /* scenario */
+let WR={id:null,dirty:false,arm:false};
 function renderWrite(){
   const sc=parse($('#src').value);
+  $('#scDel').disabled=!WR.id;$('#scDel').textContent=t(WR.arm?'del_confirm':'del');
+  $('#scState').textContent=t(WR.id?(WR.dirty?'sc_unsaved':'sc_saved'):'sc_new_state');
+  const scs=[...SCENARIOS].sort((a,b)=>b.updatedAt-a.updatedAt);
+  $('#scList').innerHTML=scs.length?scs.map(x=>`<div class="it sc${x.id===WR.id?' on':''}"><span>${esc(x.title||t('untitled'))}</span><span class="small" style="flex:none">${x.updatedAt?day(x.updatedAt):''}</span><button data-sc="${esc(x.id)}">${tH('sc_open')}</button></div>`).join(''):`<p class="small" style="margin:0">${tH('sc_none')}</p>`;
   $('#ptitle').textContent=sc.title;
   $('#perr').innerHTML=sc.errors.map(e=>`<p class="err">${esc(e)}</p>`).join('');
   $('#pflow').innerHTML=sc.scenes.map(s=>`<div class="step ${s.check?'x':''}"><b>${esc(s.name)}</b>${s.check?` <span class="small">${tH('flow_check',{목표:s.check.target})}</span>`:''}<div class="small">${s.check?tH('flow_ok_no',{성공:esc((s.ok&&s.ok.next)||s.next||t('flow_end')),실패:esc((s.no&&s.no.next)||s.next||t('flow_end'))}):tH('flow_next',{다음:esc(s.next||t('flow_end'))})}</div></div>`).join('');
@@ -902,17 +969,24 @@ async function saveFile(name,data,type){
   try{const u=URL.createObjectURL(new Blob([data],{type})),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}
   catch(e){toast(t('toast_dl_none'))}
 }
-const fname=(s,ext)=>`${s.title.replace(/[^\p{L}\p{N} ._-]/gu,'').trim()||'역극'} ${new Date(s.started).toLocaleDateString('sv')}.${ext}`;
-let delArm=null;
-function renderLog(){
-  const v=S.sessions.find(x=>x.id===S.view)||S.sessions[0];
-  $('#list').innerHTML=S.sessions.length?S.sessions.map(s=>{
-    const n=s.log.filter(e=>e.t==='msg').length,sc=s.log.filter(e=>e.t==='scene').length,st=t(s.ended?'st_end':s.id===S.cur?'st_now':'st_stop');
-    return`<div class="ses ${v&&v.id===s.id?'sel':''}"><button class="open" data-open="${esc(s.id)}"><b style="font-family:'Gowun Batang',serif">${esc(s.title)}</b><span class="tag">${tH('ses_tag',{날짜:day(s.started),상태:esc(st),장면:sc,메시지:n,잡담:s.ooc.length})}</span></button><button data-del="${esc(s.id)}" style="font-size:13px">${tH(delArm===s.id?'del_confirm':'del')}</button></div>`}).join(''):`<p class="small">${tH('log_empty')}</p>`;
+const fname0=(s,ext)=>`${s.title.replace(/[^\p{L}\p{N} ._-]/gu,'').trim()||'역극'} ${new Date(s.started).toLocaleDateString('sv')}.${ext}`;
+const fname=fname0;
+let delArm=null,LOGCACHE={};
+async function viewedSession(){
+  const rs=roomList(),r=rs.find(x=>x.id===V.logView)||rs[0];if(!r)return null;
+  if(ROOM&&r.id===ROOM.id)return{...curS()};
+  if(!LOGCACHE[r.id])LOGCACHE[r.id]={log:await FBAPI.getLog(r.id),ooc:await FBAPI.getOoc(r.id)};
+  return{id:r.id,title:r.title,started:r.createdAt,ended:r.state&&r.state.ended,log:LOGCACHE[r.id].log,ooc:LOGCACHE[r.id].ooc};
+}
+async function renderLog(){
+  const rs=roomList(),sel=(rs.find(x=>x.id===V.logView)||rs[0]||{}).id;
+  $('#list').innerHTML=rs.length?rs.map(r=>{const st=t(r.state&&r.state.ended?'st_end':r.players&&r.players.B?'st_now':'st_wait');
+    return`<div class="ses ${sel===r.id?'sel':''}"><button class="open" data-open="${esc(r.id)}"><b style="font-family:'Gowun Batang',serif">${esc(r.title||t('untitled'))}</b><span class="tag">${tH('lb_room_meta',{상대:esc(partnerName(r)||t('lb_nobody')),상태:esc(st),날짜:day(r.createdAt)})}</span></button><button data-del="${esc(r.id)}" style="font-size:13px">${tH(delArm===r.id?'del_confirm':'del')}</button></div>`}).join(''):`<p class="small">${tH('log_empty')}</p>`;
+  $('#fallback').style.display='none';
+  let v=null;try{v=await viewedSession()}catch(e){toast(errText(e))}
   $('#vtitle').textContent=v?v.title:t('log_pick');
   $('#vmeta').textContent=v?t('meta',{날짜:day(v.started),상태:t(v.ended?'meta_end':'meta_open')}):'';
   $('#vfeed').innerHTML=v?v.log.map(e=>entry(e,false)).join(''):'';
-  $('#fallback').style.display='none';
 }
 
 /* look */
@@ -931,7 +1005,7 @@ function renderLook(){
   const o=v=>FONTS.map(([f,n])=>`<option value="${esc(f)}"${v===f?' selected':''}>${esc(n)}</option>`).join('');
   $('#fsSel').innerHTML=o(V.fs);$('#faSel').innerHTML=o(V.fa);
   renderLib();
-  $('#fpv').innerHTML=entry({t:'msg',pid:S.slots.A,name:slotName('A'),color:'#ff7a6b',text:t('preview_text'),at:Date.now()},false);
+  $('#fpv').innerHTML=entry({t:'msg',pid:(S.profiles[0]||{}).id,name:(S.profiles[0]||{}).name||t('preview_name'),color:'#ff7a6b',text:t('preview_text'),at:Date.now()},false);
 }
 
 function show(v){
@@ -954,6 +1028,8 @@ function errText(e){
   if(c==='auth/weak-password')return t('g_err_weak');
   if(c==='auth/too-many-requests')return t('g_err_many');
   if(c==='auth/network-request-failed'||c==='unavailable')return t('g_err_net');
+  if(c==='room-code')return t('lb_err_nocode');
+  if(c==='room-full')return t('lb_err_full');
   if(c==='permission-denied'||c==='not-found')return t('g_err_perm');
   return t('g_err_other',{코드:c||String(e&&e.message||e)});
 }
@@ -974,6 +1050,8 @@ function setGate(mode,msg){
 async function onUser(u){
   if(signingUp)return;
   if(unwatchProf){unwatchProf();unwatchProf=null}if(unwatchInv){unwatchInv();unwatchInv=null}
+  if(unScen){unScen();unScen=null}if(unMyRooms){unMyRooms();unMyRooms=null}
+  if(!u||!ME||u.uid!==ME.uid){const keep=V.curRoom;closeRoom();if(u)V.curRoom=keep}
   if(!u){
     if(document.body.classList.contains('locked')&&gateMode!=='loading'&&gateMode!=='error')return;
     ME=null;lock(true);setGate('loading');
@@ -987,12 +1065,15 @@ async function onUser(u){
   $('#menuList [data-v=write]').hidden=!ME.admin;$('#menuList [data-v=admin]').hidden=!ME.admin;
   unwatchProf=FBAPI.watchProfiles(ME.uid,list=>{
     S.profiles=list.sort((a,b)=>a.id.localeCompare(b.id)).map(p=>({id:p.id,name:p.name,nick:p.nick||'',color:p.color,img:p.img||''}));
-    ['A','B'].forEach((w,i)=>{if(!prof(S.slots[w]))S.slots[w]=(S.profiles[i]||S.profiles[0]||{}).id});
+    S.profiles.forEach(p=>PROFS.set(ME.uid+'/'+p.id,p));
     if(edit&&edit.id&&!prof(edit.id))edit=null;
     const on=document.querySelector('.view.on');if(on)show(on.id);
   });
   if(ME.admin)unwatchInv=FBAPI.watchInvites(list=>{INVITES=list;if($('#admin').classList.contains('on'))renderAdmin()});
-  lock(false);show('play');
+  unScen=FBAPI.watchScenarios(list=>{SCENARIOS=list;const on=document.querySelector('.view.on');if(on&&(on.id==='write'||(on.id==='play'&&!ROOM)))show(on.id)});
+  unMyRooms=FBAPI.watchMyRooms(ME.uid,list=>{MYROOMS=list;const on=document.querySelector('.view.on');if(on&&on.id==='play'&&!ROOM)renderLobby();if(on&&on.id==='log')renderLog()});
+  lock(false);
+  if(V.curRoom)openRoom(V.curRoom);else show('play');
 }
 async function gateSubmit(){
   const id=$('#gId').value.trim().toLowerCase(),pw=$('#gPw').value,up=gateMode==='up'||gateMode==='admin',err=$('#gErr');
@@ -1037,8 +1118,15 @@ $('#menuList').addEventListener('keydown',e=>{const it=[...$('#menuList').queryS
   else if(e.key==='ArrowDown'){e.preventDefault();it[(i+1)%it.length].focus()}
   else if(e.key==='ArrowUp'){e.preventDefault();it[(i-1+it.length)%it.length].focus()}});
 $('#stage').addEventListener('click',e=>{const r=e.target.closest('[data-ready]');if(r)toggleReady(r.dataset.ready);if(e.target.closest('#rollchk'))rollCheck()});
-$('#stage').addEventListener('change',e=>{const sel=e.target.closest('[data-slot]');if(!sel)return;S.slots[sel.dataset.slot]=sel.value;const s=curS();if(s)s.slots={...S.slots};save();renderPlay()});
-$('#spk').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(b){speaker=b.dataset.p;renderStage();renderComposer();if(!$('#ooc').hidden)renderOoc()}});
+$('#lbCreate').addEventListener('click',createRoom);
+$('#lbJoin').addEventListener('click',joinRoom);
+$('#lbCode').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();joinRoom()}});
+$('#lbGoChars').addEventListener('click',()=>show('chars'));
+$('#lbRooms').addEventListener('click',e=>{const b=e.target.closest('[data-room]');if(b)openRoom(b.dataset.room)});
+$('#stage').addEventListener('click',async e=>{
+  if(e.target.closest('#leaveRoom')){closeRoom();renderPlay();return}
+  const c=e.target.closest('[data-copycode]');if(c){try{await navigator.clipboard.writeText(c.dataset.copycode);toast(t('toast_copied'))}catch(x){toast(c.dataset.copycode)}}
+});
 $('#d20').addEventListener('click',freeRoll);
 $('#handle').addEventListener('click',()=>setDrawer(!drawerOpen));
 $('#stage').addEventListener('click',e=>{if(e.target.closest('#sndBtn')){soundOn=!soundOn;applySound();renderStage()}});
@@ -1111,20 +1199,32 @@ $('#invList').addEventListener('click',async e=>{
   if(c){try{await navigator.clipboard.writeText(c.dataset.copy);toast(t('toast_copied'))}catch(x){toast(c.dataset.copy)}}
   if(d){const code=d.dataset.delinv;if(invDelArm!==code){invDelArm=code;renderAdmin();return}invDelArm=null;try{await FBAPI.deleteInvite(code)}catch(x){toast(errText(x))}}
 });
-$('#src').addEventListener('input',()=>{S.src=$('#src').value;save();renderWrite()});
-$('#start').addEventListener('click',()=>{const sc=parse($('#src').value);if(sc.errors.length){toast(t('toast_fix'));return}newSession($('#src').value);save();show('play')});
-
-$('#list').addEventListener('click',e=>{
-  const o=e.target.closest('[data-open]'),d=e.target.closest('[data-del]');
-  if(o){S.view=o.dataset.open;delArm=null;save();renderLog()}
-  if(d){const id=d.dataset.del;if(delArm!==id){delArm=id;renderLog();return}
-    S.sessions=S.sessions.filter(x=>x.id!==id);if(S.cur===id)S.cur=null;if(S.view===id)S.view=null;delArm=null;save();renderLog()}
+$('#src').addEventListener('input',()=>{S.src=$('#src').value;save();WR.dirty=true;renderWrite()});
+$('#scSave').addEventListener('click',async()=>{
+  if(!ME||!ME.admin)return;const src=$('#src').value,sc=parse(src);
+  if(sc.errors.length||!sc.scenes.length){toast(t('toast_fix'));return}
+  $('#scSave').disabled=true;
+  try{WR.id=await FBAPI.saveScenario(WR.id,{title:sc.title.slice(0,60),src});WR.dirty=false;toast(t('toast_saved'))}catch(e){toast(errText(e))}
+  $('#scSave').disabled=false;renderWrite();
 });
-const viewed=()=>S.sessions.find(x=>x.id===S.view)||S.sessions[0];
-$('#exTxt').addEventListener('click',()=>{const v=viewed();if(v)saveFile(fname(v,'txt'),plain(v,$('#withOoc').checked),'text/plain')});
-$('#exHtml').addEventListener('click',()=>{const v=viewed();if(v)saveFile(fname(v,'html'),htmlDoc(v,$('#withOoc').checked),'text/html')});
-$('#copy').addEventListener('click',()=>{
-  const v=viewed();if(!v)return;const txt=plain(v,$('#withOoc').checked);
+$('#scNew').addEventListener('click',()=>{WR={id:null,dirty:false,arm:false};$('#src').value=SAMPLE;S.src=SAMPLE;save();renderWrite();$('#src').focus()});
+$('#scDel').addEventListener('click',async()=>{
+  if(!WR.id)return;if(!WR.arm){WR.arm=true;renderWrite();return}
+  try{await FBAPI.deleteScenario(WR.id);WR={id:null,dirty:false,arm:false};$('#src').value='';renderWrite()}catch(e){toast(errText(e))}
+});
+$('#scList').addEventListener('click',e=>{const b=e.target.closest('[data-sc]');if(!b)return;const sc=SCENARIOS.find(x=>x.id===b.dataset.sc);if(!sc)return;
+  WR={id:sc.id,dirty:false,arm:false};$('#src').value=sc.src;S.src=sc.src;save();renderWrite()});
+
+$('#list').addEventListener('click',async e=>{
+  const o=e.target.closest('[data-open]'),d=e.target.closest('[data-del]');
+  if(o){V.logView=o.dataset.open;saveV();delArm=null;renderLog()}
+  if(d){const id=d.dataset.del;if(delArm!==id){delArm=id;renderLog();return}
+    delArm=null;try{await FBAPI.hideRoom(id,ME.uid);if(ROOM&&ROOM.id===id)closeRoom()}catch(x){toast(errText(x))}}
+});
+$('#exTxt').addEventListener('click',async()=>{const v=await viewedSession();if(v)saveFile(fname(v,'txt'),plain(v,$('#withOoc').checked),'text/plain')});
+$('#exHtml').addEventListener('click',async()=>{const v=await viewedSession();if(v)saveFile(fname(v,'html'),htmlDoc(v,$('#withOoc').checked),'text/html')});
+$('#copy').addEventListener('click',async()=>{
+  const v=await viewedSession();if(!v)return;const txt=plain(v,$('#withOoc').checked);
   const fb=()=>{const a=$('#fallback');a.value=txt;a.style.display='block';a.select()};
   try{navigator.clipboard.writeText(txt).then(()=>toast(t('toast_copied')),fb)}catch(e){fb()}
 });
@@ -1138,8 +1238,9 @@ matchMedia('(prefers-color-scheme: light)').addEventListener?.('change',()=>{if(
 const themeWatch=new MutationObserver(()=>{if(V.site==='auto')applyLook()});themeWatch.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 applyText();
 $('#menuLabel').textContent=t('nav_menu');
-if(!S||!S.sessions)S=migrate()||fresh();
-LOCAL_PROFILES=(S.profiles||[]).filter(p=>p&&p.name);S.profiles=[];
+S=S&&typeof S==='object'?S:{};
+LOCAL_PROFILES=(Array.isArray(S.profiles)?S.profiles:[]).filter(p=>p&&p.name&&!/^p[0-9]$/.test(p.id));
+S={src:typeof S.src==='string'?S.src:'',profiles:[],slots:{}};
 $('#src').value=S.src;
 applyLook();
 lock(true);setGate('loading');

@@ -62,25 +62,104 @@ async function real() {
       q => cb(q.docs.map(x => { const v = x.data(); return { code: x.id, note: v.note || '', usedBy: v.usedBy, createdAt: ms(v.createdAt), usedAt: ms(v.usedAt) }; }))),
     createInvite: (code, note) => F.setDoc(d('invites', code), { createdAt: F.serverTimestamp(), usedBy: null, usedAt: null, note }),
     deleteInvite: code => F.deleteDoc(d('invites', code)),
-    userId: async uid => { const u = await F.getDoc(d('users', uid)); return u.exists() ? u.data().id : ''; }
+    userId: async uid => { const u = await F.getDoc(d('users', uid)); return u.exists() ? u.data().id : ''; },
+    getProfile: async (uid, pid) => { const s = await F.getDoc(d('users', uid, 'profiles', pid)); return s.exists() ? { id: s.id, ...s.data() } : null; },
+
+    /* 시나리오 (관리자만 쓰기) */
+    watchScenarios: cb => F.onSnapshot(F.collection(db, 'scenarios'),
+      q => cb(q.docs.map(x => { const v = x.data({ serverTimestamps: 'estimate' }); return { id: x.id, title: v.title, src: v.src, updatedAt: ms(v.updatedAt) }; }))),
+    saveScenario: async (id, data) => {
+      const ref = id ? d('scenarios', id) : F.doc(F.collection(db, 'scenarios'));
+      await F.setDoc(ref, { title: data.title, src: data.src, updatedAt: F.serverTimestamp() });
+      return ref.id;
+    },
+    deleteScenario: id => F.deleteDoc(d('scenarios', id)),
+
+    /* 방 */
+    codeInfo: async code => { const s = await F.getDoc(d('codes', code)); return s.exists() ? s.data() : null; },
+    createRoom: async (r, firstLog) => {
+      const me = auth.currentUser.uid, now = F.serverTimestamp(), ref = F.doc(F.collection(db, 'rooms'));
+      const b = F.writeBatch(db);
+      b.set(ref, { code: r.code, title: r.title, src: r.src, createdBy: me, members: [me],
+        players: { A: r.player, B: null }, state: { scene: r.scene, ready: { A: false, B: false }, check: null, ended: false },
+        sound: { music: null, amb: null }, hidden: [], createdAt: now });
+      b.set(d('codes', r.code), { room: ref.id, open: true, by: me });
+      b.set(F.doc(ref, 'log', firstLog.id), { ...firstLog, by: me, at: now });
+      await b.commit();
+      return ref.id;
+    },
+    joinRoom: (code, player) => F.runTransaction(db, async tx => {
+      const me = auth.currentUser.uid, cref = d('codes', code), c = await tx.get(cref);
+      if (!c.exists()) throw Object.assign(new Error('no-code'), { code: 'room-code' });
+      const rid = c.data().room, rref = d('rooms', rid), r = await tx.get(rref), rd = r.data();
+      if (rd.members.includes(me)) return rid;
+      if (!c.data().open || rd.players.B) throw Object.assign(new Error('full'), { code: 'room-full' });
+      tx.update(rref, { members: [...rd.members, me], players: { A: rd.players.A, B: player } });
+      tx.update(cref, { open: false });
+      return rid;
+    }),
+    watchMyRooms: (uid, cb) => F.onSnapshot(F.query(F.collection(db, 'rooms'), F.where('members', 'array-contains', uid)),
+      q => cb(q.docs.map(x => { const v = x.data({ serverTimestamps: 'estimate' }); return { ...v, id: x.id, createdAt: ms(v.createdAt) || Date.now() }; }))),
+    watchRoom: (rid, cb) => F.onSnapshot(d('rooms', rid),
+      x => { if (!x.exists()) return cb(null); const v = x.data({ serverTimestamps: 'estimate' }); cb({ ...v, id: x.id, createdAt: ms(v.createdAt) || Date.now() }); }),
+    watchLog: (rid, cb) => F.onSnapshot(F.query(F.collection(db, 'rooms', rid, 'log'), F.orderBy('at')),
+      q => cb(q.docs.map(x => { const v = x.data({ serverTimestamps: 'estimate' }); return { ...v, id: x.id, at: ms(v.at) || Date.now() }; }))),
+    getLog: async rid => (await F.getDocs(F.query(F.collection(db, 'rooms', rid, 'log'), F.orderBy('at')))).docs.map(x => { const v = x.data(); return { ...v, id: x.id, at: ms(v.at) }; }),
+    watchOoc: (rid, cb) => F.onSnapshot(F.query(F.collection(db, 'rooms', rid, 'ooc'), F.orderBy('at')),
+      q => cb(q.docs.map(x => { const v = x.data({ serverTimestamps: 'estimate' }); return { ...v, id: x.id, at: ms(v.at) || Date.now() }; }))),
+    getOoc: async rid => (await F.getDocs(F.query(F.collection(db, 'rooms', rid, 'ooc'), F.orderBy('at')))).docs.map(x => { const v = x.data(); return { ...v, id: x.id, at: ms(v.at) }; }),
+    addLog: (rid, e) => F.setDoc(F.doc(db, 'rooms', rid, 'log', e.id), { ...e, by: auth.currentUser.uid, at: F.serverTimestamp() }),
+    addOoc: (rid, e) => F.setDoc(F.doc(db, 'rooms', rid, 'ooc', e.id), { ...e, by: auth.currentUser.uid, at: F.serverTimestamp() }),
+    /* 준비 완료: 둘 다 눌렸으면 같은 거래 안에서 다음 장면으로 */
+    ready: (rid, role, val, advance) => F.runTransaction(db, async tx => {
+      const me = auth.currentUser.uid, rref = d('rooms', rid), r = await tx.get(rref), rd = r.data(), st = rd.state;
+      if (st.ended) return;
+      const ready = { ...st.ready, [role]: val };
+      const res = ready.A && ready.B ? advance(rd) : null;
+      if (!res) { tx.update(rref, { state: { ...st, ready } }); return; }
+      const lref = F.doc(F.collection(db, 'rooms', rid, 'log'));
+      if (res.end) {
+        tx.update(rref, { state: { ...st, ready: { A: false, B: false }, ended: true } });
+        tx.set(lref, { t: 'sys', text: res.text, by: me, at: F.serverTimestamp() });
+      } else {
+        tx.update(rref, { state: { scene: res.scene, ready: { A: false, B: false }, check: null, ended: false } });
+        tx.set(lref, { t: 'scene', name: res.scene, goal: res.goal, by: me, at: F.serverTimestamp() });
+      }
+    }),
+    /* 판정: 이미 누가 굴렸으면 무시 */
+    roll: (rid, scene, check, entry) => F.runTransaction(db, async tx => {
+      const rref = d('rooms', rid), r = await tx.get(rref), st = r.data().state;
+      if (st.check || st.ended || st.scene !== scene) return false;
+      tx.update(rref, { state: { ...st, check } });
+      tx.set(F.doc(db, 'rooms', rid, 'log', entry.id), { ...entry, by: auth.currentUser.uid, at: F.serverTimestamp() });
+      return true;
+    }),
+    setSound: (rid, ch, val) => F.updateDoc(d('rooms', rid), { ['sound.' + ch]: val }),
+    hideRoom: (rid, uid) => F.updateDoc(d('rooms', rid), { hidden: F.arrayUnion(uid) })
   };
 }
 
-/* 시험 모드: 서버 없이 localStorage 안에서 같은 흐름을 흉내 낸다 */
+/* 시험 모드: 서버 없이 localStorage 안에서 같은 흐름을 흉내 낸다 (같은 브라우저의 다른 탭끼리 실시간 공유) */
 function mock() {
-  const K = 'yull.mockdb';
-  let db; try { db = JSON.parse(localStorage.getItem(K) || 'null'); } catch (e) {}
-  db = db || { admin: null, users: {}, names: {}, pw: {}, invites: {}, profiles: {}, session: null };
-  const put = () => { try { localStorage.setItem(K, JSON.stringify(db)); } catch (e) {} };
-  const subs = { auth: [], prof: {}, inv: [] };
+  const K = 'yull.mockdb', SK = 'yull.mock.session';
+  const load = () => { let v; try { v = JSON.parse(localStorage.getItem(K) || 'null'); } catch (e) {} return Object.assign({ admin: null, users: {}, names: {}, pw: {}, invites: {}, profiles: {}, scenarios: {}, rooms: {}, codes: {}, logs: {}, oocs: {} }, v || {}); };
+  let db = load();
+  let session = sessionStorage.getItem(SK) || null;
+  const bc = 'BroadcastChannel' in window ? new BroadcastChannel('yull-mock') : null;
+  const watchers = new Set();
+  const emit = () => watchers.forEach(w => { try { w.cb(w.get()); } catch (e) { console.error(e); } });
+  const put = () => { try { localStorage.setItem(K, JSON.stringify(db)); } catch (e) {} bc && bc.postMessage(1); emit(); };
+  if (bc) bc.onmessage = () => { db = load(); emit(); };
+  const watch = (get, cb) => { const w = { get, cb }; watchers.add(w); setTimeout(() => cb(get())); return () => watchers.delete(w); };
+  const authCbs = [];
+  const setSession = uid => { session = uid; uid ? sessionStorage.setItem(SK, uid) : sessionStorage.removeItem(SK); authCbs.forEach(cb => cb(uid ? { uid } : null)); };
   const err = code => Object.assign(new Error(code), { code });
-  const emitAuth = () => subs.auth.forEach(cb => cb(db.session ? { uid: db.session } : null));
-  const emitProf = uid => (subs.prof[uid] || []).forEach(cb => cb(Object.entries(db.profiles[uid] || {}).map(([id, v]) => ({ id, ...v }))));
-  const emitInv = () => subs.inv.forEach(cb => cb(Object.entries(db.invites).map(([code, v]) => ({ code, ...v })).sort((a, b) => b.createdAt - a.createdAt)));
-  const wait = () => new Promise(r => setTimeout(r, 120));
+  const wait = () => new Promise(r => setTimeout(r, 80));
+  const clone = v => JSON.parse(JSON.stringify(v));
+  const rid = () => 'r' + Math.random().toString(36).slice(2, 10);
   return {
     mock: true,
-    onAuth: cb => { subs.auth.push(cb); setTimeout(() => cb(db.session ? { uid: db.session } : null)); return () => {}; },
+    onAuth: cb => { authCbs.push(cb); setTimeout(() => cb(session ? { uid: session } : null)); return () => {}; },
     adminExists: async () => !!db.admin,
     isAdmin: async uid => db.admin === uid,
     idTaken: async id => !!db.names[id],
@@ -92,20 +171,65 @@ function mock() {
       else { const v = db.invites[invite]; if (!v || v.usedBy) throw err('permission-denied'); }
       const uid = 'u' + Math.random().toString(36).slice(2, 10);
       if (invite === 'admin') db.admin = uid; else Object.assign(db.invites[invite], { usedBy: uid, usedAt: Date.now() });
-      db.names[id] = uid; db.users[uid] = { id, createdAt: Date.now(), invite }; db.pw[uid] = pw; db.session = uid;
-      put(); emitAuth(); emitInv(); return uid;
+      db.names[id] = uid; db.users[uid] = { id, createdAt: Date.now(), invite }; db.pw[uid] = pw;
+      put(); setSession(uid); return uid;
     },
-    signIn: async (id, pw) => { await wait(); const uid = db.names[id]; if (!uid || db.pw[uid] !== pw) throw err('auth/invalid-credential'); db.session = uid; put(); emitAuth(); },
-    signOut: async () => { db.session = null; put(); emitAuth(); },
+    signIn: async (id, pw) => { await wait(); const uid = db.names[id]; if (!uid || db.pw[uid] !== pw) throw err('auth/invalid-credential'); setSession(uid); },
+    signOut: async () => setSession(null),
     getUser: async uid => db.users[uid] || null,
     changePassword: async (id, oldPw, newPw) => { const uid = db.names[id]; if (db.pw[uid] !== oldPw) throw err('auth/invalid-credential'); if (newPw.length < 6) throw err('auth/weak-password'); db.pw[uid] = newPw; put(); },
-    watchProfiles: (uid, cb) => { (subs.prof[uid] = subs.prof[uid] || []).push(cb); setTimeout(() => emitProf(uid)); return () => {}; },
-    saveProfile: async (uid, pid, data) => { await wait(); (db.profiles[uid] = db.profiles[uid] || {})[pid] = { ...data, updatedAt: Date.now() }; put(); emitProf(uid); },
-    deleteProfile: async (uid, pid) => { if (db.profiles[uid]) delete db.profiles[uid][pid]; put(); emitProf(uid); },
-    watchInvites: cb => { subs.inv.push(cb); setTimeout(emitInv); return () => {}; },
-    createInvite: async (code, note) => { db.invites[code] = { createdAt: Date.now(), usedBy: null, usedAt: 0, note }; put(); emitInv(); },
-    deleteInvite: async code => { delete db.invites[code]; put(); emitInv(); },
-    userId: async uid => (db.users[uid] || {}).id || ''
+    watchProfiles: (uid, cb) => watch(() => Object.entries(db.profiles[uid] || {}).map(([id, v]) => ({ id, ...v })), cb),
+    saveProfile: async (uid, pid, data) => { await wait(); (db.profiles[uid] = db.profiles[uid] || {})[pid] = { ...data, updatedAt: Date.now() }; put(); },
+    deleteProfile: async (uid, pid) => { if (db.profiles[uid]) delete db.profiles[uid][pid]; put(); },
+    watchInvites: cb => watch(() => Object.entries(db.invites).map(([code, v]) => ({ code, ...v })).sort((a, b) => b.createdAt - a.createdAt), cb),
+    createInvite: async (code, note) => { db.invites[code] = { createdAt: Date.now(), usedBy: null, usedAt: 0, note }; put(); },
+    deleteInvite: async code => { delete db.invites[code]; put(); },
+    userId: async uid => (db.users[uid] || {}).id || '',
+    getProfile: async (uid, pid) => { const p = (db.profiles[uid] || {})[pid]; return p ? { id: pid, ...p } : null; },
+
+    watchScenarios: cb => watch(() => Object.entries(db.scenarios).map(([id, v]) => ({ id, ...v })), cb),
+    saveScenario: async (id, data) => { id = id || 's' + Math.random().toString(36).slice(2, 10); db.scenarios[id] = { ...data, updatedAt: Date.now() }; put(); return id; },
+    deleteScenario: async id => { delete db.scenarios[id]; put(); },
+
+    codeInfo: async code => db.codes[code] || null,
+    createRoom: async (r, firstLog) => {
+      await wait(); const id = rid(), now = Date.now();
+      db.rooms[id] = { code: r.code, title: r.title, src: r.src, createdBy: session, members: [session], players: { A: r.player, B: null },
+        state: { scene: r.scene, ready: { A: false, B: false }, check: null, ended: false }, sound: { music: null, amb: null }, hidden: [], createdAt: now };
+      db.codes[r.code] = { room: id, open: true, by: session };
+      db.logs[id] = [{ ...firstLog, by: session, at: now }]; db.oocs[id] = [];
+      put(); return id;
+    },
+    joinRoom: async (code, player) => {
+      await wait(); const c = db.codes[code]; if (!c) throw err('room-code');
+      const r = db.rooms[c.room]; if (r.members.includes(session)) return c.room;
+      if (!c.open || r.players.B) throw err('room-full');
+      r.members.push(session); r.players.B = player; c.open = false; put(); return c.room;
+    },
+    watchMyRooms: (uid, cb) => watch(() => Object.entries(db.rooms).filter(([, v]) => v.members.includes(uid)).map(([id, v]) => ({ ...clone(v), id })), cb),
+    watchRoom: (id, cb) => watch(() => db.rooms[id] ? { ...clone(db.rooms[id]), id } : null, cb),
+    watchLog: (id, cb) => watch(() => clone(db.logs[id] || []), cb),
+    getLog: async id => clone(db.logs[id] || []),
+    watchOoc: (id, cb) => watch(() => clone(db.oocs[id] || []), cb),
+    getOoc: async id => clone(db.oocs[id] || []),
+    addLog: async (id, e) => { (db.logs[id] = db.logs[id] || []).push({ ...e, by: session, at: Date.now() }); put(); },
+    addOoc: async (id, e) => { (db.oocs[id] = db.oocs[id] || []).push({ ...e, by: session, at: Date.now() }); put(); },
+    ready: async (id, role, val, advance) => {
+      db = load(); const r = db.rooms[id], st = r.state; if (st.ended) return;
+      st.ready = { ...st.ready, [role]: val };
+      const res = st.ready.A && st.ready.B ? advance(clone(r)) : null;
+      if (res) {
+        if (res.end) { st.ready = { A: false, B: false }; st.ended = true; db.logs[id].push({ t: 'sys', id: rid(), text: res.text, by: session, at: Date.now() }); }
+        else { r.state = { scene: res.scene, ready: { A: false, B: false }, check: null, ended: false }; db.logs[id].push({ t: 'scene', id: rid(), name: res.scene, goal: res.goal, by: session, at: Date.now() }); }
+      }
+      put();
+    },
+    roll: async (id, scene, check, entry) => {
+      db = load(); const st = db.rooms[id].state; if (st.check || st.ended || st.scene !== scene) return false;
+      st.check = check; db.logs[id].push({ ...entry, by: session, at: Date.now() }); put(); return true;
+    },
+    setSound: async (id, ch, val) => { db.rooms[id].sound[ch] = val; put(); },
+    hideRoom: async (id, uid) => { const r = db.rooms[id]; if (!r.hidden.includes(uid)) r.hidden.push(uid); put(); }
   };
 }
 

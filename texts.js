@@ -49,7 +49,7 @@ const TEXT={
   /* 잡담 창 */
   ooc_btn:'잡담', ooc_title:'잡담', ooc_close:'닫기',
   ooc_placeholder:'역극 기록과 따로 보관되는 잡담',
-  ooc_rule:'보내는 사람: {이름} · 1초 안의 연속 전송, 같은 말 3회 연속 전송 제한 · 짧은 ㅋㅋ는 앞 말에 이어 붙이기',
+  ooc_rule:'보내는 사람: {이름} · 1초 안의 연속 전송, 같은 말 3회 연속 전송 제한',
   ooc_empty:'잡담 없음', ooc_new:'새 잡담 있음',
 
   /* 도움말 · 임시 내용, 나중에 교체 */
@@ -143,6 +143,18 @@ const TEXT={
   snd_add:'{채널} 추가', snd_empty:'비어 있음', snd_added:'{개수}개 추가', snd_dup:'이미 있는 파일',
   snd_store_fail:'브라우저 저장 실패 · 새로고침하면 사라짐', snd_default:'기본', snd_size:'{크기}MB',
   snd_play_fail:'재생할 수 없는 파일',
-  snd_hint:'세션 전체에 반복 재생 · 고른 곡은 상대 화면에도 같은 위치로 재생'
+  snd_hint:'세션 전체에 반복 재생 · 고른 곡은 상대 화면에도 같은 위치로 재생',
+  /* ===== 2-2 · 방 ===== */
+  lb_new:'새 방 만들기', lb_scen:'시나리오', lb_char:'내 캐릭터', lb_create:'방 만들기', lb_go_chars:'캐릭터 만들러 가기',
+  lb_join:'방 코드로 입장', lb_code:'방 코드 (6자리)', lb_enter:'입장',
+  lb_rooms:'내 방 목록', lb_open:'열기', lb_no_rooms:'아직 참여한 방 없음',
+  lb_room_meta:'상대: {상대} · {상태} · {날짜}', lb_nobody:'대기 중',
+  lb_need_char:'캐릭터 1개 이상 필요', lb_need_scen:'아직 열린 시나리오 없음 · 관리자 작성 대기', lb_need_scen_admin:'메뉴 › 시나리오에서 첫 시나리오 저장 필요',
+  lb_err_scen:'시나리오 선택 필요', lb_err_char:'캐릭터 선택 필요', lb_err_broken:'시나리오 오류 · 시나리오 화면에서 확인 필요',
+  lb_err_code:'방 코드 6자리 확인 필요', lb_err_nocode:'없는 방 코드', lb_err_full:'이미 두 사람이 모인 방',
+  st_wait:'상대 기다리는 중',
+  wait_label:'상대에게 이 코드 전달', room_code_line:'방 코드 {코드}', room_leave:'방 목록으로',
+  sc_save:'저장', sc_new:'새 시나리오', sc_list:'저장된 시나리오', sc_open:'열기', sc_none:'저장된 시나리오 없음',
+  sc_saved:'저장된 상태', sc_unsaved:'저장 안 된 변경 있음', sc_new_state:'새 시나리오 · 아직 저장 전',
+  preview_name:'미리보기',
 };
-/* ================================================================ */

@@ -1,5 +1,5 @@
 rules_version = '2';
-// 역극 테이블 · Firestore 접근 규칙 (2-1: 계정, 초대 코드, 캐릭터 프로필)
+// 역극 테이블 · Firestore 접근 규칙 (2-2: 계정, 초대 코드, 캐릭터, 시나리오, 방)
 // Firebase 콘솔 → Firestore Database → 규칙 탭에 전체를 붙여넣고 게시.
 service cloud.firestore {
   match /databases/{db}/documents {
@@ -84,6 +84,79 @@ service cloud.firestore {
       }
     }
 
-    // 그 밖의 모든 곳은 막힘 (방, 세션, 시나리오는 2-2에서 추가)
+    // 시나리오: 가입한 사람은 읽기, 관리자만 쓰기
+    match /scenarios/{sid} {
+      allow read: if isMember();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['title', 'src', 'updatedAt'])
+        && request.resource.data.title is string && request.resource.data.title.size() <= 60
+        && request.resource.data.src is string && request.resource.data.src.size() <= 100000;
+      allow delete: if isAdmin();
+    }
+
+    // 방 코드 → 방 찾기. 방을 만든 사람이 만들고, 두 번째 사람이 들어올 때 닫힘
+    match /codes/{code} {
+      allow get: if isMember();
+      allow list: if false;
+      allow create: if isMember()
+        && code.matches('^[A-Z0-9]{6}$')
+        && request.resource.data.keys().hasOnly(['room', 'open', 'by'])
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.open == true
+        && getAfter(/databases/$(db)/documents/rooms/$(request.resource.data.room)).data.createdBy == request.auth.uid;
+      allow update: if isMember()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['open'])
+        && request.resource.data.open == false
+        && request.auth.uid in getAfter(/databases/$(db)/documents/rooms/$(resource.data.room)).data.members;
+      allow delete: if false;
+    }
+
+    // 방: 참가자 둘이 진행 상태, 소리, 숨김만 바꿀 수 있음. 빈자리가 있으면 한 명이 들어올 수 있음
+    match /rooms/{rid} {
+      function roomPath() { return /databases/$(db)/documents/rooms/$(rid); }
+      function inRoom() { return signedIn() && request.auth.uid in get(roomPath()).data.members; }
+      function inRoomAfter() { return signedIn() && request.auth.uid in getAfter(roomPath()).data.members; }
+
+      allow get: if isMember();
+      allow list: if isMember() && request.auth.uid in resource.data.members;
+      allow create: if isMember()
+        && request.resource.data.keys().hasOnly(['code', 'title', 'src', 'createdBy', 'members', 'players', 'state', 'sound', 'hidden', 'createdAt'])
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.members == [request.auth.uid]
+        && request.resource.data.players.A.uid == request.auth.uid
+        && request.resource.data.players.B == null
+        && request.resource.data.src is string && request.resource.data.src.size() <= 100000;
+      allow update: if isMember() && (
+        (request.auth.uid in resource.data.members
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state', 'sound', 'hidden']))
+        ||
+        (!(request.auth.uid in resource.data.members)
+          && resource.data.players.B == null
+          && resource.data.members.size() == 1
+          && request.resource.data.members == resource.data.members.concat([request.auth.uid])
+          && request.resource.data.players.A == resource.data.players.A
+          && request.resource.data.players.B.uid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'players']))
+      );
+      allow delete: if false;
+
+      match /log/{eid} {
+        allow read: if inRoom();
+        allow create: if inRoomAfter()
+          && request.resource.data.by == request.auth.uid
+          && request.resource.data.t in ['msg', 'dice', 'scene', 'sys']
+          && (!request.resource.data.keys().hasAny(['text']) || request.resource.data.text.size() <= 4000);
+        allow update, delete: if false;
+      }
+      match /ooc/{eid} {
+        allow read: if inRoom();
+        allow create: if inRoom()
+          && request.resource.data.by == request.auth.uid
+          && request.resource.data.text is string && request.resource.data.text.size() <= 300;
+        allow update, delete: if false;
+      }
+    }
+
+    // 그 밖의 모든 곳은 막힘
   }
 }
