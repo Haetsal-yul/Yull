@@ -162,6 +162,11 @@
 .ed-n.start .ed-h{border:0;border-radius:999px}
 .ed-hint{position:absolute;left:14px;top:12px;font-size:12px;color:var(--mute);pointer-events:none}
 .ed-zoom{position:absolute;left:14px;bottom:14px;display:flex;gap:6px}
+.ed-box{position:absolute;border:1px solid var(--hot);background:color-mix(in srgb, var(--hot) 12%, transparent);pointer-events:none;z-index:5}
+.ed-mini{position:absolute;right:14px;bottom:14px;width:210px;height:140px;border-radius:10px;border:1px solid var(--line);background:color-mix(in srgb, var(--panel) 92%, transparent);cursor:pointer;overflow:hidden;z-index:6}
+.ed-mini svg{display:block;width:100%;height:100%}
+.ed-mini .vp{fill:color-mix(in srgb, var(--ink) 8%, transparent);stroke:var(--ink);stroke-width:2;vector-effect:non-scaling-stroke}
+.ed-mini.off{display:none}
 .ed-zoom button{background:var(--panel)}
 .ed-quick{position:absolute;z-index:20;padding:6px;border-radius:12px;border:1px solid var(--line);background:var(--panel);box-shadow:0 12px 30px rgba(0,0,0,.35);display:grid;gap:2px;min-width:150px}
 .ed-quick button{border:0;background:transparent;text-align:start;border-radius:8px;display:flex;align-items:center;gap:8px}
@@ -214,7 +219,8 @@
   <div class="ed-pal"></div>
   <div class="ed-cv"><div class="ed-world"><svg class="ed-wires"></svg><div class="ed-nodes"></div></div>
     <div class="ed-hint">${tH('ed_hint')}</div>
-    <div class="ed-zoom"><button data-z="-">−</button><button data-z="0" class="ed-zv">100%</button><button data-z="+">+</button><button data-z="fit">${tH('ed_fit')}</button></div>
+    <div class="ed-zoom"><button data-z="-">−</button><button data-z="0" class="ed-zv">100%</button><button data-z="+">+</button><button data-z="fit">${tH('ed_fit')}</button><button data-z="mini">${tH('ed_mini')}</button></div>
+    <div class="ed-mini" aria-hidden="true"><svg></svg></div>
   </div>
   <div class="ed-ins"></div>
 </div>`;
@@ -233,7 +239,7 @@
     function snap() { hist.push(JSON.stringify(data)); if (hist.length > 120) hist.shift(); fut = []; }
     function changed(full) {
       check = compile(data, t);
-      if (full) renderNodes(); else renderWires();
+      if (full) renderNodes(); else { renderWires(); miniSoon(); }
       renderState();
       clearTimeout(draftT);
       draftT = setTimeout(() => { try { localStorage.setItem('yull.draft.' + (doc.id || 'new'), JSON.stringify({ at: Date.now(), data })); } catch (e) {} }, 700);
@@ -241,10 +247,10 @@
     }
     function undo() { if (!hist.length) return; fut.push(JSON.stringify(data)); data = JSON.parse(hist.pop()); afterJump(); }
     function redo() { if (!fut.length) return; hist.push(JSON.stringify(data)); data = JSON.parse(fut.pop()); afterJump(); }
-    function afterJump() { if (sel && sel.id && !N()[sel.id]) sel = null; q('.ed-title').value = data.title || ''; changed(true); renderIns(); }
+    function afterJump() { if (sel && sel.type === 'multi') { const ids = sel.ids.filter(id => N()[id]); sel = ids.length > 1 ? { type: 'multi', ids } : ids.length ? { type: 'node', id: ids[0] } : null; } if (sel && sel.id && !N()[sel.id]) sel = null; q('.ed-title').value = data.title || ''; changed(true); renderIns(); }
 
     /* -------- 좌표 */
-    const applyView = () => { world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.z})`; q('.ed-zv').textContent = Math.round(view.z * 100) + '%'; cv.style.backgroundSize = `${22 * view.z}px ${22 * view.z}px`; cv.style.backgroundPosition = `${view.x}px ${view.y}px`; };
+    const applyView = () => { world.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.z})`; q('.ed-zv').textContent = Math.round(view.z * 100) + '%'; cv.style.backgroundSize = `${22 * view.z}px ${22 * view.z}px`; cv.style.backgroundPosition = `${view.x}px ${view.y}px`; if (typeof miniSoon === 'function') miniSoon(); };
     const toWorld = (cx, cy) => { const r = cv.getBoundingClientRect(); return { x: (cx - r.left - view.x) / view.z, y: (cy - r.top - view.y) / view.z }; };
     const centerOf = el => { const r = el.getBoundingClientRect(); return toWorld(r.left + r.width / 2, r.top + r.height / 2); };
     function zoomAt(z, cx, cy) {
@@ -274,10 +280,10 @@
       else if (n.t === 'end') body = `<div class="ed-b">${tH(n.name ? 'ed_end_note' : 'ed_end_default')}</div>`;
       else if (n.t === 'memo') body = `<div class="ed-b">${esc(n.text || '')}</div>`;
       if (n.t === 'start' || n.t === 'scene') head = head.replace('</div>', `${out('next')}</div>`);
-      const s = sel && sel.type === 'node' && sel.id === id;
+      const s = isPicked(id);
       return `<div class="ed-n ${n.t}${s ? ' sel' : ''}" data-id="${esc(id)}" style="left:${n.x}px;top:${n.y}px;width:${WIDTH[n.t]}px">${inPin}${head}${body}</div>`;
     }
-    function renderNodes() { nodesEl.innerHTML = Object.keys(N()).map(nodeHTML).join(''); renderWires(); }
+    function renderNodes() { nodesEl.innerHTML = Object.keys(N()).map(nodeHTML).join(''); renderWires(); if (typeof miniSoon === 'function') miniSoon(); }
     function wirePath(a, b) {
       if (b.x >= a.x + 30) { const dx = Math.max(40, (b.x - a.x) / 2); return `M${a.x},${a.y} C${a.x + dx},${a.y} ${b.x - dx},${b.y} ${b.x},${b.y}`; }
       const ym = (a.y + b.y) / 2 + (Math.abs(a.y - b.y) < 60 ? 90 : 0);
@@ -335,6 +341,14 @@
 <h4 style="margin-top:6px">${tH('ed_keys')}</h4><p class="mute" style="margin:0">${TEXT_KEYS()}</p>`;
         return;
       }
+      if (sel.type === 'multi') {
+        const ids = picked(), cnt = {};
+        ids.forEach(id => { const k = N()[id].t; cnt[k] = (cnt[k] || 0) + 1; });
+        ins.innerHTML = `<h4>${tH('ed_multi', { 수: ids.length })}<span class="acts"><button data-act="dup">${tH('ed_dup')}</button><button data-act="del">${tH('del')}</button></span></h4>
+<p class="mute" style="margin:0">${TYPES.filter(k => cnt[k]).map(k => `${tH('ed_t_' + k)} ${cnt[k]}`).join(' · ')}</p>
+<p class="mute" style="margin:0">${tH('ed_multi_tip')}</p>`;
+        return;
+      }
       if (sel.type === 'wire') {
         const n = N()[sel.id];
         ins.innerHTML = `<h4>${tH('ed_wire')}</h4><p class="line" style="margin:0">${esc(nameOf(sel.id))} → ${esc(nameOf(n[sel.key]))}</p><div><button data-unlink="${sel.key}">${tH('ed_unlink')}</button></div><p class="mute" style="margin:0">${tH('ed_wire_tip')}</p>`;
@@ -355,7 +369,12 @@
     }
     const TEXT_KEYS = () => tH('ed_keys_list');
     function nodeIssues(id) { const iss = check.issues[id] || []; return iss.length ? `<div class="iss">${iss.map(x => `<button class="${x.err ? 'err' : ''}" disabled>${esc(x.msg)}</button>`).join('')}</div>` : ''; }
-    function select(s) { sel = s; quickClose(); nodesEl.querySelectorAll('.ed-n.sel').forEach(x => x.classList.remove('sel')); if (s && s.type === 'node') { const el = nodesEl.querySelector(`[data-id="${s.id}"]`); if (el) el.classList.add('sel'); } renderWires(); renderIns(); }
+    /* 선택: 노드 하나 {type:'node'} · 여러 개 {type:'multi', ids} · 선 {type:'wire'} */
+    const picked = () => (!sel ? [] : sel.type === 'node' ? [sel.id] : sel.type === 'multi' ? sel.ids : []).filter(id => N()[id]);
+    const isPicked = id => picked().includes(id);
+    function pick(ids) { ids = [...new Set(ids)].filter(id => N()[id]); select(!ids.length ? null : ids.length === 1 ? { type: 'node', id: ids[0] } : { type: 'multi', ids }); }
+    function markPicked() { const p = new Set(picked()); nodesEl.querySelectorAll('.ed-n').forEach(el => el.classList.toggle('sel', p.has(el.dataset.id))); }
+    function select(s) { sel = s; quickClose(); markPicked(); renderWires(); renderIns(); }
     function rerenderNode(id) { const el = nodesEl.querySelector(`[data-id="${id}"]`); if (!el) return; el.outerHTML = nodeHTML(id); }
 
     /* -------- 편집 동작 */
@@ -368,49 +387,86 @@
       if (type === 'start') n.next = '';
       N()[id] = n; changed(true); select({ type: 'node', id }); return id;
     }
-    function delNode(id) {
-      snap(); delete N()[id];
-      Object.values(N()).forEach(n => (OUTS[n.t] || []).forEach(k => { if (n[k] === id) n[k] = ''; }));
+    function delNodes(ids) {
+      ids = ids.filter(id => N()[id]); if (!ids.length) return; snap();
+      const gone = new Set(ids); ids.forEach(id => delete N()[id]);
+      Object.values(N()).forEach(n => (OUTS[n.t] || []).forEach(k => { if (gone.has(n[k])) n[k] = ''; }));
       sel = null; changed(true); renderIns();
     }
-    function dupNode(id) {
-      const n = N()[id]; if (!n || n.t === 'start') return; snap();
-      const c = clone(n); c.x += 30; c.y += 30; (OUTS[c.t] || []).forEach(k => { c[k] = ''; });
-      if (c.name && (c.t === 'scene' || c.t === 'check')) c.name = t('ed_copy_of', { 이름: c.name });
-      const nid2 = nid(); N()[nid2] = c; changed(true); select({ type: 'node', id: nid2 });
+    /* 여러 개 복제: 고른 노드끼리 이어진 선은 사본끼리도 이어짐 */
+    function dupNodes(ids) {
+      ids = ids.filter(id => N()[id] && N()[id].t !== 'start'); if (!ids.length) return; snap();
+      const map = {}; ids.forEach(id => { map[id] = nid(); });
+      ids.forEach(id => {
+        const c = clone(N()[id]); c.x += 40; c.y += 40;
+        (OUTS[c.t] || []).forEach(k => { c[k] = map[c[k]] || ''; });
+        if (ids.length === 1 && c.name && isScene(c)) c.name = t('ed_copy_of', { 이름: c.name });
+        N()[map[id]] = c;
+      });
+      changed(true); pick(Object.values(map));
     }
     function link(from, key, to) { snap(); N()[from][key] = to || ''; changed(true); renderIns(); }
 
-    /* -------- 포인터 */
-    let drag = null;
+    /* -------- 포인터
+       빈 곳 왼쪽 끌기 = 범위 선택 · 오른쪽/가운데 끌기, Space+끌기 = 화면 이동
+       노드 끌기 = 고른 노드 전부 이동 · Shift/Ctrl+누르기 = 선택에 더하기/빼기 */
+    let drag = null, spaceDown = false, boxEl = null;
+    cv.addEventListener('contextmenu', e => e.preventDefault());
     cv.addEventListener('pointerdown', e => {
-      if (e.button !== 0 && e.button !== 1) return;
-      if (e.target.closest('.ed-zoom') || e.target.closest('.ed-quick')) return;
+      if (e.target.closest('.ed-zoom') || e.target.closest('.ed-quick') || e.target.closest('.ed-mini')) return;
       root.focus({ preventScroll: true });
       const out = e.target.closest('[data-out]'), nodeEl = e.target.closest('.ed-n'), wire = e.target.closest('[data-wire]');
+      const add = e.shiftKey || e.ctrlKey || e.metaKey;
       quickClose();
-      if (out && nodeEl && e.button === 0) {
+      if (e.button === 1 || e.button === 2 || (e.button === 0 && spaceDown)) {
+        drag = { kind: 'pan', sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y, moved: false }; cv.classList.add('panning');
+      } else if (e.button !== 0) return;
+      else if (out && nodeEl) {
         const id = nodeEl.dataset.id; drag = { kind: 'wire', id, key: out.dataset.out, from: pinPos(id, out.dataset.out) };
-      } else if (nodeEl && e.button === 0) {
-        const id = nodeEl.dataset.id, n = N()[id], p = toWorld(e.clientX, e.clientY);
-        drag = { kind: 'move', id, dx: p.x - n.x, dy: p.y - n.y, moved: false, before: JSON.stringify(data) };
-        if (!(sel && sel.type === 'node' && sel.id === id)) select({ type: 'node', id });
-      } else if (wire && e.button === 0) {
+      } else if (nodeEl) {
+        const id = nodeEl.dataset.id;
+        if (add) { const cur = picked(); pick(cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id]); if (!isPicked(id)) return; }
+        else if (!isPicked(id)) select({ type: 'node', id });
+        const ids = picked(), p = toWorld(e.clientX, e.clientY), start = {};
+        ids.forEach(k => { start[k] = { x: N()[k].x, y: N()[k].y }; });
+        drag = { kind: 'move', ids, start, p0: p, moved: false, before: JSON.stringify(data) };
+      } else if (wire) {
         select({ type: 'wire', id: wire.dataset.wire, key: wire.dataset.key }); return;
       } else {
-        drag = { kind: 'pan', sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y, moved: false }; cv.classList.add('panning');
+        const r = cv.getBoundingClientRect();
+        drag = { kind: 'box', sx: e.clientX - r.left, sy: e.clientY - r.top, add, base: add ? picked() : [], moved: false };
       }
       cv.setPointerCapture(e.pointerId); e.preventDefault();
     });
     let dropEl = null;
+    function boxHit(d, cx, cy) {
+      const x0 = Math.min(d.sx, cx), y0 = Math.min(d.sy, cy), x1 = Math.max(d.sx, cx), y1 = Math.max(d.sy, cy);
+      if (!boxEl) { boxEl = document.createElement('div'); boxEl.className = 'ed-box'; cv.appendChild(boxEl); }
+      Object.assign(boxEl.style, { left: x0 + 'px', top: y0 + 'px', width: x1 - x0 + 'px', height: y1 - y0 + 'px' });
+      const a = { x: (x0 - view.x) / view.z, y: (y0 - view.y) / view.z }, b = { x: (x1 - view.x) / view.z, y: (y1 - view.y) / view.z };
+      const hit = Object.keys(N()).filter(id => {
+        const n = N()[id], el = nodesEl.querySelector(`[data-id="${id}"]`), w = el ? el.offsetWidth : WIDTH[n.t], h = el ? el.offsetHeight : 80;
+        return n.x < b.x && n.x + w > a.x && n.y < b.y && n.y + h > a.y;
+      });
+      return [...new Set([...d.base, ...hit])];
+    }
     cv.addEventListener('pointermove', e => {
       if (!drag) return;
       if (drag.kind === 'pan') { const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy; if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true; view.x = drag.vx + dx; view.y = drag.vy + dy; applyView(); }
       else if (drag.kind === 'move') {
-        const p = toWorld(e.clientX, e.clientY), n = N()[drag.id];
-        const nx = Math.round(p.x - drag.dx), ny = Math.round(p.y - drag.dy); if (nx === n.x && ny === n.y) return;
-        n.x = nx; n.y = ny; drag.moved = true;
-        const el = nodesEl.querySelector(`[data-id="${drag.id}"]`); el.style.left = nx + 'px'; el.style.top = ny + 'px'; renderWires();
+        const p = toWorld(e.clientX, e.clientY), dx = Math.round(p.x - drag.p0.x), dy = Math.round(p.y - drag.p0.y);
+        if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 2) return; drag.moved = true;
+        drag.ids.forEach(id => {
+          const n = N()[id], st = drag.start[id]; n.x = st.x + dx; n.y = st.y + dy;
+          const el = nodesEl.querySelector(`[data-id="${id}"]`); if (el) { el.style.left = n.x + 'px'; el.style.top = n.y + 'px'; }
+        });
+        renderWires(); miniSoon();
+      } else if (drag.kind === 'box') {
+        const r = cv.getBoundingClientRect(), cx = e.clientX - r.left, cy = e.clientY - r.top;
+        if (!drag.moved && Math.abs(cx - drag.sx) + Math.abs(cy - drag.sy) < 4) return; drag.moved = true;
+        const ids = boxHit(drag, cx, cy), set = new Set(ids);
+        nodesEl.querySelectorAll('.ed-n').forEach(el => el.classList.toggle('sel', set.has(el.dataset.id)));
+        drag.ids = ids;
       } else if (drag.kind === 'wire') {
         const p = toWorld(e.clientX, e.clientY);
         const over = document.elementFromPoint(e.clientX, e.clientY), tgt = over && over.closest('.ed-n');
@@ -422,20 +478,56 @@
     const endDrag = e => {
       if (!drag) return; const d = drag; drag = null; cv.classList.remove('panning');
       if (dropEl) dropEl.classList.remove('drop');
-      if (d.kind === 'pan' && !d.moved) select(null);
+      if (boxEl) { boxEl.remove(); boxEl = null; }
+      if (d.kind === 'box') { if (d.moved) pick(d.ids || d.base); else if (!d.add) select(null); }
       if (d.kind === 'move' && d.moved) { hist.push(d.before); fut = []; changed(false); }
       if (d.kind === 'wire') {
         const over = e && document.elementFromPoint(e.clientX, e.clientY), tgt = over && over.closest('.ed-n');
         if (tgt && tgt.dataset.id !== d.id && hasIn(N()[tgt.dataset.id])) link(d.id, d.key, tgt.dataset.id);
-        else if (e && over && over.closest('.ed-cv')) quickOpen(d, toWorld(e.clientX, e.clientY), e);
+        else if (e && over && over.closest('.ed-cv') && !over.closest('.ed-mini')) quickOpen(d, toWorld(e.clientX, e.clientY), e);
         else renderWires();
       }
       dropEl = null;
     };
     cv.addEventListener('pointerup', endDrag);
-    cv.addEventListener('pointercancel', () => { drag = null; cv.classList.remove('panning'); renderWires(); });
+    cv.addEventListener('pointercancel', () => { drag = null; cv.classList.remove('panning'); if (boxEl) { boxEl.remove(); boxEl = null; } markPicked(); renderWires(); });
     cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(view.z * Math.pow(1.0015, -e.deltaY), e.clientX, e.clientY); }, { passive: false });
-    cv.addEventListener('dblclick', e => { if (e.target.closest('.ed-n') || e.target.closest('.ed-zoom')) return; const p = toWorld(e.clientX, e.clientY); addNode('scene', p.x - 20, p.y - 17); });
+    cv.addEventListener('dblclick', e => { if (e.target.closest('.ed-n') || e.target.closest('.ed-zoom') || e.target.closest('.ed-mini')) return; const p = toWorld(e.clientX, e.clientY); addNode('scene', p.x - 20, p.y - 17); });
+    root.addEventListener('keydown', e => { if (e.code === 'Space' && !e.target.matches('input,textarea,select,button')) { if (!spaceDown) { spaceDown = true; cv.style.cursor = 'grab'; } e.preventDefault(); } });
+    root.addEventListener('keyup', e => { if (e.code === 'Space') { spaceDown = false; cv.style.cursor = ''; } });
+    window.addEventListener('blur', () => { spaceDown = false; cv.style.cursor = ''; });
+
+    /* -------- 미니맵: 전체 노드와 지금 보이는 범위. 누르거나 끌어서 이동 */
+    const mini = q('.ed-mini'), miniSvg = mini.querySelector('svg'); let miniBox = null, miniT = 0, miniOn = true;
+    try { miniOn = localStorage.getItem('yull.ed.mini') !== '0'; } catch (e) {}
+    function renderMini() {
+      miniT = 0; mini.classList.toggle('off', !miniOn); if (!miniOn) return;
+      const r = cv.getBoundingClientRect(); if (!r.width) return;
+      const vx0 = -view.x / view.z, vy0 = -view.y / view.z, vw = r.width / view.z, vh = r.height / view.z;
+      let x0 = vx0, y0 = vy0, x1 = vx0 + vw, y1 = vy0 + vh; const rects = [];
+      Object.keys(N()).forEach(id => {
+        const n = N()[id], el = nodesEl.querySelector(`[data-id="${id}"]`), w = el ? el.offsetWidth : WIDTH[n.t], h = el ? el.offsetHeight : 80;
+        rects.push(`<rect x="${n.x}" y="${n.y}" width="${w}" height="${h}" rx="${n.t === 'start' ? h / 2 : 10}" fill="${COLOR[n.t]}" opacity="${isPicked(id) ? 1 : .6}"/>`);
+        x0 = Math.min(x0, n.x); y0 = Math.min(y0, n.y); x1 = Math.max(x1, n.x + w); y1 = Math.max(y1, n.y + h);
+      });
+      const pad = 80; x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
+      const W = mini.clientWidth, H = mini.clientHeight, sc = Math.min(W / (x1 - x0), H / (y1 - y0));
+      const ox = (W - (x1 - x0) * sc) / 2, oy = (H - (y1 - y0) * sc) / 2;
+      miniBox = { x0, y0, sc, ox, oy };
+      miniSvg.innerHTML = `<g transform="translate(${ox},${oy}) scale(${sc}) translate(${-x0},${-y0})">${rects.join('')}<rect class="vp" x="${vx0}" y="${vy0}" width="${vw}" height="${vh}" rx="6"/></g>`;
+    }
+    function miniSoon() { if (!miniT) miniT = requestAnimationFrame(renderMini); }
+    function miniGo(e) {
+      if (!miniBox) return; const r = mini.getBoundingClientRect(), b = miniBox;
+      const wx = b.x0 + (e.clientX - r.left - b.ox) / b.sc, wy = b.y0 + (e.clientY - r.top - b.oy) / b.sc, cr = cv.getBoundingClientRect();
+      view.x = cr.width / 2 - wx * view.z; view.y = cr.height / 2 - wy * view.z; applyView();
+    }
+    mini.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation(); mini.setPointerCapture(e.pointerId); miniGo(e);
+      const mv = ev => miniGo(ev), up = () => { mini.removeEventListener('pointermove', mv); mini.removeEventListener('pointerup', up); };
+      mini.addEventListener('pointermove', mv); mini.addEventListener('pointerup', up);
+    });
+    new ResizeObserver(() => miniSoon()).observe(cv);
 
     /* 선을 빈 곳에 놓으면 새 노드 메뉴 */
     function quickOpen(d, p, e) {
@@ -457,7 +549,9 @@
     /* 확대 버튼 */
     q('.ed-zoom').addEventListener('click', e => {
       const b = e.target.closest('[data-z]'); if (!b) return; const z = b.dataset.z;
-      if (z === '+') zoomAt(view.z * 1.2); else if (z === '-') zoomAt(view.z / 1.2); else if (z === '0') zoomAt(1); else fit();
+      if (z === '+') zoomAt(view.z * 1.2); else if (z === '-') zoomAt(view.z / 1.2); else if (z === '0') zoomAt(1);
+      else if (z === 'mini') { miniOn = !miniOn; try { localStorage.setItem('yull.ed.mini', miniOn ? '1' : '0'); } catch (x) {} renderMini(); }
+      else fit();
     });
 
     /* 왼쪽 목록에서 끌어다 놓기 / 누르면 화면 가운데에 추가 */
@@ -491,7 +585,7 @@
       const go = e.target.closest('[data-go]'), un = e.target.closest('[data-unlink]'), act = e.target.closest('[data-act]');
       if (go && go.dataset.go && N()[go.dataset.go]) { select({ type: 'node', id: go.dataset.go }); focusNode(go.dataset.go); }
       if (un && sel) { const id = sel.id, k = un.dataset.unlink; link(id, k, ''); if (sel.type === 'wire') select(null); }
-      if (act && sel && sel.type === 'node') { if (act.dataset.act === 'del') delNode(sel.id); else dupNode(sel.id); }
+      if (act && picked().length) { if (act.dataset.act === 'del') delNodes(picked()); else dupNodes(picked()); }
     });
     function focusNode(id) { const n = N()[id], r = cv.getBoundingClientRect(); view.x = r.width / 2 - (n.x + WIDTH[n.t] / 2) * view.z; view.y = r.height / 2 - (n.y + 40) * view.z; applyView(); }
 
@@ -559,8 +653,14 @@
       if (typing) return;
       if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
       if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
-      if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); if (sel && sel.type === 'node') dupNode(sel.id); return; }
-      if (e.key === 'Delete' || e.key === 'Backspace') { if (!sel) return; e.preventDefault(); if (sel.type === 'node') delNode(sel.id); else { link(sel.id, sel.key, ''); select(null); } return; }
+      if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); dupNodes(picked()); return; }
+      if (mod && e.key.toLowerCase() === 'a') { e.preventDefault(); pick(Object.keys(N())); return; }
+      if (e.key === 'Delete' || e.key === 'Backspace') { if (!sel) return; e.preventDefault(); if (sel.type === 'wire') { link(sel.id, sel.key, ''); select(null); } else delNodes(picked()); return; }
+      if (e.key.startsWith('Arrow') && picked().length) {
+        e.preventDefault(); const st = e.shiftKey ? 40 : 8, dx = e.key === 'ArrowLeft' ? -st : e.key === 'ArrowRight' ? st : 0, dy = e.key === 'ArrowUp' ? -st : e.key === 'ArrowDown' ? st : 0;
+        if (!e.repeat) snap(); picked().forEach(id => { N()[id].x += dx; N()[id].y += dy; const el = nodesEl.querySelector(`[data-id="${id}"]`); if (el) { el.style.left = N()[id].x + 'px'; el.style.top = N()[id].y + 'px'; } });
+        changed(false); miniSoon(); return;
+      }
       if (e.key === 'Escape') { quickClose(); select(null); }
     });
 
