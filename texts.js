@@ -18,7 +18,7 @@ const TEXT={
   no_session_body:'시나리오 탭에서 새 세션 시작',
 
   /* 플레이 · 판정 */
-  check_rule:'탐색 판정 · d20에서 {목표} 이상이면 성공',
+  check_rule:'탐색 판정 · 둘 다 d20을 굴려 높은 쪽이 {목표} 이상이면 성공',
   check_rolling:'굴리는 중…',
   check_result:'{숫자} · {결과}',
   roll_check_btn:'판정 굴리기 · {이름}',
@@ -278,4 +278,10 @@ const TEXT={
   ed_e_parts:'"{장면}" 역할 이름 두 개 모두 필요', ed_e_parts_same:'"{장면}" 두 역할 이름이 같음',
   coin_btn:'동전 던지기 · {가} / {나}', coin_tip:'둘 중 한 사람만 누르면 됨',
   coin_result:'동전 · {이름1} {역할1} · {이름2} {역할2}', hint_coin:'미션 카드의 동전 던지기로 역할을 정한 뒤 미션 완료',
+  /* ===== 연결 문구 · 함께 굴리는 판정 ===== */
+  ed_t_narr:'연결 문구', ed_f_narr:'문구', ed_narr_body:'문구 없음', ed_e_narr_empty:'연결 문구가 비어 있음',
+  ed_narr_tip:'카드 사이를 잇는 짧은 글 · 지나가는 순간 기록에 카드 없이 글만 남음 · 서식과 [상대]·[나] 사용 가능',
+  judge_wait:'먼저 굴림 · 높은 쪽으로 판정', judge_best:'높은 쪽 {숫자}',
+  roll_check_wait:'상대가 굴리기를 기다리는 중', check_side:'{이름} {숫자}', check_none:'—',
+  txt_judge_wait:'[판정] {이름} d20 = {숫자} ({목표} 이상 · 상대 기다림)', txt_judge_best:'[판정] {이름} d20 = {숫자} · 높은 쪽 {높은} ({목표} 이상, {결과})',
 };

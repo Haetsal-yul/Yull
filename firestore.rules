@@ -1,5 +1,5 @@
 rules_version = '2';
-// 역극 테이블 · Firestore 접근 규칙 (4-5: 계정, 초대 코드, 캐릭터, 시나리오, 방, 도배 방지)
+// 역극 테이블 · Firestore 접근 규칙 (4-6: 계정, 초대 코드, 캐릭터, 시나리오, 방, 도배 방지)
 // Firebase 콘솔 → Firestore Database → 규칙 탭에 전체를 붙여넣고 게시.
 service cloud.firestore {
   match /databases/{db}/documents {
@@ -183,10 +183,14 @@ service cloud.firestore {
             && !(s1.ready.A == true && s1.ready.B == true)
             && (s1.ready[me] == false || ((g.c == 0 || s0.check != null) && (!needCoin(g) || castOf(s0) != null))))
           ||
-          // 2) 판정: 장면마다 한 번, 성공 여부는 목표값대로
-          (g.k == 'c' && s0.check == null && s1.ready == s0.ready && s1.pick == s0.pick && s1.duel == s0.duel
-            && s1.check.keys().hasOnly(['id', 'total', 'ok']) && fits(s1.check.id, 40)
-            && rolled(s1.check.total) && s1.check.ok == (s1.check.total >= g.c))
+          // 2) 판정: 둘 다 한 번씩 굴림 (판정 장면에서는 duel 칸에 각자 숫자를 둠)
+          //    먼저 굴린 사람: 내 칸만 채움 · 나중 굴린 사람: 내 칸 + 높은 쪽으로 판정 확정
+          (g.k == 'c' && s0.check == null && s1.ready == s0.ready && s1.pick == s0.pick
+            && s0.duel[me] == null && rolled(s1.duel[me]) && s1.duel[you] == s0.duel[you]
+            && ((s0.duel[you] == null && s1.check == null)
+                || (rolled(s0.duel[you]) && s1.check.keys().hasOnly(['id', 'total', 'ok']) && fits(s1.check.id, 40)
+                    && s1.check.total == (s1.duel[me] > s0.duel[you] ? s1.duel[me] : s0.duel[you])
+                    && s1.check.ok == (s1.check.total >= g.c))))
           ||
           // 3) 선택지: 내 선택만 바꾸기 (주사위 도중엔 불가, 같은 걸 고르는 순간은 이동으로)
           (g.k == 'q' && s1.ready == s0.ready && s1.check == s0.check
@@ -352,15 +356,18 @@ service cloud.firestore {
               && d().total is int && d().total >= 1 && d().total <= 20
               && ticked())
             ||
-            // 판정 주사위: 같은 거래에서 방에 기록된 판정과 숫자가 같아야 함
+            // 판정 주사위: 같은 거래에서 방에 적힌 내 숫자와 같아야 함
+            //   wait = 먼저 굴린 쪽(상대 기다림) · 나중 굴린 쪽은 best(높은 쪽)와 결과가 방의 판정과 같아야 함
             (d().t == 'dice' && ('target' in d())
-              && d().keys().hasOnly(['t', 'id', 'who', 'name', 'total', 'target', 'ok', 'text', 'by', 'at'])
-              && speakerOk()
+              && d().keys().hasOnly(['t', 'id', 'who', 'name', 'total', 'target', 'ok', 'text', 'best', 'wait', 'by', 'at'])
+              && speakerOk() && rolled(d().total)
               && get(roomPath()).data.state.check == null
-              && after().state.check.id == eid
-              && d().total == after().state.check.total
-              && d().ok == after().state.check.ok
-              && fits(d().text, 4000))
+              && get(roomPath()).data.state.duel[d().who] == null
+              && after().state.duel[d().who] == d().total
+              && fits(d().text, 4000)
+              && ((d().get('wait', false) == true && !('best' in d()) && after().state.check == null)
+                  || (!('wait' in d()) && after().state.check.id == eid
+                      && d().best == after().state.check.total && d().ok == after().state.check.ok)))
             ||
             // 장면 시작: 방을 만들 때, 또는 장면이 바뀌는 거래 안에서만
             (d().t == 'scene'
@@ -408,6 +415,14 @@ service cloud.firestore {
               && (!exists(roomPath())
                   || get(roomPath()).data.state.scene != after().state.scene
                   || (after().state.ended == true && get(roomPath()).data.state.ended == false)))            ||
+            // 연결 문구: 시스템 창과 같은 때에만 (카드 없이 글만)
+            (d().t == 'narr'
+              && d().keys().hasOnly(['t', 'id', 'text', 'by', 'at'])
+              && fits(d().text, 1000)
+              && (!exists(roomPath())
+                  || get(roomPath()).data.state.scene != after().state.scene
+                  || (after().state.ended == true && get(roomPath()).data.state.ended == false)))
+            ||
             // 비밀 쪽지: 역할이 잠긴 뒤, 장면이 바뀌는 거래 안에서만 (화면에서만 숨김 방식)
             (d().t == 'secret'
               && d().keys().hasOnly(['t', 'id', 'role', 'text', 'by', 'at'])
