@@ -21,7 +21,14 @@ async function real() {
   const [{ initializeApp }, A, F] = await Promise.all([
     import(`${base}/firebase-app.js`), import(`${base}/firebase-auth.js`), import(`${base}/firebase-firestore.js`)
   ]);
-  const app = initializeApp(CONFIG), auth = A.getAuth(app), db = F.getFirestore(app);
+  /* 아이폰·아이패드(모든 브라우저가 사파리 엔진)와 맥 사파리는 실시간 수신이 멈칫하는 문제가 있어서
+     '긴 연결 기다리기(long polling)' 방식으로 고정. 주소에 ?lp 를 붙이면 다른 브라우저에서도 같은 방식으로 시험 가능 */
+  const ua = navigator.userAgent;
+  const webkitOnly = (/AppleWebKit/.test(ua) && !/Chrome|Chromium|Edg|OPR|Android/.test(ua))
+    || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const forceLP = webkitOnly || new URLSearchParams(location.search).has('lp');
+  const app = initializeApp(CONFIG), auth = A.getAuth(app),
+    db = F.initializeFirestore(app, forceLP ? { experimentalForceLongPolling: true } : {});
   const d = (...p) => F.doc(db, ...p);
   const ms = v => (v && v.toMillis ? v.toMillis() : 0);
   return {
