@@ -7,7 +7,7 @@
    ================================================================ */
 const TEXT={
   /* 상단 */
-  app_title:'역극 테이블',
+  app_title:'율 테이블',
   nav_play:'플레이', nav_menu:'메뉴', nav_chars:'캐릭터', nav_write:'시나리오', nav_log:'기록', nav_look:'내 화면', nav_acct:'계정', nav_admin:'관리자',
 
   /* 플레이 · 장면 카드 */
