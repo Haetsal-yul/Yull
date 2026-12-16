@@ -64,7 +64,7 @@ const TEXT={
   photo_pick:'사진 고르기', photo_remove:'사진 빼기',
   char_name:'이름', char_nick:'애칭 · 준비 상태에 표시되는 짧은 이름, 비우면 이름 사용', char_color:'색 (사진이 없을 때 동그라미 색, 이름 글자색)', color_aria:'색 {번호}',
   save:'저장', del:'삭제', del_confirm:'한 번 더 누르면 삭제',
-  photo_note:'사진은 가운데 기준 정사각형으로 잘라 160px로 축소 후 저장 · 장당 약 10KB',
+  photo_note:'사진은 고른 위치대로 잘라 160px로 줄여 저장 · 장당 약 10KB · 원본은 저장하지 않아서, 다른 캐릭터로 넘어가거나 새로고침한 뒤 위치를 바꾸려면 사진을 다시 고르기',
   toast_saved:'저장 완료', toast_name:'이름 입력 필요', toast_max:'캐릭터는 최대 10개',
   toast_min:'캐릭터 최소 1개 필요', toast_photo:'읽을 수 없는 사진 · 다른 사진 선택 필요',
 
@@ -107,7 +107,7 @@ const TEXT={
 
   /* 개발 중 안내 · 완성 버전에서 지울 문구 */
   char_import:'이 기기의 캐릭터 {개수}개 가져오기',
-  dev_chars:'계정에 저장 · 최대 10개 · 방에 들어갈 때 하나 선택 · 지금은 한 기기에서 두 사람 역할을 번갈아 시험',
+  dev_chars:'계정에 저장 · 최대 10개 · 방을 만들거나 들어갈 때 하나 선택',
   font_note:'임시 글꼴 목록 · 무료 폰트 선정 후 교체 예정',
 
   /* 로그인 · 가입 */
@@ -237,4 +237,8 @@ const TEXT={
   role_pick:'역할 고르기', role_wait:'상대 역할 기다리는 중', role_peer:'{이름} 선택 완료 · 남은 역할을 고르면 바로 시작',
   role_wait_join:'상대 입장 기다리는 중', role_taken:'상대가 고른 역할',
   role_line:'역할 · {A} {역할A} · {B} {역할B}', secret_label:'비밀 쪽지 · 나에게만 보임',
+  /* ===== 5 · 사진 위치 ===== */
+  photo_adjust:'위치 조정', crop_title:'사진 위치 조정', crop_zoom:'확대',
+  crop_tip:'사진을 끌어서 옮기기 · 휠이나 막대로 확대 · 동그라미 안이 프로필에 보이는 부분',
+  crop_apply:'적용', crop_cancel:'취소',
 };

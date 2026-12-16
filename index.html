@@ -58,6 +58,15 @@ nav > button[aria-selected=true],#menuBtn.on{color:var(--ink);border-bottom:3px 
 #menuList button{border:0;background:transparent;text-align:start;width:100%;border-radius:8px}
 #menuList button:hover,#menuList button:focus-visible{background:var(--feed)}
 #menuList button[aria-current=page]{color:var(--hot);font-weight:600}
+#cropPop{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:20px}
+#cropPop[hidden]{display:none}
+#cropPop .cbox{width:min(320px,100%);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;display:grid;gap:12px;justify-items:center}
+#cropPop .cbox>b{font:700 18px/1.3 var(--fs),serif;justify-self:start}
+#cropPop .cbox label,#cropPop .cbox .row,#cropPop .cbox p{width:100%}
+#cropPop .cview{position:relative;width:240px;height:240px;border-radius:50%;overflow:hidden;cursor:grab;touch-action:none;background:var(--field);box-shadow:0 0 0 2px var(--line)}
+#cropPop .cview:active{cursor:grabbing}
+#cropPop .cview img{position:absolute;max-width:none;user-select:none;pointer-events:none}
+#cropPop input[type=range]{width:100%}
 #duelPop{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px}
 #duelPop[hidden]{display:none}
 #duelPop .dbox{width:min(380px,100%);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;display:grid;gap:10px;box-shadow:0 20px 50px rgba(0,0,0,.4)}
@@ -103,6 +112,7 @@ nav > button[aria-selected=true],#menuBtn.on{color:var(--ink);border-bottom:3px 
 </div></header>
 <div id="toast" role="status"></div>
 <div id="duelPop" hidden></div>
+<div id="cropPop" hidden></div>
 
 <style>
 .card{position:relative;background:var(--k-bg);color:var(--k-ink);border-radius:12px;padding:18px 20px;display:flex;gap:16px}
@@ -338,7 +348,7 @@ label.f{display:grid;gap:4px;font-size:13px;color:var(--mute)}
   <div class="panel">
     <h3 id="ftitle"></h3>
     <div class="face"><div id="face"></div>
-      <div class="row"><label class="filebtn"><span data-t="photo_pick"></span><input type="file" id="pimg" accept="image/*"></label><button id="pimgdel" data-t="photo_remove"></button></div>
+      <div class="row"><label class="filebtn"><span data-t="photo_pick"></span><input type="file" id="pimg" accept="image/*"></label><button id="pimgadj" data-t="photo_adjust" hidden></button><button id="pimgdel" data-t="photo_remove"></button></div>
     </div>
     <label class="f"><span data-t="char_name"></span><input id="pname" maxlength="20"></label>
     <label class="f"><span data-t="char_nick"></span><input id="pnick" maxlength="8"></label>
@@ -640,8 +650,11 @@ let speaker=null;
 const anim=new Map();
 
 /* ===== 소리: 배경음(music) · 환경음(amb) =====
-   기본 음원은 여기에 추가: {id:'rain', ch:'amb', name:'빗소리', url:'sound/rain.mp3'} */
-const DEFAULT_SOUNDS=[];
+   기본 음원은 여기에 추가: {id, ch:'music' 또는 'amb', name, url:'sounds/파일.mp3'} · 파일은 sounds 폴더에 */
+const DEFAULT_SOUNDS=[
+  {id:'rain-window',ch:'amb',name:'창가의 빗소리',url:'sounds/rain-window.mp3'},
+  {id:'rain-soft',ch:'amb',name:'빗소리',url:'sounds/rain-soft.mp3'}
+];
 const CH=['music','amb'];
 const AU={music:new Audio(),amb:new Audio()};CH.forEach(c=>{AU[c].loop=true;AU[c].preload='auto'});
 let LIB=[],idb=null,soundOn=false;
@@ -1052,6 +1065,7 @@ function renderChars(){
   const canImport=ME&&!S.profiles.length&&LOCAL_PROFILES.length;$('#pimport').hidden=!canImport;
   if(canImport)$('#pimport').textContent=t('char_import',{개수:Math.min(10,LOCAL_PROFILES.length)});
   $('#ftitle').textContent=t(edit.id?'char_edit':'char_new_title');
+  $('#pimgadj').hidden=!(edit.img&&PHOTO&&PHOTO.for===edit.id);
   $('#face').innerHTML=edit.img?`<img class="av lg" src="${esc(edit.img)}" alt="">`:`<span class="av lg" style="background:${col(edit.color)}" aria-hidden="true">${esc([...(edit.name||'?')][0])}</span>`;
   if(document.activeElement!==$('#pname'))$('#pname').value=edit.name;
   if(document.activeElement!==$('#pnick'))$('#pnick').value=edit.nick||'';
@@ -1059,12 +1073,39 @@ function renderChars(){
   $('#pdel').disabled=!edit.id;$('#pdel').textContent=t(delP?'del_confirm':'del');
 }
 let delP=false;
-function toAvatar(file){return new Promise((res,rej)=>{
-  const img=new Image(),u=URL.createObjectURL(file);
-  img.onload=()=>{const c=document.createElement('canvas');c.width=c.height=160;const x=c.getContext('2d'),s=Math.min(img.width,img.height);
-    x.drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,160,160);
-    let d=c.toDataURL('image/webp',.82);if(!d.startsWith('data:image/webp'))d=c.toDataURL('image/jpeg',.85);URL.revokeObjectURL(u);res(d)};
-  img.onerror=()=>{URL.revokeObjectURL(u);rej()};img.src=u})}
+/* 프로필 사진: 고른 사진을 끌어서 위치를 정하고 확대한 뒤 160px 정사각형으로 줄여 저장 */
+let PHOTO=null; // 이번 편집에서 고른 원본 (저장하지 않음 · 다시 조정용)
+function loadImg(file){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>res({img,url:u});img.onerror=()=>{URL.revokeObjectURL(u);rej()};img.src=u})}
+function cropPhoto(src,prev){return new Promise(res=>{
+  const box=$('#cropPop'),V=240,img=src.img,w=img.naturalWidth,h=img.naturalHeight,base=V/Math.min(w,h);
+  let st=prev?{...prev}:{z:1,cx:w/2,cy:h/2};
+  box.innerHTML=`<div class="cbox" role="dialog" aria-label="${tH('crop_title')}"><b>${tH('crop_title')}</b>
+    <div class="cview"><img src="${src.url}" alt="" draggable="false"></div>
+    <label class="f"><span>${tH('crop_zoom')}</span><input type="range" min="1" max="4" step="0.01" value="${st.z}" id="cropZ"></label>
+    <p class="small" style="margin:0">${tH('crop_tip')}</p>
+    <div class="row" style="justify-content:flex-end"><button id="cropNo">${tH('crop_cancel')}</button><button class="primary" id="cropOk">${tH('crop_apply')}</button></div></div>`;
+  box.hidden=false;
+  const view=box.querySelector('.cview'),im=view.querySelector('img'),zr=$('#cropZ');
+  const clamp=()=>{const sc=base*st.z,half=V/2/sc;st.cx=Math.min(w-half,Math.max(half,st.cx));st.cy=Math.min(h-half,Math.max(half,st.cy))};
+  const draw=()=>{clamp();const sc=base*st.z;Object.assign(im.style,{width:w*sc+'px',height:h*sc+'px',left:(V/2-st.cx*sc)+'px',top:(V/2-st.cy*sc)+'px'})};
+  draw();
+  let drag=null;
+  view.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,cx:st.cx,cy:st.cy};view.setPointerCapture(e.pointerId);e.preventDefault()});
+  view.addEventListener('pointermove',e=>{if(!drag)return;const sc=base*st.z;st.cx=drag.cx-(e.clientX-drag.x)/sc;st.cy=drag.cy-(e.clientY-drag.y)/sc;draw()});
+  view.addEventListener('pointerup',()=>{drag=null});
+  view.addEventListener('wheel',e=>{e.preventDefault();st.z=Math.min(4,Math.max(1,st.z*Math.pow(1.0015,-e.deltaY)));zr.value=st.z;draw()},{passive:false});
+  zr.addEventListener('input',()=>{st.z=+zr.value;draw()});
+  const key=e=>{if(e.key==='Escape')done(null);const k={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(k){e.preventDefault();const sc=base*st.z;st.cx+=k[0]*8/sc;st.cy+=k[1]*8/sc;draw()}};
+  document.addEventListener('keydown',key);
+  const done=v=>{document.removeEventListener('keydown',key);box.hidden=true;box.innerHTML='';res(v)};
+  $('#cropNo').onclick=()=>done(null);
+  $('#cropOk').onclick=()=>{
+    const c=document.createElement('canvas');c.width=c.height=160;const x=c.getContext('2d'),sc=base*st.z,k=160/V;
+    x.imageSmoothingQuality='high';x.drawImage(img,0,0,w,h,(V/2-st.cx*sc)*k,(V/2-st.cy*sc)*k,w*sc*k,h*sc*k);
+    let d=c.toDataURL('image/webp',.82);if(!d.startsWith('data:image/webp'))d=c.toDataURL('image/jpeg',.85);
+    done({img:d,pos:{...st}})};
+  $('#cropOk').focus();
+})}
 
 /* scenario: 노드 편집기 */
 let ED=null;
@@ -1303,15 +1344,19 @@ $('#pnew').addEventListener('click',()=>{if(S.profiles.length>=10)return;editNew
 $('#pname').addEventListener('input',e=>{edit.name=e.target.value;renderChars()});
 $('#pnick').addEventListener('input',e=>{edit.nick=e.target.value});
 $('#pcol').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b){edit.color=b.dataset.c;renderChars()}});
-$('#pimg').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{edit.img=await toAvatar(f);renderChars()}catch(err){toast(t('toast_photo'))}});
-$('#pimgdel').addEventListener('click',()=>{edit.img='';renderChars()});
+$('#pimg').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  let src;try{src=await loadImg(f)}catch(err){toast(t('toast_photo'));return}
+  const r=await cropPhoto(src,null);if(!r){URL.revokeObjectURL(src.url);return}
+  if(PHOTO)URL.revokeObjectURL(PHOTO.src.url);PHOTO={src,pos:r.pos,for:edit.id};edit.img=r.img;renderChars()});
+$('#pimgadj').addEventListener('click',async()=>{if(!PHOTO||PHOTO.for!==edit.id)return;const r=await cropPhoto(PHOTO.src,PHOTO.pos);if(r){PHOTO.pos=r.pos;edit.img=r.img;renderChars()}});
+$('#pimgdel').addEventListener('click',()=>{edit.img='';if(PHOTO){URL.revokeObjectURL(PHOTO.src.url);PHOTO=null}renderChars()});
 $('#psave').addEventListener('click',async()=>{
   const name=edit.name.trim();if(!name){toast(t('toast_name'));return}
   const data={name,nick:(edit.nick||'').trim(),color:edit.color,img:edit.img||''};
   if(!ME){toast(t('g_err_net'));return}
   const pid=edit.id||freePid();if(!pid){toast(t('toast_max'));return}
   $('#psave').disabled=true;
-  try{await FBAPI.saveProfile(ME.uid,pid,data);edit={...data,id:pid};toast(t('toast_saved'))}
+  try{await FBAPI.saveProfile(ME.uid,pid,data);if(PHOTO&&PHOTO.for===edit.id)PHOTO.for=pid;edit={...data,id:pid};toast(t('toast_saved'))}
   catch(e){toast(errText(e))}
   $('#psave').disabled=false;renderChars();
 });
