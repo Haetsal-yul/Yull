@@ -157,4 +157,8 @@ const TEXT={
   sc_save:'저장', sc_new:'새 시나리오', sc_list:'저장된 시나리오', sc_open:'열기', sc_none:'저장된 시나리오 없음',
   sc_saved:'저장된 상태', sc_unsaved:'저장 안 된 변경 있음', sc_new_state:'새 시나리오 · 아직 저장 전',
   preview_name:'미리보기',
+
+  /* ===== 2-3 · 도배 방지 ===== */
+  send_blocked:'전송 거절 · 잠시 후 다시 시도',
+  room_legacy:'이전 방식으로 만든 방 · 진행 불가, 기록 보기만 가능',
 };

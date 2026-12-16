@@ -1,5 +1,5 @@
 rules_version = '2';
-// 역극 테이블 · Firestore 접근 규칙 (2-2: 계정, 초대 코드, 캐릭터, 시나리오, 방)
+// 역극 테이블 · Firestore 접근 규칙 (2-3: 계정, 초대 코드, 캐릭터, 시나리오, 방, 도배 방지)
 // Firebase 콘솔 → Firestore Database → 규칙 탭에 전체를 붙여넣고 게시.
 service cloud.firestore {
   match /databases/{db}/documents {
@@ -103,7 +103,8 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['room', 'open', 'by'])
         && request.resource.data.by == request.auth.uid
         && request.resource.data.open == true
-        && getAfter(/databases/$(db)/documents/rooms/$(request.resource.data.room)).data.createdBy == request.auth.uid;
+        && getAfter(/databases/$(db)/documents/rooms/$(request.resource.data.room)).data.createdBy == request.auth.uid
+        && getAfter(/databases/$(db)/documents/rooms/$(request.resource.data.room)).data.code == code;
       allow update: if isMember()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['open'])
         && request.resource.data.open == false
@@ -111,48 +112,212 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // 방: 참가자 둘이 진행 상태, 소리, 숨김만 바꿀 수 있음. 빈자리가 있으면 한 명이 들어올 수 있음
+    // 방
+    // - 만들기: 관리자가 저장한 시나리오 내용 그대로만 가능
+    // - 들어오기: 빈자리가 있을 때 한 명만
+    // - 진행: 자기 준비 완료만 바꿀 수 있고, 장면 이동·판정·끝은 장면 연결표(graph)대로만 가능
     match /rooms/{rid} {
       function roomPath() { return /databases/$(db)/documents/rooms/$(rid); }
+      function ratePath() { return /databases/$(db)/documents/rooms/$(rid)/rate/$(request.auth.uid); }
       function inRoom() { return signedIn() && request.auth.uid in get(roomPath()).data.members; }
       function inRoomAfter() { return signedIn() && request.auth.uid in getAfter(roomPath()).data.members; }
+      function roleIn(r) {
+        return r.players.A.uid == request.auth.uid ? 'A'
+          : (r.players.B != null && r.players.B.uid == request.auth.uid ? 'B' : '');
+      }
+      function fits(v, max) { return v is string && v.size() <= max; }
 
-      allow get: if isMember();
+      function playerOk(p) {
+        return p is map
+          && p.keys().hasOnly(['uid', 'pid', 'name', 'nick', 'color'])
+          && p.uid == request.auth.uid
+          && p.pid is string && p.pid.matches('^p[0-9]$')
+          && p.name is string && p.name.size() > 0 && p.name.size() <= 20
+          && fits(p.nick, 8) && fits(p.color, 9)
+          && exists(/databases/$(db)/documents/users/$(request.auth.uid)/profiles/$(p.pid));
+      }
+      function soundOk(v) {
+        return v == null || (v is map
+          && v.keys().hasOnly(['hash', 'def', 'name', 'startedAt'])
+          && fits(v.name, 120)
+          && (!('hash' in v) || fits(v.hash, 64))
+          && (!('def' in v) || fits(v.def, 40))
+          && (!('startedAt' in v) || v.startedAt is number));
+      }
+
+      // 진행 상태 바꾸기: 준비 토글 / 장면 이동 / 이야기 끝 / 판정
+      function stateOk() {
+        let r = resource.data;
+        let s0 = r.state;
+        let s1 = request.resource.data.state;
+        let me = roleIn(r);
+        let you = me == 'A' ? 'B' : 'A';
+        let g = r.graph[s0.scene];
+        let judged = g.c == 0 || s0.check != null;
+        let next = g.c == 0 ? g.n : (s0.check != null && s0.check.ok ? g.ok : g.no);
+        return s0.ended == false && r.players.B != null && (me == 'A' || me == 'B') && (
+          // 1) 내 준비 완료만 켜고 끄기 (둘 다 켜지는 순간은 2·3번으로)
+          (s1.keys().hasOnly(['scene', 'ready', 'check', 'ended'])
+            && s1.scene == s0.scene && s1.check == s0.check && s1.ended == false
+            && s1.ready.keys().hasOnly(['A', 'B'])
+            && s1.ready[me] is bool && s1.ready[you] == s0.ready[you]
+            && !(s1.ready.A == true && s1.ready.B == true)
+            && (s1.ready[me] == false || judged))
+          ||
+          // 2) 상대가 준비된 상태에서 내가 눌러 다음 장면으로
+          (s0.ready[you] == true && s0.ready[me] == false && judged && next != ''
+            && s1 == {'scene': next, 'ready': {'A': false, 'B': false}, 'check': null, 'ended': false})
+          ||
+          // 3) 다음 장면이 없으면 이야기 끝
+          (s0.ready[you] == true && s0.ready[me] == false && judged && next == ''
+            && s1 == {'scene': s0.scene, 'ready': {'A': false, 'B': false}, 'check': s0.check, 'ended': true})
+          ||
+          // 4) 판정: 장면마다 한 번, 결과와 갈림길은 연결표대로
+          (g.c > 0 && s0.check == null
+            && s1.keys().hasOnly(['scene', 'ready', 'check', 'ended'])
+            && s1.scene == s0.scene && s1.ready == s0.ready && s1.ended == false
+            && s1.check.keys().hasOnly(['id', 'total', 'ok', 'next'])
+            && fits(s1.check.id, 40)
+            && s1.check.total is int && s1.check.total >= 1 && s1.check.total <= 20
+            && s1.check.ok == (s1.check.total >= g.c)
+            && s1.check.next == (s1.check.ok ? g.ok : g.no))
+        );
+      }
+
+      allow get: if isMember()
+        && (request.auth.uid in resource.data.members || resource.data.players.B == null);
       allow list: if isMember() && request.auth.uid in resource.data.members;
       allow create: if isMember()
-        && request.resource.data.keys().hasOnly(['code', 'title', 'src', 'createdBy', 'members', 'players', 'state', 'sound', 'hidden', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['code', 'title', 'src', 'sid', 'graph', 'createdBy', 'members', 'players', 'state', 'sound', 'hidden', 'createdAt'])
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.members == [request.auth.uid]
-        && request.resource.data.players.A.uid == request.auth.uid
+        && playerOk(request.resource.data.players.A)
         && request.resource.data.players.B == null
-        && request.resource.data.src is string && request.resource.data.src.size() <= 100000;
+        && fits(request.resource.data.title, 60)
+        && request.resource.data.code is string && request.resource.data.code.matches('^[A-Z0-9]{6}$')
+        && request.resource.data.sid is string
+        && request.resource.data.src == get(/databases/$(db)/documents/scenarios/$(request.resource.data.sid)).data.src
+        && request.resource.data.graph is map && request.resource.data.graph.size() <= 200
+        && request.resource.data.state.scene in request.resource.data.graph
+        && request.resource.data.state == {'scene': request.resource.data.state.scene, 'ready': {'A': false, 'B': false}, 'check': null, 'ended': false}
+        && request.resource.data.sound == {'music': null, 'amb': null}
+        && request.resource.data.hidden == []
+        && request.resource.data.createdAt == request.time;
       allow update: if isMember() && (
         (request.auth.uid in resource.data.members
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state', 'sound', 'hidden']))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state', 'sound', 'hidden'])
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['state']) || stateOk())
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['sound'])
+              || (request.resource.data.sound.keys().hasOnly(['music', 'amb'])
+                  && soundOk(request.resource.data.sound.get('music', null))
+                  && soundOk(request.resource.data.sound.get('amb', null))))
+          && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['hidden'])
+              || request.resource.data.hidden.toSet() == resource.data.hidden.toSet().union([request.auth.uid].toSet())))
         ||
         (!(request.auth.uid in resource.data.members)
           && resource.data.players.B == null
           && resource.data.members.size() == 1
           && request.resource.data.members == resource.data.members.concat([request.auth.uid])
           && request.resource.data.players.A == resource.data.players.A
-          && request.resource.data.players.B.uid == request.auth.uid
+          && playerOk(request.resource.data.players.B)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'players']))
       );
       allow delete: if false;
 
+      // 도배 방지용 기록: 사람마다 하나. 마지막 전송 시각과 마지막 잡담 내용
+      match /rate/{u} {
+        allow get: if signedIn() && request.auth.uid == u;
+        allow list: if false;
+        allow create: if signedIn() && request.auth.uid == u && inRoomAfter()
+          && request.resource.data.keys().hasOnly(['log', 'ooc', 'oocText', 'oocRep'])
+          && request.resource.data.log == request.time
+          && request.resource.data.ooc == request.time
+          && request.resource.data.oocText == ''
+          && request.resource.data.oocRep == 0;
+        allow update: if signedIn() && request.auth.uid == u && inRoom() && (
+          // 대사·주사위: 0.8초 간격
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['log'])
+            && request.resource.data.log == request.time
+            && request.time > resource.data.log + duration.value(800, 'ms'))
+          ||
+          // 잡담: 0.8초 간격, 같은 말은 연속 두 번까지
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ooc', 'oocText', 'oocRep'])
+            && request.resource.data.ooc == request.time
+            && request.time > resource.data.ooc + duration.value(800, 'ms')
+            && fits(request.resource.data.oocText, 300)
+            && request.resource.data.oocRep == (request.resource.data.oocText == resource.data.oocText ? resource.data.oocRep + 1 : 0)
+            && request.resource.data.oocRep <= 1)
+        );
+        allow delete: if false;
+      }
+
+      // 역극 기록: 쓰기만 가능, 고치기·지우기 불가. 종류마다 들어갈 수 있는 내용이 정해져 있음
       match /log/{eid} {
+        function d() { return request.resource.data; }
+        function after() { return getAfter(roomPath()).data; }
+        function ticked() { return getAfter(ratePath()).data.log == request.time; }
+        function speakerOk() { return d().who == roleIn(after()) && d().name == after().players[d().who].name; }
+
         allow read: if inRoom();
         allow create: if inRoomAfter()
-          && request.resource.data.by == request.auth.uid
-          && request.resource.data.t in ['msg', 'dice', 'scene', 'sys']
-          && (!request.resource.data.keys().hasAny(['text']) || request.resource.data.text.size() <= 4000);
+          && d().by == request.auth.uid
+          && d().at == request.time
+          && (
+            // 대사
+            (d().t == 'msg'
+              && d().keys().hasOnly(['t', 'id', 'who', 'pk', 'name', 'color', 'text', 'by', 'at'])
+              && speakerOk() && fits(d().pk, 64) && fits(d().color, 9)
+              && d().text is string && d().text.size() > 0 && d().text.size() <= 4000
+              && ticked())
+            ||
+            // 자유 주사위
+            (d().t == 'dice' && !('target' in d())
+              && d().keys().hasOnly(['t', 'id', 'who', 'name', 'total', 'by', 'at'])
+              && speakerOk()
+              && d().total is int && d().total >= 1 && d().total <= 20
+              && ticked())
+            ||
+            // 판정 주사위: 같은 거래에서 방에 기록된 판정과 숫자가 같아야 함
+            (d().t == 'dice' && ('target' in d())
+              && d().keys().hasOnly(['t', 'id', 'who', 'name', 'total', 'target', 'ok', 'text', 'by', 'at'])
+              && speakerOk()
+              && get(roomPath()).data.state.check == null
+              && after().state.check.id == eid
+              && d().total == after().state.check.total
+              && d().ok == after().state.check.ok
+              && fits(d().text, 4000))
+            ||
+            // 장면 시작: 방을 만들 때, 또는 장면이 바뀌는 거래 안에서만
+            (d().t == 'scene'
+              && d().keys().hasOnly(['t', 'id', 'name', 'goal', 'by', 'at'])
+              && d().name == after().state.scene
+              && fits(d().goal, 4000)
+              && (!exists(roomPath())
+                  || get(roomPath()).data.state.scene != d().name
+                  || (get(roomPath()).data.state.check != null && after().state.check == null)))
+            ||
+            // 이야기 끝
+            (d().t == 'sys'
+              && d().keys().hasOnly(['t', 'id', 'text', 'by', 'at'])
+              && fits(d().text, 200)
+              && after().state.ended == true
+              && get(roomPath()).data.state.ended == false)
+          );
         allow update, delete: if false;
       }
+
+      // 잡담: 쓰기만 가능, 도배 방지 기록과 같은 거래에서만
       match /ooc/{eid} {
         allow read: if inRoom();
         allow create: if inRoom()
+          && request.resource.data.keys().hasOnly(['id', 'who', 'pk', 'name', 'text', 'by', 'at'])
           && request.resource.data.by == request.auth.uid
-          && request.resource.data.text is string && request.resource.data.text.size() <= 300;
+          && request.resource.data.at == request.time
+          && request.resource.data.who == roleIn(get(roomPath()).data)
+          && fits(request.resource.data.name, 20) && fits(request.resource.data.pk, 64)
+          && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 300
+          && getAfter(ratePath()).data.ooc == request.time
+          && getAfter(ratePath()).data.oocText == request.resource.data.text;
         allow update, delete: if false;
       }
     }

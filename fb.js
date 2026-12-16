@@ -80,11 +80,12 @@ async function real() {
     createRoom: async (r, firstLog) => {
       const me = auth.currentUser.uid, now = F.serverTimestamp(), ref = F.doc(F.collection(db, 'rooms'));
       const b = F.writeBatch(db);
-      b.set(ref, { code: r.code, title: r.title, src: r.src, createdBy: me, members: [me],
+      b.set(ref, { code: r.code, title: r.title, src: r.src, sid: r.sid, graph: r.graph, createdBy: me, members: [me],
         players: { A: r.player, B: null }, state: { scene: r.scene, ready: { A: false, B: false }, check: null, ended: false },
         sound: { music: null, amb: null }, hidden: [], createdAt: now });
       b.set(d('codes', r.code), { room: ref.id, open: true, by: me });
       b.set(F.doc(ref, 'log', firstLog.id), { ...firstLog, by: me, at: now });
+      b.set(F.doc(ref, 'rate', me), { log: now, ooc: now, oocText: '', oocRep: 0 });
       await b.commit();
       return ref.id;
     },
@@ -96,6 +97,7 @@ async function real() {
       if (!c.data().open || rd.players.B) throw Object.assign(new Error('full'), { code: 'room-full' });
       tx.update(rref, { members: [...rd.members, me], players: { A: rd.players.A, B: player } });
       tx.update(cref, { open: false });
+      tx.set(F.doc(db, 'rooms', rid, 'rate', me), { log: F.serverTimestamp(), ooc: F.serverTimestamp(), oocText: '', oocRep: 0 });
       return rid;
     }),
     watchMyRooms: (uid, cb) => F.onSnapshot(F.query(F.collection(db, 'rooms'), F.where('members', 'array-contains', uid)),
@@ -108,8 +110,22 @@ async function real() {
     watchOoc: (rid, cb) => F.onSnapshot(F.query(F.collection(db, 'rooms', rid, 'ooc'), F.orderBy('at')),
       q => cb(q.docs.map(x => { const v = x.data({ serverTimestamps: 'estimate' }); return { ...v, id: x.id, at: ms(v.at) || Date.now() }; }))),
     getOoc: async rid => (await F.getDocs(F.query(F.collection(db, 'rooms', rid, 'ooc'), F.orderBy('at')))).docs.map(x => { const v = x.data(); return { ...v, id: x.id, at: ms(v.at) }; }),
-    addLog: (rid, e) => F.setDoc(F.doc(db, 'rooms', rid, 'log', e.id), { ...e, by: auth.currentUser.uid, at: F.serverTimestamp() }),
-    addOoc: (rid, e) => F.setDoc(F.doc(db, 'rooms', rid, 'ooc', e.id), { ...e, by: auth.currentUser.uid, at: F.serverTimestamp() }),
+    /* 대사·자유 주사위: 도배 방지 기록과 한 번에 저장 */
+    addLog: (rid, e) => {
+      const me = auth.currentUser.uid, now = F.serverTimestamp(), b = F.writeBatch(db);
+      b.update(F.doc(db, 'rooms', rid, 'rate', me), { log: now });
+      b.set(F.doc(db, 'rooms', rid, 'log', e.id), { ...e, by: me, at: now });
+      return b.commit();
+    },
+    /* 잡담: 직전 잡담과 같은 말이면 횟수를 세고, 세 번째는 보내지 않음 */
+    addOoc: (rid, e) => F.runTransaction(db, async tx => {
+      const me = auth.currentUser.uid, now = F.serverTimestamp(), rref = F.doc(db, 'rooms', rid, 'rate', me);
+      const r = await tx.get(rref), old = r.exists() ? r.data() : { oocText: '', oocRep: 0 };
+      const n = e.text === old.oocText ? (old.oocRep || 0) + 1 : 0;
+      if (n > 1) throw Object.assign(new Error('repeat'), { code: 'rate-repeat' });
+      tx.update(rref, { ooc: now, oocText: e.text, oocRep: n });
+      tx.set(F.doc(db, 'rooms', rid, 'ooc', e.id), { ...e, by: me, at: now });
+    }),
     /* 준비 완료: 둘 다 눌렸으면 같은 거래 안에서 다음 장면으로 */
     ready: (rid, role, val, advance) => F.runTransaction(db, async tx => {
       const me = auth.currentUser.uid, rref = d('rooms', rid), r = await tx.get(rref), rd = r.data(), st = rd.state;
@@ -142,7 +158,7 @@ async function real() {
 /* 시험 모드: 서버 없이 localStorage 안에서 같은 흐름을 흉내 낸다 (같은 브라우저의 다른 탭끼리 실시간 공유) */
 function mock() {
   const K = 'yull.mockdb', SK = 'yull.mock.session';
-  const load = () => { let v; try { v = JSON.parse(localStorage.getItem(K) || 'null'); } catch (e) {} return Object.assign({ admin: null, users: {}, names: {}, pw: {}, invites: {}, profiles: {}, scenarios: {}, rooms: {}, codes: {}, logs: {}, oocs: {} }, v || {}); };
+  const load = () => { let v; try { v = JSON.parse(localStorage.getItem(K) || 'null'); } catch (e) {} return Object.assign({ admin: null, users: {}, names: {}, pw: {}, invites: {}, profiles: {}, scenarios: {}, rooms: {}, codes: {}, logs: {}, oocs: {}, rates: {} }, v || {}); };
   let db = load();
   let session = sessionStorage.getItem(SK) || null;
   const bc = 'BroadcastChannel' in window ? new BroadcastChannel('yull-mock') : null;
@@ -194,17 +210,20 @@ function mock() {
     codeInfo: async code => db.codes[code] || null,
     createRoom: async (r, firstLog) => {
       await wait(); const id = rid(), now = Date.now();
-      db.rooms[id] = { code: r.code, title: r.title, src: r.src, createdBy: session, members: [session], players: { A: r.player, B: null },
+      db.rooms[id] = { code: r.code, title: r.title, src: r.src, sid: r.sid, graph: r.graph, createdBy: session, members: [session], players: { A: r.player, B: null },
         state: { scene: r.scene, ready: { A: false, B: false }, check: null, ended: false }, sound: { music: null, amb: null }, hidden: [], createdAt: now };
       db.codes[r.code] = { room: id, open: true, by: session };
       db.logs[id] = [{ ...firstLog, by: session, at: now }]; db.oocs[id] = [];
+      db.rates[id] = { [session]: { log: now, ooc: now, oocText: '', oocRep: 0 } };
       put(); return id;
     },
     joinRoom: async (code, player) => {
       await wait(); const c = db.codes[code]; if (!c) throw err('room-code');
       const r = db.rooms[c.room]; if (r.members.includes(session)) return c.room;
       if (!c.open || r.players.B) throw err('room-full');
-      r.members.push(session); r.players.B = player; c.open = false; put(); return c.room;
+      r.members.push(session); r.players.B = player; c.open = false;
+      (db.rates[c.room] = db.rates[c.room] || {})[session] = { log: Date.now(), ooc: Date.now(), oocText: '', oocRep: 0 };
+      put(); return c.room;
     },
     watchMyRooms: (uid, cb) => watch(() => Object.entries(db.rooms).filter(([, v]) => v.members.includes(uid)).map(([id, v]) => ({ ...clone(v), id })), cb),
     watchRoom: (id, cb) => watch(() => db.rooms[id] ? { ...clone(db.rooms[id]), id } : null, cb),
@@ -212,8 +231,21 @@ function mock() {
     getLog: async id => clone(db.logs[id] || []),
     watchOoc: (id, cb) => watch(() => clone(db.oocs[id] || []), cb),
     getOoc: async id => clone(db.oocs[id] || []),
-    addLog: async (id, e) => { (db.logs[id] = db.logs[id] || []).push({ ...e, by: session, at: Date.now() }); put(); },
-    addOoc: async (id, e) => { (db.oocs[id] = db.oocs[id] || []).push({ ...e, by: session, at: Date.now() }); put(); },
+    /* 서버 규칙과 같은 제한: 0.8초 간격, 같은 잡담 연속 두 번까지 */
+    addLog: async (id, e) => {
+      db = load(); const rt = (db.rates[id] || {})[session], now = Date.now();
+      if (!rt || now - rt.log <= 800) throw err('permission-denied');
+      rt.log = now; (db.logs[id] = db.logs[id] || []).push({ ...e, by: session, at: now }); put();
+    },
+    addOoc: async (id, e) => {
+      db = load(); const rt = (db.rates[id] || {})[session], now = Date.now();
+      if (!rt) throw err('permission-denied');
+      const n = e.text === rt.oocText ? rt.oocRep + 1 : 0;
+      if (n > 1) throw err('rate-repeat');
+      if (now - rt.ooc <= 800) throw err('permission-denied');
+      Object.assign(rt, { ooc: now, oocText: e.text, oocRep: n });
+      (db.oocs[id] = db.oocs[id] || []).push({ ...e, by: session, at: now }); put();
+    },
     ready: async (id, role, val, advance) => {
       db = load(); const r = db.rooms[id], st = r.state; if (st.ended) return;
       st.ready = { ...st.ready, [role]: val };
