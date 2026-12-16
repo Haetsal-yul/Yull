@@ -71,7 +71,8 @@ nav > button[aria-selected=true],#menuBtn.on{color:var(--ink);border-bottom:3px 
 @keyframes coinfade{from{opacity:0}to{opacity:1}}
 .mcoin{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
 .mcoin small{font-size:12px;color:var(--mute)}
-.mgate{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:4px 0}
+.tgate{display:flex;justify-content:center;padding:6px 0}
+.mgate{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:4px 0;text-align:center}
 .mgate small{font-size:13px;color:var(--mute)}
 .testbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 10px;margin-bottom:8px;border:1px dashed var(--hot);border-radius:12px}
 .testbar .tl{font:700 12px/1 "IBM Plex Sans KR",var(--fa),sans-serif;letter-spacing:.08em;color:var(--hot)}
@@ -173,6 +174,7 @@ nav > button[aria-selected=true],#menuBtn.on{color:var(--ink);border-bottom:3px 
 /* A 티켓 */
 [data-card=ticket] .card{padding:0;gap:0;border-radius:10px}
 [data-card=ticket] .card .ic{width:68px;padding:12px 0}
+.card .ic.nil{display:none}[data-card=ticket] .card .ic.nil{display:flex}
 [data-card=ticket] .card .tx{flex:1;margin:12px 0;padding:4px 18px;border-left:2px dashed var(--k-mute)}
 [data-card=ticket] .card::before,[data-card=ticket] .card::after{content:"";position:absolute;left:60px;width:18px;height:18px;border-radius:50%;background:var(--notch)}
 [data-card=ticket] .card::before{top:-9px}[data-card=ticket] .card::after{bottom:-9px}
@@ -591,6 +593,7 @@ const CARDS=[['glass','E · 유리 패널'],['ticket','A · 티켓'],['tarot','C
 const CHECK='<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const CR='<i class="cr"></i><i class="cr"></i><i class="cr"></i><i class="cr"></i>';
 const LANTERN='<svg class="lantern" width="40" height="52" viewBox="0 0 40 52" aria-hidden="true"><path class="s" d="M14 4h12M20 4v5" stroke-width="2.5" stroke-linecap="round" fill="none"/><rect class="s" x="8" y="9" width="24" height="34" rx="6" fill="none" stroke-width="2.5"/><path d="M20 18c-4 5-4 10 0 14 4-4 4-9 0-14z" fill="#ff7a6b"/><path class="s" d="M6 47h28" stroke-width="2.5" stroke-linecap="round"/></svg>';
+const ICD=k=>{const v=YullEditor.icon(k||'');return v?`<div class="ic">${v}</div>`:'<div class="ic nil" aria-hidden="true"></div>'};
 const DIE='<svg width="56" height="60" viewBox="0 0 56 60" aria-hidden="true"><path class="f2" d="M28 3l23 13v28L28 57 5 44V16z"/><path class="f1" d="M28 15L45 41H11z"/><path class="ed" d="M28 15V3M28 15L51 16M28 15L5 16M45 41L51 16M45 41L51 44M45 41L28 57M11 41L5 16M11 41L5 44M11 41L28 57"/></svg>';
 /* 던지기: 왼쪽 위에서 굴러 들어와 두 번 튀고, 살짝 눌리며 착지 */
 const ROLL_MS=1500,LAND=.84;
@@ -792,18 +795,19 @@ function entry(e,live){
   if(e.t==='coin'){const st=COINANIM.get(e.id),el=st?Date.now()-st:1e9,spin=live&&el<COIN_MS;
     return`<div class="coinlog${spin?' spin':''}" style="--d:-${Math.min(el,COIN_MS)}ms"><span class="cn" aria-hidden="true"></span><span class="ct">${tH('coin_result',coinNames(e))}</span></div>`}
   if(e.t==='done')return`<p class="sys">${tH('log_done',{미션:NT(e.label)})}</p>`;
-  if(e.t==='scene')return`<div class="card scene"><div class="ic">${LANTERN}</div><div class="tx"><span class="lab">${tH(e.opts?'choice_label':'scene_label')}</span><h3>${NT(e.name)}</h3><div class="goal rich">${YullEditor.rich(e.goal,esc)}</div>${e.opts?`<ol class="feed-opts">${e.opts.map(o=>`<li>${NT(o)}</li>`).join('')}</ol>`:''}</div>${CR}</div>`;
+  if(e.t==='scene')return`<div class="card scene">${ICD(e.icon)}<div class="tx"><span class="lab">${tH(e.opts?'choice_label':'scene_label')}</span><h3>${NT(e.name)}</h3><div class="goal rich">${YullEditor.rich(e.goal,esc)}</div>${e.opts?`<ol class="feed-opts">${e.opts.map(o=>`<li>${NT(o)}</li>`).join('')}</ol>`:''}</div>${CR}</div>`;
   if(e.t==='sys')return`<p class="sys">${esc(e.text)}</p>`;
   if(e.t==='system')return sysCard(e,live);
+  if(e.t==='tap')return live&&!TREV.has(e.id)?`<div class="tgate"><button class="hot cut" data-trev="${esc(e.id)}">${NT(e.label||t('tap_btn'))}</button></div>`:'';
   if(e.t==='narr'){
     /* 새로 도착한 문구만 한 번 떠오름 · 화면을 다시 그려도 이어서 (처음 불러온 기록은 그대로) */
     let cls='';
     const t0=live?NARRT.get(e.id):0,el=Date.now()-(t0||0);if(t0&&el<600)cls=` in" style="--d:-${el}ms`;
     return`<div class="narr rich${cls}">${YullEditor.rich(e.text||'',esc)}</div>`}
-  if(e.t==='secret')return`<div class="card clue secret"><div class="ic">${LANTERN}</div><div class="tx"><span class="lab">${tH('secret_label')}</span><div class="goal rich">${YullEditor.rich(e.text,esc)}</div></div></div>`;
+  if(e.t==='secret')return`<div class="card clue secret">${ICD(e.icon)}<div class="tx"><span class="lab">${tH('secret_label')}</span><div class="goal rich">${YullEditor.rich(e.text,esc)}</div></div></div>`;
   if(e.t==='pick')return`<p class="sys">${tH('log_pick',{선택:NT(e.label)})}</p>`;
   if(e.t==='duel'){const pa=(ROOM&&ROOM.players)||{},na=(pa.A&&pa.A.name)||'A',nb=(pa.B&&pa.B.name)||'B';return`<p class="sys">${tH(e.win?'log_duel':'log_duel_tie',{A:esc(na),B:esc(nb),a:Number(e.a),b:Number(e.b)})}</p>`}
-  if(e.t==='clue')return`<div class="card clue"><div class="ic">${LANTERN}</div><div class="tx"><span class="lab">${tH('clue_label')}</span><h3>${NT(e.name)}</h3>${e.text?`<div class="goal rich">${YullEditor.rich(e.text,esc)}</div>`:''}</div></div>`;
+  if(e.t==='clue')return`<div class="card clue">${ICD(e.icon)}<div class="tx"><span class="lab">${tH('clue_label')}</span><h3>${NT(e.name)}</h3>${e.text?`<div class="goal rich">${YullEditor.rich(e.text,esc)}</div>`:''}</div></div>`;
   if(e.t==='dice'){
     const chk=e.target!=null&&!e.wait,a=live&&anim.has(e.id);
     const res=e.wait?`<span class="res">${tH('judge_wait')}</span>`
@@ -841,6 +845,13 @@ function coinNames(e){const pl=(ROOM&&ROOM.players)||{},nm=w=>(pl[w]&&(pl[w].nic
   return{이름1:esc(nm(e.win)),역할1:esc(e.p0),이름2:esc(nm(o)),역할2:esc(e.p1)}}
 document.addEventListener('click',e=>{if(e.target.closest('[data-coin]')&&!e.target.closest('[data-coin]').disabled)flipCoin()});
 /* 미션: '미션 보기'를 눌러야 펼쳐짐 (각자 화면에서만 · 이 브라우저에 기억) */
+/* 누르면 다음 카드: 각자 화면에서 한 번 누르면 그 뒤 이야기 카드가 나타남 (이 브라우저에 기억) */
+const TREV=new Set((()=>{try{return JSON.parse(localStorage.getItem('yull.trev')||'[]')}catch(e){return[]}})());
+const STORY_T=new Set(['scene','clue','system','narr','secret','tap','sys']);
+const tapHold=log=>log.find(e=>e.t==='tap'&&!TREV.has(e.id))||null;
+function tapCut(log){const h=tapHold(log);if(!h)return log;let on=false;return log.filter(e=>{if(e===h){on=true;return true}return!on||!STORY_T.has(e.t)})}
+function revealTap(id){TREV.add(id);try{localStorage.setItem('yull.trev',JSON.stringify([...TREV].slice(-500)))}catch(e){}renderFeed();renderStage()}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-trev]');if(b)revealTap(b.dataset.trev)});
 const MREV=new Set((()=>{try{return JSON.parse(localStorage.getItem('yull.mrev')||'[]')}catch(e){return[]}})());
 function revealMission(id){MREV.add(id);try{localStorage.setItem('yull.mrev',JSON.stringify([...MREV].slice(-300)))}catch(e){}renderFeed();renderStage()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-mrev]');if(b)revealMission(b.dataset.mrev)});
@@ -884,9 +895,11 @@ const P=t0=>YullEditor.plain(t0||'');
 /* 비밀 쪽지 · 역할 지정 시스템 창: 내 역할 몫만 보임 (화면·기록·내보내기 모두) */
 const visible=(log,role)=>log.filter(e=>!(e.t==='secret'||(e.t==='system'&&e.role!=null))||(role!=null&&e.role===role));
 /* 지나간 순서대로 기록 항목 만들기 (단서 · 비밀 쪽지 · 시스템 창) */
-const eventLogs=w=>w.events.map(v=>v.k==='clue'?{t:'clue',id:uid(),name:v.name.slice(0,30),text:(v.text||'').slice(0,2000)}
-  :v.k==='secret'?{t:'secret',id:uid(),role:v.role,text:v.text.slice(0,2000)}
+const icOf=v=>v.icon?{icon:v.icon}:{};
+const eventLogs=w=>w.events.map(v=>v.k==='clue'?{t:'clue',id:uid(),name:v.name.slice(0,30),text:(v.text||'').slice(0,2000),...icOf(v)}
+  :v.k==='secret'?{t:'secret',id:uid(),role:v.role,text:v.text.slice(0,2000),...icOf(v)}
   :v.k==='narr'?{t:'narr',id:uid(),text:v.text.slice(0,1000)}
+  :v.k==='tap'?{t:'tap',id:uid(),label:(v.label||'').slice(0,20)}
   :{t:'system',id:uid(),title:v.pages[0].title.slice(0,30),body:v.pages[0].body.slice(0,2000),
      ...(v.pages.length>1?{pages:v.pages.map(p=>({title:p.title.slice(0,30),body:p.body.slice(0,2000)}))}:{}),
      ...(v.role===0||v.role===1?{role:v.role}:{})});
@@ -895,7 +908,7 @@ const FRESH={A:false,B:false},NONE={A:null,B:null};
 /* 한 거래에서 쓴 기록은 시각이 같아서, 문서 이름 순서로 차례를 지킴 */
 const seqIds=logs=>{if(logs.length<2)return logs;const base=Date.now().toString(36),r=Math.random().toString(36).slice(2,6);return logs.map((e,i)=>e.t==='dice'?e:{...e,id:base+String(i).padStart(2,'0')+r})};
 async function act(fn){try{return await RAPI().step(ROOM.id,rd=>{const res=fn(rd);if(res)res.logs=seqIds(res.logs||[]);return res})}catch(e){toast(errText(e));return null}}
-const sceneLog=sc=>({t:'scene',id:uid(),node:sc.id,name:sc.name.slice(0,40),goal:sc.goal.slice(0,4000),...(sc.kind==='choice'?{opts:sc.opts.map(o=>o.label.slice(0,60))}:{}),...(sc.kind==='mission'?{mission:(sc.body||'').slice(0,2000)}:{})});
+const sceneLog=sc=>({t:'scene',id:uid(),node:sc.id,...(sc.icon?{icon:sc.icon}:{}),name:sc.name.slice(0,40),goal:sc.goal.slice(0,4000),...(sc.kind==='choice'?{opts:sc.opts.map(o=>o.label.slice(0,60))}:{}),...(sc.kind==='mission'?{mission:(sc.body||'').slice(0,2000)}:{})});
 /* 다음 멈춤 노드까지 지나가며 단서·갈림을 처리 */
 function moveTo(rd,ptr,extra,roles){
   const ps=scen(rd.src),w=YullEditor.walk(ps.nodes,ptr,[...(rd.state.clues||[]),...(extra||[])]),rl=roles||rd.state.roles||{...NONE};
@@ -1168,7 +1181,12 @@ function renderStage(){
   const meta=gateOn?tH('role_meta'):tH('sum_meta',{번호:idx})+(sc.check?tH('sum_meta_check',{목표:sc.check.target}):'')+(isQ?tH('sum_meta_choice'):'')+(isM?tH('sum_meta_mission'):'')+(s.ended?tH('stage_meta_end'):'');
   const res=s.check&&!rolling?`<p class="hint">${tH('check_result',{숫자:s.check.total,결과:tH(s.check.ok?'success':'fail')})}</p>`:'';
   const tbar=ROOM.local?`<div class="testbar"><span class="tl">${tH('test_label')}</span><span class="small">${tH('test_now')}</span>${['A','B'].map(w=>`<button data-lspk="${w}" aria-pressed="${speaker===w}">${esc(slotNick(w))}</button>`).join('')}<span class="sp"></span><button id="testEnd">${tH('test_end')}</button></div>`:'';
-  el.innerHTML=tbar+`<div class="sum">${LANTERN}<button class="st" id="sumBtn" aria-expanded="${drawerOpen}" aria-controls="stageMore"><b>${mHide?tH('mission_arrived'):NT(sc.name)}</b><small>${esc(s.title)} · ${meta}</small></button><button id="sndBtn" class="snd" aria-pressed="${soundOn}" aria-label="${tH(soundOn?'snd_off':'snd_on')}">${soundOn?SPEAKER_ON:SPEAKER_OFF}</button>${act}</div>
+  const th=tapHold(s.log);
+  if(th){el.innerHTML=tbar+`<div class="sum">${LANTERN}<button class="st" id="sumBtn" aria-expanded="${drawerOpen}" aria-controls="stageMore"><b>${tH('tap_wait')}</b><small>${esc(s.title)}</small></button><button id="sndBtn" class="snd" aria-pressed="${soundOn}" aria-label="${tH(soundOn?'snd_off':'snd_on')}">${soundOn?SPEAKER_ON:SPEAKER_OFF}</button><button class="hot cut" data-trev="${esc(th.id)}">${NT(th.label||t('tap_btn'))}</button></div>
+  <div class="more" id="stageMore"${drawerOpen?'':' hidden'}><div class="snds">${soundRows(s)}<p class="small" style="margin:0">${tH('snd_hint')}</p></div><p class="hint">${tH('hint_tap')}</p>
+    <p class="small" style="margin:0">${tH('room_code_line',{코드:esc(s.code)})}</p><div class="row"><button id="leaveRoom">${tH('room_leave')}</button></div></div>`;
+    $('#handle').setAttribute('aria-expanded',drawerOpen);return}
+  el.innerHTML=tbar+`<div class="sum">${mHide||gateOn?LANTERN:YullEditor.icon(sc.icon||'')}<button class="st" id="sumBtn" aria-expanded="${drawerOpen}" aria-controls="stageMore"><b>${mHide?tH('mission_arrived'):NT(sc.name)}</b><small>${esc(s.title)} · ${meta}</small></button><button id="sndBtn" class="snd" aria-pressed="${soundOn}" aria-label="${tH(soundOn?'snd_off':'snd_on')}">${soundOn?SPEAKER_ON:SPEAKER_OFF}</button>${act}</div>
   <div class="more" id="stageMore"${drawerOpen?'':' hidden'}>
     ${mHide?'':`<div class="goal rich">${YullEditor.rich(sc.goal,esc)}</div>`}
     <div class="snds">${soundRows(s)}<p class="small" style="margin:0">${tH('snd_hint')}</p></div>
@@ -1222,7 +1240,7 @@ function showDuel(e){
 function renderFeed(){
   const s=curS(),f=$('#feed');if(!s){f.innerHTML='';return}
   const se=document.scrollingElement,atEnd=se.scrollHeight-se.scrollTop-innerHeight<120;
-  f.innerHTML=(s.scene==='^'?`<div class="card scene"><div class="ic">${LANTERN}</div><div class="tx"><span class="lab">${tH('role_stage')}</span><h3>${esc(s.title)}</h3><p class="goal">${tH('role_goal')}</p></div></div>`:'')+visible(s.log,s.myRole).map(e=>entry(e,true)).join('');
+  f.innerHTML=(s.scene==='^'?`<div class="card scene"><div class="ic">${LANTERN}</div><div class="tx"><span class="lab">${tH('role_stage')}</span><h3>${esc(s.title)}</h3><p class="goal">${tH('role_goal')}</p></div></div>`:'')+tapCut(visible(s.log,s.myRole)).map(e=>entry(e,true)).join('');
   startAnims(f);
   if(atEnd||f.dataset.id!==s.id)requestAnimationFrame(()=>se.scrollTop=se.scrollHeight);f.dataset.id=s.id;
 }
@@ -1332,6 +1350,7 @@ function plain0(s,ooc){
     else if(e.t==='clue')L.push(`[${t('clue_label')}] ${F(e.name)}`,...(e.text?[P(e.text)]:[]),'');
     else if(e.t==='secret')L.push(`[${t('secret_label')}]`,P(e.text),'');
     else if(e.t==='narr')L.push(P(e.text),'');
+    else if(e.t==='tap'){}
     else if(e.t==='system')sysPagesOf(e).forEach(p=>L.push(`[${t('sys_label')}${p.title?' · '+F(p.title):''}]`,P(p.body),''));
     else if(e.t==='done')L.push(`* ${t('log_done',{미션:F(e.label)})}`,'');
     else if(e.t==='coin'){const pl=s.players||{},nm=w=>(pl[w]&&(pl[w].nick||pl[w].name))||w,o=e.win==='A'?'B':'A';L.push(`* ${t('coin_result',{이름1:nm(e.win),역할1:e.p0,이름2:nm(o),역할2:e.p1})}`,'')}

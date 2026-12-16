@@ -1,5 +1,5 @@
 rules_version = '2';
-// 역극 테이블 · Firestore 접근 규칙 (4-6: 계정, 초대 코드, 캐릭터, 시나리오, 방, 도배 방지)
+// 역극 테이블 · Firestore 접근 규칙 (4-8: 계정, 초대 코드, 캐릭터, 시나리오, 방, 도배 방지)
 // Firebase 콘솔 → Firestore Database → 규칙 탭에 전체를 붙여넣고 게시.
 service cloud.firestore {
   match /databases/{db}/documents {
@@ -371,7 +371,8 @@ service cloud.firestore {
             ||
             // 장면 시작: 방을 만들 때, 또는 장면이 바뀌는 거래 안에서만
             (d().t == 'scene'
-              && d().keys().hasOnly(['t', 'id', 'node', 'name', 'goal', 'opts', 'mission', 'by', 'at'])
+              && d().keys().hasOnly(['t', 'id', 'node', 'name', 'goal', 'opts', 'mission', 'icon', 'by', 'at'])
+              && (!('icon' in d()) || fits(d().icon, 12))
               && (!('opts' in d()) || (d().opts is list && d().opts.size() <= 4))
               && (!('mission' in d()) || fits(d().mission, 2000))
               && d().node == after().state.scene
@@ -384,8 +385,9 @@ service cloud.firestore {
             ||
             // 단서 얻기: 이번 거래에서 새로 생긴 단서만
             (d().t == 'clue'
-              && d().keys().hasOnly(['t', 'id', 'name', 'text', 'by', 'at'])
+              && d().keys().hasOnly(['t', 'id', 'name', 'text', 'icon', 'by', 'at'])
               && fits(d().name, 30) && fits(d().text, 2000)
+              && (!('icon' in d()) || fits(d().icon, 12))
               && d().name in after().state.clues
               && (!exists(roomPath()) || !(d().name in get(roomPath()).data.state.clues)))
             ||
@@ -423,9 +425,18 @@ service cloud.firestore {
                   || get(roomPath()).data.state.scene != after().state.scene
                   || (after().state.ended == true && get(roomPath()).data.state.ended == false)))
             ||
+            // 누르면 계속: 연결 문구와 같은 때에만 (각자 화면에서 눌러 다음 카드를 펼침)
+            (d().t == 'tap'
+              && d().keys().hasOnly(['t', 'id', 'label', 'by', 'at'])
+              && fits(d().label, 20)
+              && (!exists(roomPath())
+                  || get(roomPath()).data.state.scene != after().state.scene
+                  || (after().state.ended == true && get(roomPath()).data.state.ended == false)))
+            ||
             // 비밀 쪽지: 역할이 잠긴 뒤, 장면이 바뀌는 거래 안에서만 (화면에서만 숨김 방식)
             (d().t == 'secret'
-              && d().keys().hasOnly(['t', 'id', 'role', 'text', 'by', 'at'])
+              && d().keys().hasOnly(['t', 'id', 'role', 'text', 'icon', 'by', 'at'])
+              && (!('icon' in d()) || fits(d().icon, 12))
               && (d().role == 0 || d().role == 1) && fits(d().text, 2000)
               && after().state.roles.A != null && after().state.roles.B != null
               && (get(roomPath()).data.state.scene != after().state.scene || after().state.ended == true))
