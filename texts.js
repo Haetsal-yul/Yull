@@ -269,4 +269,7 @@ const TEXT={
   test_a:'A 캐릭터 (방장 자리)', test_b:'B 캐릭터 (입장한 사람 자리)', test_go:'시작',
   test_need_char:'캐릭터 1개 이상 필요 · 같은 캐릭터를 두 자리에 써도 됨', test_err_broken:'시나리오 오류 · 편집기 점검 확인',
   test_label:'시험 방', test_now:'지금 조작', test_end:'시험 끝내기',
+  /* ===== 미션 보기 ===== */
+  mission_open:'미션 보기', mission_arrived:'새 미션 도착',
+  hint_mission_open:'기록의 "미션 보기"를 눌러 미션 확인 · 확인한 뒤에 미션 완료 가능',
 };
