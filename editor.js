@@ -38,8 +38,38 @@
     [/(^|[^:])\/\/(.+?)\/\//g, '$1<i>$2</i>'],
     [/\(\((.+?)\)\)/g, '<span class="dim">$1</span>'],
   ];
+  /* ---------------------------------------------------------------- 이름 자리
+     [상대] · [상대 이름] · [나] · [내 이름]  → 보는 사람 기준으로 캐릭터 이름 (애칭 / 전체 이름)
+     바로 뒤 조사는 이름 받침에 맞춰 바꿈: 은/는 이/가 을/를 과/와 아/야 으로/로 이랑/랑 이나/나 이다/다 이야 이었/였 이라고/라고 이라는/라는 이에요/예요 */
+  const TOK_RE = /\[\s*(상대\s*이름|상대|내\s*이름|나\s*이름|나)\s*\](이라고|라고|이라는|라는|이에요|예요|이랑|랑|으로|로|이었|였|이야|이다|이나|은|는|이|가|을|를|과|와|아|야|나|다)?/g;
+  const PARTICLE = { 이라고: ['이라고', '라고'], 라고: ['이라고', '라고'], 이라는: ['이라는', '라는'], 라는: ['이라는', '라는'], 이에요: ['이에요', '예요'], 예요: ['이에요', '예요'],
+    이랑: ['이랑', '랑'], 랑: ['이랑', '랑'], 이었: ['이었', '였'], 였: ['이었', '였'], 이야: ['이야', '야'], 이다: ['이다', '다'], 다: ['이다', '다'], 이나: ['이나', '나'], 나: ['이나', '나'],
+    은: ['은', '는'], 는: ['은', '는'], 이: ['이', '가'], 가: ['이', '가'], 을: ['을', '를'], 를: ['을', '를'], 과: ['과', '와'], 와: ['과', '와'], 아: ['아', '야'], 야: ['아', '야'] };
+  let nameSrc = null;                      /* 플레이 화면이 넣어 줌: () => ({ me:{nick,name}, you:{nick,name} }) | null */
+  const setNames = fn => { nameSrc = typeof fn === 'function' ? fn : null; };
+  function josa(word, p) {
+    if (!p) return '';
+    const c = word.charCodeAt(word.length - 1) - 0xAC00;
+    if (!(c >= 0 && c < 11172)) return p;              /* 한글이 아니면 받침을 모르니 쓴 그대로 */
+    const jong = c % 28;
+    if (p === '으로' || p === '로') return jong === 0 || jong === 8 ? '로' : '으로';
+    const pair = PARTICLE[p]; return pair ? pair[jong ? 0 : 1] : p;
+  }
+  function fill(text, nm) {
+    const v = nm === undefined ? (nameSrc ? nameSrc() : null) : nm;
+    const str = String(text || '');
+    if (!v) return str;
+    return str.replace(TOK_RE, (m, who, p) => {
+      const k = who.replace(/\s+/g, ''), side = k.startsWith('상대') ? v.you : v.me, full = /이름$/.test(k);
+      const nmx = (side && ((full ? side.name : (side.nick || '').trim() || side.name) || '')) || (k.startsWith('상대') ? '상대' : '나');
+      return nmx + josa(nmx, p || '');
+    });
+  }
+  const tokChip = h => h.replace(/\[\s*(상대\s*이름|상대|내\s*이름|나\s*이름|나)\s*\]/g, (m, w) => `<span class="tok">${w}</span>`);
   function rich(text, esc) {
-    const inl = x => RICH_INLINE.reduce((a, [re, to]) => a.replace(re, to), esc(x));
+    const live = !!(nameSrc && nameSrc());
+    text = fill(text);
+    const inl = x => { const h = RICH_INLINE.reduce((a, [re, to]) => a.replace(re, to), esc(x)); return live ? h : tokChip(h); };
     const out = []; let list = null;
     String(text || '').split('\n').forEach(raw => {
       let l = raw, ct = false;
@@ -60,11 +90,12 @@
   }
   /* 서식 표시를 뺀 글 (내보내기 txt · 편집기 노드 미리보기) */
   function plain(text) {
-    return String(text || '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1').replace(/(^|[^:])\/\/(.+?)\/\//g, '$1$2').replace(/\(\((.+?)\)\)/g, '$1').replace(/^\s*::\s?/gm, '');
+    return fill(text).replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1').replace(/(^|[^:])\/\/(.+?)\/\//g, '$1$2').replace(/\(\((.+?)\)\)/g, '$1').replace(/^\s*::\s?/gm, '');
   }
   const RICH_CSS = `.rich p{margin:0}.rich p.gap{height:.6em}.rich p.ct,.rich ul.ct,.rich ol.ct{text-align:center;list-style-position:inside;padding-left:0}
 .rich ul,.rich ol{margin:2px 0;padding-left:20px}.rich hr{border:0;border-top:1px solid currentColor;opacity:.3;margin:10px 0}
-.rich .em{color:var(--hot);font-weight:700}.rich .dim{color:var(--mute)}`;
+.rich .em{color:var(--hot);font-weight:700}.rich .dim{color:var(--mute)}
+.rich .tok{display:inline-block;padding:0 6px;margin:0 1px;border-radius:6px;border:1px dashed currentColor;font-size:.88em;line-height:1.35;opacity:.85}`;
 
   /* 시스템 창의 장 목록 (예전 형식: title/body 한 장) */
   const sysPages = n => (Array.isArray(n.pages) && n.pages.length ? n.pages : [{ title: n.title || '', body: n.body || '' }]);
@@ -452,7 +483,7 @@ ${RICH_CSS}
     const muteKey = k => k === 'noNext' || k === 'no';
     /* 서식바 + 글 칸 + 미리보기 */
     const RT = [['b', '<b>B</b>', 'ed_rt_b'], ['i', '<i>I</i>', 'ed_rt_i'], ['em', '<span style="color:var(--hot);font-weight:700">A</span>', 'ed_rt_em'], ['dim', '<span style="color:var(--mute)">A</span>', 'ed_rt_dim'], ['|'],
-      ['ul', '•', 'ed_rt_ul'], ['ol', '1.', 'ed_rt_ol'], ['ct', '≡', 'ed_rt_ct'], ['hr', '―', 'ed_rt_hr']];
+      ['ul', '•', 'ed_rt_ul'], ['ol', '1.', 'ed_rt_ol'], ['ct', '≡', 'ed_rt_ct'], ['hr', '―', 'ed_rt_hr'], ['|'], ['you', '상대', 'ed_rt_you'], ['me', '나', 'ed_rt_me']];
     const richField = (label, attrs, value, rows) => `<div class="rf"><span>${label}</span><div class="rtb" role="toolbar" aria-label="${tH('ed_rt_bar')}">${RT.map(b => b[0] === '|' ? '<span class="sep"></span>' : `<button type="button" data-rt="${b[0]}" title="${tH(b[2])}" aria-label="${tH(b[2])}">${b[1]}</button>`).join('')}</div><textarea data-rich ${attrs} rows="${rows || 4}">${esc(value || '')}</textarea><span class="ed-pvl">${tH('ed_rt_preview')}</span><div class="ed-pv rich" data-empty="${tH('ed_rt_empty')}">${rich(value, esc)}</div></div>`;
     const roleNames = () => { const r = data.roles || []; return [r[0] || t('ed_role_n', { 번호: 1 }), r[1] || t('ed_role_n', { 번호: 2 })]; };
     function nodeHTML(id) {
@@ -831,6 +862,9 @@ ${Array.isArray(n.parts) ? `<div class="optrow">${[0, 1].map(i => `<input data-p
         if (sel.startsWith(l) && sel.endsWith(r) && sel.length >= l.length + r.length) { const inner = sel.slice(l.length, sel.length - r.length); nv = v.slice(0, a) + inner + v.slice(z); na = a; nz = a + inner.length; }
         else if (v.slice(a - l.length, a) === l && v.slice(z, z + r.length) === r) { nv = v.slice(0, a - l.length) + sel + v.slice(z + r.length); na = a - l.length; nz = na + sel.length; }
         else { nv = v.slice(0, a) + l + sel + r + v.slice(z); na = a + l.length; nz = na + sel.length; }
+      } else if (kind === 'you' || kind === 'me') {
+        const tk = kind === 'you' ? '[상대]' : '[나]';
+        nv = v.slice(0, a) + tk + v.slice(z); na = nz = a + tk.length;
       } else if (kind === 'hr') {
         const pre = a > 0 && v[a - 1] !== '\n' ? '\n' : '', post = v[a] && v[a] !== '\n' ? '\n' : '';
         nv = v.slice(0, a) + pre + '---' + post + (post ? '' : '\n') + v.slice(z); na = nz = a + pre.length + 4;
@@ -1034,5 +1068,5 @@ ${Array.isArray(n.parts) ? `<div class="optrow">${[0, 1].map(i => `<input data-p
     return { load, refresh, isDirty: dirty, currentId: () => doc.id, fit, focus: () => root.focus({ preventScroll: true }) };
   }
 
-  window.YullEditor = { compile, fromText, blank, readSrc, create, layout, graph, walk, reach, chkKey, clueLabel, sysPages, rich, plain, RICH_CSS };
+  window.YullEditor = { compile, fromText, blank, readSrc, create, layout, graph, walk, reach, chkKey, clueLabel, sysPages, rich, plain, fill, setNames, RICH_CSS };
 })();

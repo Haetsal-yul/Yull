@@ -786,14 +786,14 @@ function entry(e,live){
     return`<div class="syswin mission">${CORNERS}${sysHead(e,e.name,'mission_label')}${e.goal?`<div class="mgoal rich">${YullEditor.rich(e.goal,esc)}</div>`:''}${sysBody(e.mission||'')}${coin}</div>`}
   if(e.t==='coin'){const st=COINANIM.get(e.id),el=st?Date.now()-st:1e9,spin=live&&el<COIN_MS;
     return`<div class="coinlog${spin?' spin':''}" style="--d:-${Math.min(el,COIN_MS)}ms"><span class="cn" aria-hidden="true"></span><span class="ct">${tH('coin_result',coinNames(e))}</span></div>`}
-  if(e.t==='done')return`<p class="sys">${tH('log_done',{미션:esc(e.label)})}</p>`;
-  if(e.t==='scene')return`<div class="card scene"><div class="ic">${LANTERN}</div><div class="tx"><span class="lab">${tH(e.opts?'choice_label':'scene_label')}</span><h3>${esc(e.name)}</h3><div class="goal rich">${YullEditor.rich(e.goal,esc)}</div>${e.opts?`<ol class="feed-opts">${e.opts.map(o=>`<li>${esc(o)}</li>`).join('')}</ol>`:''}</div>${CR}</div>`;
+  if(e.t==='done')return`<p class="sys">${tH('log_done',{미션:NT(e.label)})}</p>`;
+  if(e.t==='scene')return`<div class="card scene"><div class="ic">${LANTERN}</div><div class="tx"><span class="lab">${tH(e.opts?'choice_label':'scene_label')}</span><h3>${NT(e.name)}</h3><div class="goal rich">${YullEditor.rich(e.goal,esc)}</div>${e.opts?`<ol class="feed-opts">${e.opts.map(o=>`<li>${NT(o)}</li>`).join('')}</ol>`:''}</div>${CR}</div>`;
   if(e.t==='sys')return`<p class="sys">${esc(e.text)}</p>`;
   if(e.t==='system')return sysCard(e,live);
   if(e.t==='secret')return`<div class="card clue secret"><div class="ic">${LANTERN}</div><div class="tx"><span class="lab">${tH('secret_label')}</span><div class="goal rich">${YullEditor.rich(e.text,esc)}</div></div></div>`;
-  if(e.t==='pick')return`<p class="sys">${tH('log_pick',{선택:esc(e.label)})}</p>`;
+  if(e.t==='pick')return`<p class="sys">${tH('log_pick',{선택:NT(e.label)})}</p>`;
   if(e.t==='duel'){const pa=(ROOM&&ROOM.players)||{},na=(pa.A&&pa.A.name)||'A',nb=(pa.B&&pa.B.name)||'B';return`<p class="sys">${tH(e.win?'log_duel':'log_duel_tie',{A:esc(na),B:esc(nb),a:Number(e.a),b:Number(e.b)})}</p>`}
-  if(e.t==='clue')return`<div class="card clue"><div class="ic">${LANTERN}</div><div class="tx"><span class="lab">${tH('clue_label')}</span><h3>${esc(e.name)}</h3>${e.text?`<div class="goal rich">${YullEditor.rich(e.text,esc)}</div>`:''}</div></div>`;
+  if(e.t==='clue')return`<div class="card clue"><div class="ic">${LANTERN}</div><div class="tx"><span class="lab">${tH('clue_label')}</span><h3>${NT(e.name)}</h3>${e.text?`<div class="goal rich">${YullEditor.rich(e.text,esc)}</div>`:''}</div></div>`;
   if(e.t==='dice'){
     const chk=e.target!=null,a=live&&anim.has(e.id);
     const res=chk?`<span class="res ${e.ok?'ok':'bad'}">${tH(e.ok?'success':'fail')}</span>`:`<span class="res">${Number(e.total)}</span>`;
@@ -837,7 +837,7 @@ const missionLog=s=>[...s.log].reverse().find(e=>e.t==='scene'&&e.node===s.scene
 /* 시스템 창 카드: 여러 장이면 옆으로 넘기기 (넘기는 위치는 각자 화면에서만) */
 const SLIDE=new Map();
 const sysPagesOf=e=>Array.isArray(e.pages)&&e.pages.length?e.pages:[{title:e.title||'',body:e.body||''}];
-const sysHead=(e,title,label)=>`<div class="sh"><span class="sl">${tH(label||(e.role!=null?'sys_label_mine':'sys_label'))}</span><span class="sr"></span>${title?`<b>${esc(title)}</b>`:''}</div>`;
+const sysHead=(e,title,label)=>`<div class="sh"><span class="sl">${tH(label||(e.role!=null?'sys_label_mine':'sys_label'))}</span><span class="sr"></span>${title?`<b>${NT(title)}</b>`:''}</div>`;
 const CORNERS='<i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i>';
 function sysCard(e,live){
   const pg=sysPagesOf(e),mine=e.role!=null?' mine':'';
@@ -858,6 +858,15 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-sp]');if(!
 document.addEventListener('pointerdown',e=>{const v=e.target.closest('[data-slide] .sv');if(v)swipe={x:e.clientX,y:e.clientY,card:v.closest('[data-slide]')}});
 document.addEventListener('pointerup',e=>{if(!swipe)return;const dx=e.clientX-swipe.x,dy=e.clientY-swipe.y;if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)*1.5)slideTo(swipe.card,dx<0?1:-1);swipe=null});
 /* 노드 글 서식 (편집기와 같은 규칙) */
+/* 이름 자리: 보는 사람 기준 (나 = 내 슬롯, 상대 = 다른 슬롯) */
+let NAMEVIEW=null;   /* 기록 보기·내보내기: 그 방의 players로 잠깐 바꿔 끼움 */
+YullEditor.setNames(()=>{
+  let pl,me;
+  if(NAMEVIEW){pl=NAMEVIEW;me=ROOM&&ROOM.local&&speaker&&ROOM.players===pl?speaker:(ME&&pl.A&&pl.A.uid===ME.uid?'A':'B')}
+  else{if(!ROOM||!speaker)return null;pl=ROOM.players||{};me=speaker}
+  const pk=w=>{const p=pl[w];return p?{nick:p.nick||'',name:p.name||''}:null};return{me:pk(me),you:pk(me==='A'?'B':'A')}});
+const withNames=(pl,fn)=>{const o=NAMEVIEW;NAMEVIEW=pl||null;try{return fn()}finally{NAMEVIEW=o}};
+const NT=t0=>esc(YullEditor.fill(t0||''));
 const R=t0=>`<div class="rich">${YullEditor.rich(t0||'',esc)}</div>`;
 const sysBody=t0=>`<div class="sb rich">${YullEditor.rich(t0||'',esc)}</div>`;
 const P=t0=>YullEditor.plain(t0||'');
@@ -1140,7 +1149,7 @@ function renderStage(){
   const meta=gateOn?tH('role_meta'):tH('sum_meta',{번호:idx})+(sc.check?tH('sum_meta_check',{목표:sc.check.target}):'')+(isQ?tH('sum_meta_choice'):'')+(isM?tH('sum_meta_mission'):'')+(s.ended?tH('stage_meta_end'):'');
   const res=s.check&&!rolling?`<p class="hint">${tH('check_result',{숫자:s.check.total,결과:tH(s.check.ok?'success':'fail')})}</p>`:'';
   const tbar=ROOM.local?`<div class="testbar"><span class="tl">${tH('test_label')}</span><span class="small">${tH('test_now')}</span>${['A','B'].map(w=>`<button data-lspk="${w}" aria-pressed="${speaker===w}">${esc(slotNick(w))}</button>`).join('')}<span class="sp"></span><button id="testEnd">${tH('test_end')}</button></div>`:'';
-  el.innerHTML=tbar+`<div class="sum">${LANTERN}<button class="st" id="sumBtn" aria-expanded="${drawerOpen}" aria-controls="stageMore"><b>${mHide?tH('mission_arrived'):esc(sc.name)}</b><small>${esc(s.title)} · ${meta}</small></button><button id="sndBtn" class="snd" aria-pressed="${soundOn}" aria-label="${tH(soundOn?'snd_off':'snd_on')}">${soundOn?SPEAKER_ON:SPEAKER_OFF}</button>${act}</div>
+  el.innerHTML=tbar+`<div class="sum">${LANTERN}<button class="st" id="sumBtn" aria-expanded="${drawerOpen}" aria-controls="stageMore"><b>${mHide?tH('mission_arrived'):NT(sc.name)}</b><small>${esc(s.title)} · ${meta}</small></button><button id="sndBtn" class="snd" aria-pressed="${soundOn}" aria-label="${tH(soundOn?'snd_off':'snd_on')}">${soundOn?SPEAKER_ON:SPEAKER_OFF}</button>${act}</div>
   <div class="more" id="stageMore"${drawerOpen?'':' hidden'}>
     ${mHide?'':`<div class="goal rich">${YullEditor.rich(sc.goal,esc)}</div>`}
     <div class="snds">${soundRows(s)}<p class="small" style="margin:0">${tH('snd_hint')}</p></div>
@@ -1170,7 +1179,7 @@ function rolesHTML(s){
 function choiceHTML(s,sc){
   const me=speaker,you=other(me),pk=s.pick,du=s.duel,split=pk.A!=null&&pk.B!=null&&pk.A!==pk.B,lock=du.A!=null||du.B!=null;
   const who=w=>{const p=slotP(w);return av(p&&p.id,w,'',' sm')};
-  const opts=(sc.opts||[]).map((o,i)=>`<button class="opt${pk[me]===i?' on':''}" data-opt="${i}" aria-pressed="${pk[me]===i}"${lock?' disabled':''}><span class="ol">${esc(o.label)}</span><span class="ow">${pk.A===i?who('A'):''}${pk.B===i?who('B'):''}</span></button>`).join('');
+  const opts=(sc.opts||[]).map((o,i)=>`<button class="opt${pk[me]===i?' on':''}" data-opt="${i}" aria-pressed="${pk[me]===i}"${lock?' disabled':''}><span class="ol">${NT(o.label)}</span><span class="ow">${pk.A===i?who('A'):''}${pk.B===i?who('B'):''}</span></button>`).join('');
   let duel='';
   if(split){
     if(du[me]==null)duel=`<button id="duelBtn" class="hot cut">${tH('duel_btn',{이름:esc(slotNick(me))})}</button>`;
@@ -1292,17 +1301,19 @@ function renderWrite(){
 }
 
 /* records */
-function plain(s,ooc){
+function plain(s,ooc){return withNames(s.players,()=>plain0(s,ooc))}
+function plain0(s,ooc){
+  const F=YullEditor.fill;
   const L=[`[${s.title}] ${day(s.started)}`];
   s.log.forEach(e=>{
-    if(e.t==='scene')L.push('',`── ${e.mission!=null?t('mission_label')+' · ':''}${e.name} ──`,...(e.goal?[P(e.goal)]:[]),...(e.mission?[P(e.mission)]:[]),...(e.opts?e.opts.map((o,i)=>`  ${i+1}. ${o}`):[]),'');
+    if(e.t==='scene')L.push('',`── ${e.mission!=null?t('mission_label')+' · ':''}${F(e.name)} ──`,...(e.goal?[P(e.goal)]:[]),...(e.mission?[P(e.mission)]:[]),...(e.opts?e.opts.map((o,i)=>`  ${i+1}. ${F(o)}`):[]),'');
     else if(e.t==='sys')L.push(`* ${e.text}`,'');
-    else if(e.t==='pick')L.push(`* ${t('log_pick',{선택:e.label})}`,'');
+    else if(e.t==='pick')L.push(`* ${t('log_pick',{선택:F(e.label)})}`,'');
     else if(e.t==='duel')L.push(`* ${t(e.win?'log_duel':'log_duel_tie',{A:(s.players&&s.players.A&&s.players.A.name)||'A',B:(s.players&&s.players.B&&s.players.B.name)||'B',a:e.a,b:e.b})}`,'');
-    else if(e.t==='clue')L.push(`[${t('clue_label')}] ${e.name}`,...(e.text?[P(e.text)]:[]),'');
+    else if(e.t==='clue')L.push(`[${t('clue_label')}] ${F(e.name)}`,...(e.text?[P(e.text)]:[]),'');
     else if(e.t==='secret')L.push(`[${t('secret_label')}]`,P(e.text),'');
-    else if(e.t==='system')sysPagesOf(e).forEach(p=>L.push(`[${t('sys_label')}${p.title?' · '+p.title:''}]`,P(p.body),''));
-    else if(e.t==='done')L.push(`* ${t('log_done',{미션:e.label})}`,'');
+    else if(e.t==='system')sysPagesOf(e).forEach(p=>L.push(`[${t('sys_label')}${p.title?' · '+F(p.title):''}]`,P(p.body),''));
+    else if(e.t==='done')L.push(`* ${t('log_done',{미션:F(e.label)})}`,'');
     else if(e.t==='coin'){const pl=s.players||{},nm=w=>(pl[w]&&(pl[w].nick||pl[w].name))||w,o=e.win==='A'?'B':'A';L.push(`* ${t('coin_result',{이름1:nm(e.win),역할1:e.p0,이름2:nm(o),역할2:e.p1})}`,'')}
     else if(e.t==='dice')L.push(e.target!=null?t('txt_judge',{이름:e.name,숫자:e.total,목표:e.target,결과:t(e.ok?'success':'fail')}):t('txt_dice',{이름:e.name,숫자:e.total}),...(e.text?[P(e.text)]:[]),'');
     else if(e.t==='msg'){L.push(`${e.name}`);segs(e.text).forEach(g=>L.push(g.k==='act'?`  (${g.text})`:`  ${g.text}`));L.push('')}
@@ -1312,7 +1323,7 @@ function plain(s,ooc){
 }
 function htmlDoc(s,ooc){
   const css=[...document.querySelectorAll('style')].map(x=>x.textContent).join('\n');
-  const body=s.log.map(e=>entry(e,false)).join('');
+  const body=withNames(s.players,()=>s.log.map(e=>entry(e,false)).join(''));
   const o=ooc&&s.ooc.length?`<h2 style="font:700 22px 'Gowun Batang',serif;margin:40px 0 12px">${tH('ooc_title')}</h2>`+s.ooc.map(x=>`<p class="small">${hm(x.at)} ${esc(x.name)}: ${esc(x.text)}</p>`).join(''):'';
   return`<!DOCTYPE html><html lang="ko" data-site="${esc(siteNow())}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(s.title)}</title><link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Nanum+Myeongjo:wght@400;700&family=Hahmlet:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;500;600&family=Nanum+Pen+Script&display=swap" rel="stylesheet"><style>${css}</style><style>:root{--fs:"${esc(V.fs)}";--fa:"${esc(V.fa)}"}main{max-width:760px;margin:0 auto;padding:32px 20px;display:flex;flex-direction:column;gap:18px}</style></head><body><main data-card="${esc(V.card)}" style="--notch:var(--bg)"><h1 style="font:700 36px/1.1 'Gowun Batang',serif;margin:0">${esc(s.title)}</h1><p class="small">${day(s.started)}</p>${body}${o}</main></body></html>`;
 }
@@ -1341,7 +1352,7 @@ async function renderLog(){
   let v=null;try{v=await viewedSession()}catch(e){toast(errText(e))}
   $('#vtitle').textContent=v?v.title:t('log_pick');
   $('#vmeta').textContent=v?t('meta',{날짜:day(v.started),상태:t(v.ended?'meta_end':'meta_open')}):'';
-  $('#vfeed').innerHTML=v?v.log.map(e=>entry(e,false)).join(''):'';
+  $('#vfeed').innerHTML=v?withNames(v.players,()=>v.log.map(e=>entry(e,false)).join('')):'';
 }
 
 /* look */

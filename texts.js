@@ -261,7 +261,7 @@ const TEXT={
   sys_prev:'이전 장', sys_next:'다음 장',
   /* ===== 서식바 ===== */
   ed_rt_bar:'서식', ed_rt_b:'굵게 (Ctrl+B)', ed_rt_i:'기울임 (Ctrl+I)', ed_rt_em:'강조색', ed_rt_dim:'흐린 글씨',
-  ed_rt_ul:'목록', ed_rt_ol:'번호 목록', ed_rt_ct:'가운데 정렬', ed_rt_hr:'구분선',
+  ed_rt_ul:'목록', ed_rt_ol:'번호 목록', ed_rt_ct:'가운데 정렬', ed_rt_hr:'구분선', ed_rt_you:'상대 이름 자리 [상대] · 보는 사람마다 상대 캐릭터 이름으로 바뀜', ed_rt_me:'내 이름 자리 [나] · 보는 사람마다 자기 캐릭터 이름으로 바뀜',
   ed_rt_preview:'미리보기', ed_rt_empty:'글을 쓰면 플레이 화면 모양으로 보임',
   /* ===== 시험 방 ===== */
   ed_test:'시험 플레이', ed_test_err:'오류 {수}건 · 고친 뒤에 시험 가능',
