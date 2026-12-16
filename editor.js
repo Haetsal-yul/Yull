@@ -28,6 +28,43 @@
   const isScene = isStop;
   const clone = v => JSON.parse(JSON.stringify(v));
   const chkKey = (id, ok) => `chk:${id}:${ok ? 'ok' : 'no'}`;
+  /* ---------------------------------------------------------------- 서식
+     **강조색**  __굵게__  //기울임//  ((흐린 글씨))
+     줄 앞: '- ' 목록 · '1. ' 번호 목록 · ':: ' 가운데 · '---' 한 줄은 구분선           */
+  const RICH_INLINE = [
+    [/\*\*(.+?)\*\*/g, '<b class="em">$1</b>'],
+    [/__(.+?)__/g, '<b>$1</b>'],
+    [/(^|[^:])\/\/(.+?)\/\//g, '$1<i>$2</i>'],
+    [/\(\((.+?)\)\)/g, '<span class="dim">$1</span>'],
+  ];
+  function rich(text, esc) {
+    const inl = x => RICH_INLINE.reduce((a, [re, to]) => a.replace(re, to), esc(x));
+    const out = []; let list = null;
+    String(text || '').split('\n').forEach(raw => {
+      let l = raw, ct = false;
+      if (/^\s*::\s?/.test(l)) { ct = true; l = l.replace(/^\s*::\s?/, ''); }
+      if (/^\s*-{3,}\s*$/.test(l)) { list = null; out.push('<hr>'); return; }
+      const m = /^\s*[-·•]\s+(.*)$/.exec(l), n = /^\s*\d+[.)]\s+(.*)$/.exec(l);
+      if (m || n) {
+        const kind = m ? 'ul' : 'ol';
+        if (!list || list.kind !== kind || list.ct !== ct) { list = { kind, ct, items: [] }; out.push(list); }
+        list.items.push(inl((m || n)[1])); return;
+      }
+      list = null;
+      out.push(l.trim() ? `<p${ct ? ' class="ct"' : ''}>${inl(l)}</p>` : '<p class="gap"></p>');
+    });
+    while (out.length && out[out.length - 1] === '<p class="gap"></p>') out.pop();
+    while (out.length && out[0] === '<p class="gap"></p>') out.shift();
+    return out.map(x => typeof x === 'string' ? x : `<${x.kind}${x.ct ? ' class="ct"' : ''}>${x.items.map(i => `<li>${i}</li>`).join('')}</${x.kind}>`).join('');
+  }
+  /* 서식 표시를 뺀 글 (내보내기 txt · 편집기 노드 미리보기) */
+  function plain(text) {
+    return String(text || '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1').replace(/(^|[^:])\/\/(.+?)\/\//g, '$1$2').replace(/\(\((.+?)\)\)/g, '$1').replace(/^\s*::\s?/gm, '');
+  }
+  const RICH_CSS = `.rich p{margin:0}.rich p.gap{height:.6em}.rich p.ct,.rich ul.ct,.rich ol.ct{text-align:center;list-style-position:inside;padding-left:0}
+.rich ul,.rich ol{margin:2px 0;padding-left:20px}.rich hr{border:0;border-top:1px solid currentColor;opacity:.3;margin:10px 0}
+.rich .em{color:var(--hot);font-weight:700}.rich .dim{color:var(--mute)}`;
+
   /* 시스템 창의 장 목록 (예전 형식: title/body 한 장) */
   const sysPages = n => (Array.isArray(n.pages) && n.pages.length ? n.pages : [{ title: n.title || '', body: n.body || '' }]);
 
@@ -315,6 +352,14 @@
 .ed-modal{position:absolute;inset:0;z-index:40;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center}
 .ed-modal .box{width:min(720px,90%);max-height:86%;display:flex;flex-direction:column;gap:10px;padding:18px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
 .ed-modal textarea{min-height:46vh;font:13px/1.6 ui-monospace,Menlo,Consolas,monospace;background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px}
+.ed-ins .rf{display:grid;gap:4px;font-size:12px;color:var(--mute)}
+.ed-ins .rtb{display:flex;flex-wrap:wrap;gap:4px}
+.ed-ins .rtb button{min-height:28px;min-width:30px;padding:0 8px;font-size:13px;border-radius:6px;line-height:1}
+.ed-ins .rtb .sep{width:1px;background:var(--line);margin:2px 2px}
+.ed-ins .ed-pv{border:1px dashed var(--line);border-radius:8px;padding:8px 10px;font:14px/1.7 var(--fs),serif;color:var(--ink);min-height:1.7em}
+.ed-ins .ed-pv:empty::before{content:attr(data-empty);color:var(--mute);font-size:12px}
+.ed-ins .ed-pvl{font-size:11px;color:var(--mute)}
+${RICH_CSS}
 .ed-narrow{display:none;padding:40px 24px;text-align:center;color:var(--mute);line-height:1.7}
 @media (max-width:899px){.ed{display:none}.ed-narrow{display:block}}
 `;
@@ -400,6 +445,10 @@
       if (n.t === 'mission') return n.name ? t('ed_mission_head', { 이름: n.name }) : t('ed_t_mission');
       return n.name || t('ed_t_' + n.t); };
     const muteKey = k => k === 'noNext' || k === 'no';
+    /* 서식바 + 글 칸 + 미리보기 */
+    const RT = [['b', '<b>B</b>', 'ed_rt_b'], ['i', '<i>I</i>', 'ed_rt_i'], ['em', '<span style="color:var(--hot);font-weight:700">A</span>', 'ed_rt_em'], ['dim', '<span style="color:var(--mute)">A</span>', 'ed_rt_dim'], ['|'],
+      ['ul', '•', 'ed_rt_ul'], ['ol', '1.', 'ed_rt_ol'], ['ct', '≡', 'ed_rt_ct'], ['hr', '―', 'ed_rt_hr']];
+    const richField = (label, attrs, value, rows) => `<div class="rf"><span>${label}</span><div class="rtb" role="toolbar" aria-label="${tH('ed_rt_bar')}">${RT.map(b => b[0] === '|' ? '<span class="sep"></span>' : `<button type="button" data-rt="${b[0]}" title="${tH(b[2])}" aria-label="${tH(b[2])}">${b[1]}</button>`).join('')}</div><textarea data-rich ${attrs} rows="${rows || 4}">${esc(value || '')}</textarea><span class="ed-pvl">${tH('ed_rt_preview')}</span><div class="ed-pv rich" data-empty="${tH('ed_rt_empty')}">${rich(value, esc)}</div></div>`;
     const roleNames = () => { const r = data.roles || []; return [r[0] || t('ed_role_n', { 번호: 1 }), r[1] || t('ed_role_n', { 번호: 2 })]; };
     function nodeHTML(id) {
       const n = N()[id], c = COLOR[n.t], iss = check.issues[id] || [], bad = iss.some(x => x.err);
@@ -409,15 +458,15 @@
       const inPin = hasIn(n) ? `<span class="ed-in" style="color:${c}"></span>` : '';
       let head = `<div class="ed-h" style="background:linear-gradient(90deg, color-mix(in srgb, ${c} 22%, transparent), transparent)"><span class="ed-dot" style="background:${c}"></span><b>${esc(n.t === 'memo' ? t('ed_t_memo') : nameOf(id))}</b>${mark}</div>`;
       let body = '';
-      if (n.t === 'scene') body = `<div class="ed-b">${esc(n.goal || '')}</div>`;
-      else if (n.t === 'check') body = `<div class="ed-b" style="-webkit-line-clamp:2">${tH('ed_check_line', { 목표: Number(n.target) || '?' })}${n.goal ? ' · ' + esc(n.goal) : ''}</div>${row('okNext', tH('success'))}${row('noNext', tH('fail'), 'var(--mute)')}<div style="height:6px"></div>`;
-      else if (n.t === 'choice') body = `<div class="ed-b" style="-webkit-line-clamp:2">${esc(n.goal || '')}</div>${(n.opts || []).map((o, i) => row('opt' + i, esc(o.label || t('ed_opt_n', { 번호: i + 1 })))).join('')}<div style="height:6px"></div>`;
-      else if (n.t === 'clue') body = `<div class="ed-b">${n.text ? esc(n.text) : tH('ed_clue_body')}</div>`;
+      if (n.t === 'scene') body = `<div class="ed-b">${esc(plain(n.goal))}</div>`;
+      else if (n.t === 'check') body = `<div class="ed-b" style="-webkit-line-clamp:2">${tH('ed_check_line', { 목표: Number(n.target) || '?' })}${n.goal ? ' · ' + esc(plain(n.goal)) : ''}</div>${row('okNext', tH('success'))}${row('noNext', tH('fail'), 'var(--mute)')}<div style="height:6px"></div>`;
+      else if (n.t === 'choice') body = `<div class="ed-b" style="-webkit-line-clamp:2">${esc(plain(n.goal))}</div>${(n.opts || []).map((o, i) => row('opt' + i, esc(o.label || t('ed_opt_n', { 번호: i + 1 })))).join('')}<div style="height:6px"></div>`;
+      else if (n.t === 'clue') body = `<div class="ed-b">${n.text ? esc(plain(n.text)) : tH('ed_clue_body')}</div>`;
       else if (n.t === 'clueIf') body = `<div class="ed-b" style="-webkit-line-clamp:2">${n.clue ? esc(clueLabel(N(), n.clue, t)) : tH('ed_clueif_pick')}</div>${row('yes', tH('ed_yes'))}${row('no', tH('ed_no'), 'var(--mute)')}<div style="height:6px"></div>`;
       else if (n.t === 'random') body = `<div class="ed-b">${tH('ed_random_body', { 수: (n.outs || []).length })}</div>${(n.outs || []).map((_, i) => row('rnd' + i, tH('ed_rnd_n', { 번호: i + 1 }))).join('')}<div style="height:6px"></div>`;
-      else if (n.t === 'secret') { const rl = roleNames(); body = `<div class="ed-b" style="-webkit-line-clamp:4">${[0, 1].map(r => (n['text' + r] || '').trim() ? `<b style="color:var(--ink)">${esc(rl[r])}</b> ${esc(n['text' + r])}` : '').filter(Boolean).join('<br>') || tH('ed_secret_body')}</div>`; }
-      else if (n.t === 'system') { const rl = roleNames(), who = n.to === 0 || n.to === 1 ? rl[n.to] : t('ed_sys_both'), pg = sysPages(n); body = `<div class="ed-b" style="-webkit-line-clamp:4"><span style="color:var(--ink)">${esc(who)}${pg.length > 1 ? ' · ' + tH('ed_sys_pages', { 수: pg.length }) : ''}</span> · ${esc((pg[0].body || '').replace(/\*\*/g, '')) || tH('ed_sys_body')}</div>`; }
-      else if (n.t === 'mission') body = `<div class="ed-b" style="-webkit-line-clamp:4">${esc((n.body || '').replace(/\*\*/g, '')) || tH('ed_mission_body')}</div>`;
+      else if (n.t === 'secret') { const rl = roleNames(); body = `<div class="ed-b" style="-webkit-line-clamp:4">${[0, 1].map(r => (n['text' + r] || '').trim() ? `<b style="color:var(--ink)">${esc(rl[r])}</b> ${esc(plain(n['text' + r]))}` : '').filter(Boolean).join('<br>') || tH('ed_secret_body')}</div>`; }
+      else if (n.t === 'system') { const rl = roleNames(), who = n.to === 0 || n.to === 1 ? rl[n.to] : t('ed_sys_both'), pg = sysPages(n); body = `<div class="ed-b" style="-webkit-line-clamp:4"><span style="color:var(--ink)">${esc(who)}${pg.length > 1 ? ' · ' + tH('ed_sys_pages', { 수: pg.length }) : ''}</span> · ${esc(plain(pg[0].body)) || tH('ed_sys_body')}</div>`; }
+      else if (n.t === 'mission') body = `<div class="ed-b" style="-webkit-line-clamp:4">${esc(plain(n.body)) || tH('ed_mission_body')}</div>`;
       else if (n.t === 'end') body = `<div class="ed-b">${tH(n.name ? 'ed_end_note' : 'ed_end_default')}</div>`;
       else if (n.t === 'memo') body = `<div class="ed-b">${esc(n.text || '')}</div>`;
       if (n.t === 'start' || n.t === 'scene' || n.t === 'mission' || n.t === 'clue' || n.t === 'secret' || n.t === 'system') head = head.replace(/<\/div>$/, `${out('next')}</div>`);
@@ -506,15 +555,15 @@ ${ro ? [0, 1].map(i => `<label>${tH('ed_role_n', { 번호: i + 1 })}<input data-
       if (n.t === 'start') h += `<p class="mute" style="margin:0">${tH('ed_start_tip')}</p>${linkLine(t('ed_l_next'), id, 'next')}`;
       if (n.t === 'scene' || n.t === 'check' || n.t === 'choice' || n.t === 'mission') h += `<label>${tH(n.t === 'mission' ? 'ed_f_mission_name' : 'ed_f_name')}<input class="big" data-f="name" maxlength="40" value="${esc(n.name || '')}"></label>`;
       if (n.t === 'check') { const tg = Number(n.target) || 0; h += `<label>${tH('ed_f_target')}<span class="line"><span>d20</span><input class="num" type="number" min="1" max="20" data-f="target" value="${esc(String(n.target ?? ''))}"><span class="mute" data-prob>${tg >= 1 && tg <= 20 ? tH('ed_prob', { 목표: tg, 확률: Math.round((21 - tg) * 5) }) : ''}</span></span></label>`; }
-      if (n.t === 'scene' || n.t === 'check' || n.t === 'choice') h += `<label>${tH(n.t === 'choice' ? 'ed_f_ask' : 'ed_f_goal')}<textarea data-f="goal" rows="5">${esc(n.goal || '')}</textarea></label>`;
+      if (n.t === 'scene' || n.t === 'check' || n.t === 'choice') h += richField(tH(n.t === 'choice' ? 'ed_f_ask' : 'ed_f_goal'), 'data-f="goal"', n.goal, 5);
       if (n.t === 'scene') h += linkLine(t('ed_l_next'), id, 'next');
-      if (n.t === 'check') h += `<label style="color:${c}">${tH('ed_f_ok')}<textarea data-f="okText" rows="3">${esc(n.okText || '')}</textarea></label>${linkLine(t('success'), id, 'okNext')}<label>${tH('ed_f_no')}<textarea data-f="noText" rows="3">${esc(n.noText || '')}</textarea></label>${linkLine(t('fail'), id, 'noNext')}`;
+      if (n.t === 'check') h += `${richField(`<span style="color:${c}">${tH('ed_f_ok')}</span>`, 'data-f="okText"', n.okText, 3)}${linkLine(t('success'), id, 'okNext')}${richField(tH('ed_f_no'), 'data-f="noText"', n.noText, 3)}${linkLine(t('fail'), id, 'noNext')}`;
       if (n.t === 'choice') {
         h += `<div class="ed-lab">${tH('ed_f_opts')}</div>` + (n.opts || []).map((o, i) => `<div class="optrow"><input data-opt="${i}" maxlength="60" value="${esc(o.label || '')}" placeholder="${tH('ed_opt_n', { 번호: i + 1 })}">${(n.opts || []).length > 2 ? `<button data-optdel="${i}" aria-label="${tH('del')}">×</button>` : ''}</div>${linkLine('', id, 'opt' + i)}`).join('');
         if ((n.opts || []).length < 4) h += `<div><button data-optadd>${tH('ed_opt_add')}</button></div>`;
         h += `<p class="mute" style="margin:0">${tH('ed_choice_tip')}</p>`;
       }
-      if (n.t === 'clue') h += `<label>${tH('ed_f_clue')}<input class="big" data-f="name" maxlength="30" value="${esc(n.name || '')}"></label><label>${tH('ed_f_cluetext')}<textarea data-f="text" rows="3">${esc(n.text || '')}</textarea></label>${linkLine(t('ed_l_next'), id, 'next')}<p class="mute" style="margin:0">${tH('ed_clue_tip')}</p>`;
+      if (n.t === 'clue') h += `<label>${tH('ed_f_clue')}<input class="big" data-f="name" maxlength="30" value="${esc(n.name || '')}"></label>${richField(tH('ed_f_cluetext'), 'data-f="text"', n.text, 3)}${linkLine(t('ed_l_next'), id, 'next')}<p class="mute" style="margin:0">${tH('ed_clue_tip')}</p>`;
       if (n.t === 'clueIf') {
         const opts = clueOptions(N(), t), cur = n.clue || '';
         const known = opts.some(o => o.key === cur);
@@ -529,17 +578,17 @@ ${ro ? [0, 1].map(i => `<label>${tH('ed_role_n', { 번호: i + 1 })}<input data-
         const pg = sysPages(n);
         h += pg.map((x, i) => `<div class="pgbox"><div class="line"><b style="font-weight:600">${tH('ed_sys_page', { 번호: i + 1, 수: pg.length })}</b><span class="acts">${i > 0 ? `<button data-pgmv="${i}:-1" aria-label="${tH('ed_pg_up')}">↑</button>` : ''}${i < pg.length - 1 ? `<button data-pgmv="${i}:1" aria-label="${tH('ed_pg_down')}">↓</button>` : ''}${pg.length > 1 ? `<button data-pgdel="${i}" aria-label="${tH('del')}">×</button>` : ''}</span></div>
 <label>${tH('ed_f_sys_title')}<input data-pt="${i}" maxlength="30" value="${esc(x.title || '')}"></label>
-<label>${tH('ed_f_sys_body')}<textarea data-pb="${i}" rows="5">${esc(x.body || '')}</textarea></label></div>`).join('');
+${richField(tH('ed_f_sys_body'), `data-pb="${i}"`, x.body, 5)}</div>`).join('');
         if (pg.length < 10) h += `<div><button data-pgadd>${tH('ed_pg_add')}</button></div>`;
-        h += `<p class="mute" style="margin:0">${tH('ed_sys_syntax')}</p>`;
+
         if (ro || to !== 'both') h += `<label>${tH('ed_f_sys_to')}<select data-f="to"><option value="both"${to === 'both' ? ' selected' : ''}>${tH('ed_sys_both')}</option>${[0, 1].map(r => `<option value="${r}"${to === String(r) ? ' selected' : ''}>${tH('ed_sys_only', { 역할: esc(rl[r]) })}</option>`).join('')}</select></label>`;
         h += `${linkLine(t('ed_l_next'), id, 'next')}<p class="mute" style="margin:0">${tH('ed_sys_tip')}</p>`;
       }
-      if (n.t === 'mission') h += `<label>${tH('ed_f_mission_goal')}<textarea data-f="goal" rows="3">${esc(n.goal || '')}</textarea></label><label>${tH('ed_f_mission')}<textarea data-f="body" rows="6">${esc(n.body || '')}</textarea></label><p class="mute" style="margin:0">${tH('ed_sys_syntax')}</p>${linkLine(t('ed_l_next'), id, 'next')}<p class="mute" style="margin:0">${tH('ed_mission_tip')}</p>`;
+      if (n.t === 'mission') h += `${richField(tH('ed_f_mission_goal'), 'data-f="goal"', n.goal, 3)}${richField(tH('ed_f_mission'), 'data-f="body"', n.body, 6)}${linkLine(t('ed_l_next'), id, 'next')}<p class="mute" style="margin:0">${tH('ed_mission_tip')}</p>`;
       if (n.t === 'secret') {
         const rl = roleNames();
         h += (data.roles || []).length ? '' : `<p class="mute" style="margin:0;color:var(--hot)">${tH('ed_secret_noroles')}</p>`;
-        h += [0, 1].map(r => `<label>${tH('ed_f_secret_to', { 역할: esc(rl[r]) })}<textarea data-f="text${r}" rows="4">${esc(n['text' + r] || '')}</textarea></label>`).join('');
+        h += [0, 1].map(r => richField(tH('ed_f_secret_to', { 역할: esc(rl[r]) }), `data-f="text${r}"`, n['text' + r], 4)).join('');
         h += `${linkLine(t('ed_l_next'), id, 'next')}<p class="mute" style="margin:0">${tH('ed_secret_tip')}</p>`;
       }
       if (n.t === 'end') h += `<label>${tH('ed_f_end')}<input class="big" data-f="name" maxlength="30" value="${esc(n.name || '')}"></label><p class="mute" style="margin:0">${tH('ed_end_tip')}</p>`;
@@ -765,6 +814,41 @@ ${ro ? [0, 1].map(i => `<label>${tH('ed_role_n', { 번호: i + 1 })}<input data-
     });
 
     /* 오른쪽 칸 */
+    /* 서식바: 고른 글자를 감싸거나, 고른 줄 앞에 표시를 붙였다 뗐다 */
+    const WRAP = { b: ['__', '__'], i: ['//', '//'], em: ['**', '**'], dim: ['((', '))'] };
+    function applyRt(ta, kind) {
+      const v = ta.value, a = ta.selectionStart, z = ta.selectionEnd;
+      let nv, na, nz;
+      if (WRAP[kind]) {
+        const [l, r] = WRAP[kind], sel = v.slice(a, z);
+        if (sel.startsWith(l) && sel.endsWith(r) && sel.length >= l.length + r.length) { const inner = sel.slice(l.length, sel.length - r.length); nv = v.slice(0, a) + inner + v.slice(z); na = a; nz = a + inner.length; }
+        else if (v.slice(a - l.length, a) === l && v.slice(z, z + r.length) === r) { nv = v.slice(0, a - l.length) + sel + v.slice(z + r.length); na = a - l.length; nz = na + sel.length; }
+        else { nv = v.slice(0, a) + l + sel + r + v.slice(z); na = a + l.length; nz = na + sel.length; }
+      } else if (kind === 'hr') {
+        const pre = a > 0 && v[a - 1] !== '\n' ? '\n' : '', post = v[a] && v[a] !== '\n' ? '\n' : '';
+        nv = v.slice(0, a) + pre + '---' + post + (post ? '' : '\n') + v.slice(z); na = nz = a + pre.length + 4;
+      } else {
+        const s0 = v.lastIndexOf('\n', a - 1) + 1, e0 = v.indexOf('\n', z === a ? z : z - 1), e1 = e0 < 0 ? v.length : e0;
+        const lines = v.slice(s0, e1).split('\n');
+        const re = { ul: /^\s*[-·•]\s+/, ol: /^\s*\d+[.)]\s+/, ct: /^\s*::\s?/ }[kind];
+        const all = lines.every(l => re.test(l) || !l.trim());
+        let k = 0;
+        const out = lines.map(l => { if (!l.trim()) return l; if (all) return l.replace(re, ''); const base = kind === 'ct' ? l : l.replace(/^\s*([-·•]|\d+[.)])\s+/, ''); return (kind === 'ul' ? '- ' : kind === 'ol' ? `${++k}. ` : ':: ') + base; });
+        const block = out.join('\n'); nv = v.slice(0, s0) + block + v.slice(e1); na = s0; nz = s0 + block.length;
+      }
+      ta.value = nv; ta.focus(); ta.setSelectionRange(na, nz);
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    ins.addEventListener('pointerdown', e => { if (e.target.closest('[data-rt]')) e.preventDefault(); });
+    ins.addEventListener('click', e => {
+      const b = e.target.closest('[data-rt]'); if (!b) return;
+      const ta = b.closest('.rf').querySelector('textarea'); fieldSnapped = false; applyRt(ta, b.dataset.rt);
+    });
+    ins.addEventListener('input', e => { if (e.target.matches('[data-rich]')) { const pv = e.target.closest('.rf').querySelector('.ed-pv'); if (pv) pv.innerHTML = rich(e.target.value, esc); } }, true);
+    ins.addEventListener('keydown', e => {
+      if (!e.target.matches('[data-rich]') || !(e.ctrlKey || e.metaKey)) return;
+      const k = { b: 'b', i: 'i' }[e.key.toLowerCase()]; if (k) { e.preventDefault(); fieldSnapped = false; applyRt(e.target, k); }
+    });
     ins.addEventListener('focusin', e => { if (e.target.matches('[data-f],[data-opt],[data-role],[data-pt],[data-pb]')) fieldSnapped = false; });
     ins.addEventListener('input', e => {
       if (e.target.matches('[data-roles-on]')) {
@@ -930,5 +1014,5 @@ ${ro ? [0, 1].map(i => `<label>${tH('ed_role_n', { 번호: i + 1 })}<input data-
     return { load, refresh, isDirty: dirty, currentId: () => doc.id, fit, focus: () => root.focus({ preventScroll: true }) };
   }
 
-  window.YullEditor = { compile, fromText, blank, readSrc, create, layout, graph, walk, reach, chkKey, clueLabel, sysPages };
+  window.YullEditor = { compile, fromText, blank, readSrc, create, layout, graph, walk, reach, chkKey, clueLabel, sysPages, rich, plain, RICH_CSS };
 })();

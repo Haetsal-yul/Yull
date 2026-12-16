@@ -97,9 +97,11 @@ nav > button[aria-selected=true],#menuBtn.on{color:var(--ink);border-bottom:3px 
 .syswin .sr{flex:1;height:1px;background:var(--p4);opacity:.4}
 .syswin .sh b{font:700 14px/1.4 "IBM Plex Sans KR",var(--fa),sans-serif;text-align:end}
 .syswin .sb{font:14px/1.75 "IBM Plex Sans KR",var(--fa),sans-serif}
+.rich p{margin:0}.rich p.gap{height:.6em}.rich p.ct,.rich ul.ct,.rich ol.ct{text-align:center;list-style-position:inside;padding-left:0}
+.rich ul,.rich ol{margin:2px 0;padding-left:20px}.rich hr{border:0;border-top:1px solid currentColor;opacity:.3;margin:10px 0}
+.rich .em{color:var(--hot);font-weight:700}.rich .dim{color:var(--mute)}
 .syswin .sb p{margin:0}
 .syswin .sb ul{margin:2px 0;padding-left:18px}
-.syswin .sb .em{color:var(--hot);font-weight:700}
 .syswin.mine .sl{color:var(--hot)}
 .syswin.mission .sl{color:var(--hot)}
 .syswin .mgoal{margin:0 0 8px;font:14px/1.7 var(--fs),serif;color:var(--mute)}
@@ -143,6 +145,7 @@ nav > button[aria-selected=true],#menuBtn.on{color:var(--ink);border-bottom:3px 
 
 <style>
 .card{position:relative;background:var(--k-bg);color:var(--k-ink);border-radius:12px;padding:18px 20px;display:flex;gap:16px}
+.card .tx{flex:1;min-width:0}
 .card .ic{flex:none;display:flex;align-items:center;justify-content:center}
 .card .cr{display:none}
 /* E 유리 패널 */
@@ -165,7 +168,7 @@ nav > button[aria-selected=true],#menuBtn.on{color:var(--ink);border-bottom:3px 
 .card .lab:empty{display:none}
 .card h2,.card h3{margin:2px 0 6px;font:700 26px/1.1 "Gowun Batang",serif}
 .card h2{font-size:clamp(28px,3.4vw,38px)}
-.card .goal{margin:0;font:16px/1.7 "Gowun Batang",serif;white-space:pre-wrap}
+.card .goal{margin:0;font:16px/1.7 "Gowun Batang",serif}
 .card svg.lantern{flex:none}
 .card svg .s{stroke:var(--k-ink)}
 .die{position:relative;width:56px;height:60px;flex:none}
@@ -218,7 +221,7 @@ nav > button[aria-selected=true],#menuBtn.on{color:var(--ink);border-bottom:3px 
 .sum .st small{font-size:13px;color:var(--mute)}
 .more{display:grid;gap:10px;padding-top:10px;border-top:1px solid var(--line)}
 .more[hidden]{display:none}
-.more .goal{margin:0;font:15px/1.7 "Gowun Batang",serif;white-space:pre-wrap}
+.more .goal{margin:0;font:15px/1.7 "Gowun Batang",serif}
 .sum .big{font:700 18px/1.2 "Gowun Batang",serif}
 .crow{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
 .crow .seg button{padding:0 6px}
@@ -760,19 +763,19 @@ function av(pid,name,color,cls){
   return`<span class="av ${cls||''}" style="background:${col((p&&p.color)||color)}" aria-hidden="true">${esc([...n][0]||'?')}</span>`;
 }
 function entry(e,live){
-  if(e.t==='scene'&&e.mission!=null)return`<div class="syswin mission">${CORNERS}${sysHead(e,e.name,'mission_label')}${e.goal?`<p class="mgoal">${esc(e.goal)}</p>`:''}${sysBody(e.mission||'')}</div>`;
+  if(e.t==='scene'&&e.mission!=null)return`<div class="syswin mission">${CORNERS}${sysHead(e,e.name,'mission_label')}${e.goal?`<div class="mgoal rich">${YullEditor.rich(e.goal,esc)}</div>`:''}${sysBody(e.mission||'')}</div>`;
   if(e.t==='done')return`<p class="sys">${tH('log_done',{미션:esc(e.label)})}</p>`;
-  if(e.t==='scene')return`<div class="card scene"><div class="ic">${LANTERN}</div><div class="tx"><span class="lab">${tH(e.opts?'choice_label':'scene_label')}</span><h3>${esc(e.name)}</h3><p class="goal">${esc(e.goal)}</p>${e.opts?`<ol class="feed-opts">${e.opts.map(o=>`<li>${esc(o)}</li>`).join('')}</ol>`:''}</div>${CR}</div>`;
+  if(e.t==='scene')return`<div class="card scene"><div class="ic">${LANTERN}</div><div class="tx"><span class="lab">${tH(e.opts?'choice_label':'scene_label')}</span><h3>${esc(e.name)}</h3><div class="goal rich">${YullEditor.rich(e.goal,esc)}</div>${e.opts?`<ol class="feed-opts">${e.opts.map(o=>`<li>${esc(o)}</li>`).join('')}</ol>`:''}</div>${CR}</div>`;
   if(e.t==='sys')return`<p class="sys">${esc(e.text)}</p>`;
   if(e.t==='system')return sysCard(e,live);
-  if(e.t==='secret')return`<div class="card clue secret"><div class="ic">${LANTERN}</div><div class="tx"><span class="lab">${tH('secret_label')}</span><p class="goal">${esc(e.text)}</p></div></div>`;
+  if(e.t==='secret')return`<div class="card clue secret"><div class="ic">${LANTERN}</div><div class="tx"><span class="lab">${tH('secret_label')}</span><div class="goal rich">${YullEditor.rich(e.text,esc)}</div></div></div>`;
   if(e.t==='pick')return`<p class="sys">${tH('log_pick',{선택:esc(e.label)})}</p>`;
   if(e.t==='duel'){const pa=(ROOM&&ROOM.players)||{},na=(pa.A&&pa.A.name)||'A',nb=(pa.B&&pa.B.name)||'B';return`<p class="sys">${tH(e.win?'log_duel':'log_duel_tie',{A:esc(na),B:esc(nb),a:Number(e.a),b:Number(e.b)})}</p>`}
-  if(e.t==='clue')return`<div class="card clue"><div class="ic">${LANTERN}</div><div class="tx"><span class="lab">${tH('clue_label')}</span><h3>${esc(e.name)}</h3>${e.text?`<p class="goal">${esc(e.text)}</p>`:''}</div></div>`;
+  if(e.t==='clue')return`<div class="card clue"><div class="ic">${LANTERN}</div><div class="tx"><span class="lab">${tH('clue_label')}</span><h3>${esc(e.name)}</h3>${e.text?`<div class="goal rich">${YullEditor.rich(e.text,esc)}</div>`:''}</div></div>`;
   if(e.t==='dice'){
     const chk=e.target!=null,a=live&&anim.has(e.id);
     const res=chk?`<span class="res ${e.ok?'ok':'bad'}">${tH(e.ok?'success':'fail')}</span>`:`<span class="res">${Number(e.total)}</span>`;
-    return`<div class="card judge${a?'':' done'}" data-r="${chk?(e.ok?'ok':'bad'):'free'}"${a?` data-anim="${esc(e.id)}"`:''}><div class="ic"><div class="die"><span class="shd"></span><div class="body">${DIE}<span class="num" data-v="${Number(e.total)}">${a?'':Number(e.total)}</span></div></div></div><div class="tx"><span class="lab">${chk?tH('judge_label',{이름:esc(e.name),목표:Number(e.target)}):tH('dice_label',{이름:esc(e.name)})}</span>${res}${e.text?`<p class="goal out">${esc(e.text)}</p>`:''}</div>${CR}</div>`}
+    return`<div class="card judge${a?'':' done'}" data-r="${chk?(e.ok?'ok':'bad'):'free'}"${a?` data-anim="${esc(e.id)}"`:''}><div class="ic"><div class="die"><span class="shd"></span><div class="body">${DIE}<span class="num" data-v="${Number(e.total)}">${a?'':Number(e.total)}</span></div></div></div><div class="tx"><span class="lab">${chk?tH('judge_label',{이름:esc(e.name),목표:Number(e.target)}):tH('dice_label',{이름:esc(e.name)})}</span>${res}${e.text?`<div class="goal out rich">${YullEditor.rich(e.text,esc)}</div>`:''}</div>${CR}</div>`}
   if(e.t==='msg'){
     const k=e.pk||e.pid,c=col((prof(k)||{}).color||e.color),nm=e.name||(prof(k)||{}).name;
     return`<div class="msg">${av(k,e.name,e.color)}<div><span class="nm" style="color:${c}">${esc(nm)}<time>${hm(e.at)}</time></span>${segs(e.text).map(g=>`<p class="${g.k}">${esc(g.text)}</p>`).join('')}</div></div>`}
@@ -823,15 +826,10 @@ let swipe=null;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-sp]');if(!b)return;const c=b.closest('[data-slide]');if(c)slideTo(c,+b.dataset.sp)});
 document.addEventListener('pointerdown',e=>{const v=e.target.closest('[data-slide] .sv');if(v)swipe={x:e.clientX,y:e.clientY,card:v.closest('[data-slide]')}});
 document.addEventListener('pointerup',e=>{if(!swipe)return;const dx=e.clientX-swipe.x,dy=e.clientY-swipe.y;if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)*1.5)slideTo(swipe.card,dx<0?1:-1);swipe=null});
-/* 시스템 창 본문: '- '로 시작하는 줄은 목록, **글자**는 강조 */
-function sysBody(text){
-  const em=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b class="em">$1</b>');
-  const out=[];let list=null;
-  text.split('\n').forEach(l=>{const m=/^\s*[-·•]\s+(.*)$/.exec(l);
-    if(m){if(!list){list=[];out.push(list)}list.push(m[1])}
-    else{list=null;if(l.trim())out.push(l)}});
-  return`<div class="sb">${out.map(x=>Array.isArray(x)?`<ul>${x.map(i=>`<li>${em(i)}</li>`).join('')}</ul>`:`<p>${em(x)}</p>`).join('')}</div>`;
-}
+/* 노드 글 서식 (편집기와 같은 규칙) */
+const R=t0=>`<div class="rich">${YullEditor.rich(t0||'',esc)}</div>`;
+const sysBody=t0=>`<div class="sb rich">${YullEditor.rich(t0||'',esc)}</div>`;
+const P=t0=>YullEditor.plain(t0||'');
 /* 비밀 쪽지 · 역할 지정 시스템 창: 내 역할 몫만 보임 (화면·기록·내보내기 모두) */
 const visible=(log,role)=>log.filter(e=>!(e.t==='secret'||(e.t==='system'&&e.role!=null))||(role!=null&&e.role===role));
 /* 지나간 순서대로 기록 항목 만들기 (단서 · 비밀 쪽지 · 시스템 창) */
@@ -1043,7 +1041,7 @@ function renderStage(){
   const res=s.check&&!rolling?`<p class="hint">${tH('check_result',{숫자:s.check.total,결과:tH(s.check.ok?'success':'fail')})}</p>`:'';
   el.innerHTML=`<div class="sum">${LANTERN}<button class="st" id="sumBtn" aria-expanded="${drawerOpen}" aria-controls="stageMore"><b>${esc(sc.name)}</b><small>${esc(s.title)} · ${meta}</small></button><button id="sndBtn" class="snd" aria-pressed="${soundOn}" aria-label="${tH(soundOn?'snd_off':'snd_on')}">${soundOn?SPEAKER_ON:SPEAKER_OFF}</button>${act}</div>
   <div class="more" id="stageMore"${drawerOpen?'':' hidden'}>
-    <p class="goal">${esc(sc.goal)}</p>
+    <div class="goal rich">${YullEditor.rich(sc.goal,esc)}</div>
     <div class="snds">${soundRows(s)}<p class="small" style="margin:0">${tH('snd_hint')}</p></div>
     ${sc.check?`<p class="hint">${tH('check_rule',{목표:`<b>${sc.check.target}</b>`})}</p>${res}`:''}
     <p class="hint">${tH(s.ended?'hint_ended':gateOn?'role_hint':isQ?'hint_choice':isM&&!wait?'hint_mission':wait?'hint_wait':(gr&&gr.k==='s'&&gr.to.length===1&&gr.to[0]==='')?'hint_last':'hint_next')}</p>
@@ -1196,15 +1194,15 @@ function renderWrite(){
 function plain(s,ooc){
   const L=[`[${s.title}] ${day(s.started)}`];
   s.log.forEach(e=>{
-    if(e.t==='scene')L.push('',`── ${e.mission!=null?t('mission_label')+' · ':''}${e.name} ──`,...(e.goal?[e.goal]:[]),...(e.mission?e.mission.split('\n').map(l=>l.replace(/\*\*(.+?)\*\*/g,'$1')):[]),...(e.opts?e.opts.map((o,i)=>`  ${i+1}. ${o}`):[]),'');
+    if(e.t==='scene')L.push('',`── ${e.mission!=null?t('mission_label')+' · ':''}${e.name} ──`,...(e.goal?[P(e.goal)]:[]),...(e.mission?[P(e.mission)]:[]),...(e.opts?e.opts.map((o,i)=>`  ${i+1}. ${o}`):[]),'');
     else if(e.t==='sys')L.push(`* ${e.text}`,'');
     else if(e.t==='pick')L.push(`* ${t('log_pick',{선택:e.label})}`,'');
     else if(e.t==='duel')L.push(`* ${t(e.win?'log_duel':'log_duel_tie',{A:(s.players&&s.players.A&&s.players.A.name)||'A',B:(s.players&&s.players.B&&s.players.B.name)||'B',a:e.a,b:e.b})}`,'');
-    else if(e.t==='clue')L.push(`[${t('clue_label')}] ${e.name}`,...(e.text?[e.text]:[]),'');
-    else if(e.t==='secret')L.push(`[${t('secret_label')}]`,e.text,'');
-    else if(e.t==='system')sysPagesOf(e).forEach(p=>L.push(`[${t('sys_label')}${p.title?' · '+p.title:''}]`,...(p.body||'').split('\n').map(l=>l.replace(/\*\*(.+?)\*\*/g,'$1')),''));
+    else if(e.t==='clue')L.push(`[${t('clue_label')}] ${e.name}`,...(e.text?[P(e.text)]:[]),'');
+    else if(e.t==='secret')L.push(`[${t('secret_label')}]`,P(e.text),'');
+    else if(e.t==='system')sysPagesOf(e).forEach(p=>L.push(`[${t('sys_label')}${p.title?' · '+p.title:''}]`,P(p.body),''));
     else if(e.t==='done')L.push(`* ${t('log_done',{미션:e.label})}`,'');
-    else if(e.t==='dice')L.push(e.target!=null?t('txt_judge',{이름:e.name,숫자:e.total,목표:e.target,결과:t(e.ok?'success':'fail')}):t('txt_dice',{이름:e.name,숫자:e.total}),...(e.text?[e.text]:[]),'');
+    else if(e.t==='dice')L.push(e.target!=null?t('txt_judge',{이름:e.name,숫자:e.total,목표:e.target,결과:t(e.ok?'success':'fail')}):t('txt_dice',{이름:e.name,숫자:e.total}),...(e.text?[P(e.text)]:[]),'');
     else if(e.t==='msg'){L.push(`${e.name}`);segs(e.text).forEach(g=>L.push(g.k==='act'?`  (${g.text})`:`  ${g.text}`));L.push('')}
   });
   if(ooc&&s.ooc.length){L.push('',t('txt_ooc_head'));s.ooc.forEach(o=>L.push(`${hm(o.at)} ${o.name}: ${o.text}`))}
