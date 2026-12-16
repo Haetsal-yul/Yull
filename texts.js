@@ -263,4 +263,10 @@ const TEXT={
   ed_rt_bar:'서식', ed_rt_b:'굵게 (Ctrl+B)', ed_rt_i:'기울임 (Ctrl+I)', ed_rt_em:'강조색', ed_rt_dim:'흐린 글씨',
   ed_rt_ul:'목록', ed_rt_ol:'번호 목록', ed_rt_ct:'가운데 정렬', ed_rt_hr:'구분선',
   ed_rt_preview:'미리보기', ed_rt_empty:'글을 쓰면 플레이 화면 모양으로 보임',
+  /* ===== 시험 방 ===== */
+  ed_test:'시험 플레이', ed_test_err:'오류 {수}건 · 고친 뒤에 시험 가능',
+  test_title:'시험 플레이', test_tip:'저장하지 않은 지금 내용 그대로 혼자서 두 사람 몫을 번갈아 진행 · 서버에 쓰지 않고, 기록에 남지 않음 · 나가면 사라짐',
+  test_a:'A 캐릭터 (방장 자리)', test_b:'B 캐릭터 (입장한 사람 자리)', test_go:'시작',
+  test_need_char:'캐릭터 1개 이상 필요 · 같은 캐릭터를 두 자리에 써도 됨', test_err_broken:'시나리오 오류 · 편집기 점검 확인',
+  test_label:'시험 방', test_now:'지금 조작', test_end:'시험 끝내기',
 };

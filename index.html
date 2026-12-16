@@ -58,6 +58,11 @@ nav > button[aria-selected=true],#menuBtn.on{color:var(--ink);border-bottom:3px 
 #menuList button{border:0;background:transparent;text-align:start;width:100%;border-radius:8px}
 #menuList button:hover,#menuList button:focus-visible{background:var(--feed)}
 #menuList button[aria-current=page]{color:var(--hot);font-weight:600}
+.testbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 10px;margin-bottom:8px;border:1px dashed var(--hot);border-radius:12px}
+.testbar .tl{font:700 12px/1 "IBM Plex Sans KR",var(--fa),sans-serif;letter-spacing:.08em;color:var(--hot)}
+.testbar button{min-height:32px;padding:0 12px;font-size:13px}
+.testbar button[aria-pressed=true]{border-color:var(--hot);color:var(--hot);font-weight:700}
+.testbar .sp{flex:1}
 #cropPop{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:20px}
 #cropPop[hidden]{display:none}
 #cropPop .cbox{width:min(320px,100%);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;display:grid;gap:12px;justify-items:center}
@@ -732,7 +737,7 @@ async function pickSound(c,val){
   if(!ROOM)return;let v=null;
   if(val&&val.startsWith('d:')){const d=DEFAULT_SOUNDS.find(x=>x.id===val.slice(2));v=d?{def:d.id,name:d.name,startedAt:Date.now()}:null}
   else if(val){const x=LIB.find(y=>y.hash===val.slice(2));v=x?{hash:x.hash,name:x.name,startedAt:Date.now()}:null}
-  try{await FBAPI.setSound(ROOM.id,c,v)}catch(e){toast(errText(e))}
+  try{await RAPI().setSound(ROOM.id,c,v)}catch(e){toast(errText(e))}
 }
 function soundRows(s){
   const snd=s.sound||{};
@@ -842,7 +847,7 @@ const eventLogs=w=>w.events.map(v=>v.k==='clue'?{t:'clue',id:uid(),name:v.name.s
 const FRESH={A:false,B:false},NONE={A:null,B:null};
 /* 한 거래에서 쓴 기록은 시각이 같아서, 문서 이름 순서로 차례를 지킴 */
 const seqIds=logs=>{if(logs.length<2)return logs;const base=Date.now().toString(36),r=Math.random().toString(36).slice(2,6);return logs.map((e,i)=>e.t==='dice'?e:{...e,id:base+String(i).padStart(2,'0')+r})};
-async function act(fn){try{return await FBAPI.step(ROOM.id,rd=>{const res=fn(rd);if(res)res.logs=seqIds(res.logs||[]);return res})}catch(e){toast(errText(e));return null}}
+async function act(fn){try{return await RAPI().step(ROOM.id,rd=>{const res=fn(rd);if(res)res.logs=seqIds(res.logs||[]);return res})}catch(e){toast(errText(e));return null}}
 const sceneLog=sc=>({t:'scene',id:uid(),node:sc.id,name:sc.name.slice(0,40),goal:sc.goal.slice(0,4000),...(sc.kind==='choice'?{opts:sc.opts.map(o=>o.label.slice(0,60))}:{}),...(sc.kind==='mission'?{mission:(sc.body||'').slice(0,2000)}:{})});
 /* 다음 멈춤 노드까지 지나가며 단서·갈림을 처리 */
 function moveTo(rd,ptr,extra,roles){
@@ -881,7 +886,7 @@ async function freeRoll(){
   const s=curS();if(!s||s.ended||!speaker||legacy())return;if(tooFast())return;
   const id=uid(),p=slotP(speaker)||{name:speaker};
   if(!reduce())anim.set(id,{start:Date.now(),dur:ROLL_MS});
-  try{await FBAPI.addLog(ROOM.id,{t:'dice',id,who:speaker,name:p.name,total:d20()})}catch(e){anim.delete(id);sendErr(e)}
+  try{await RAPI().addLog(ROOM.id,{t:'dice',id,who:speaker,name:p.name,total:d20()})}catch(e){anim.delete(id);sendErr(e)}
 }
 let readyBusy=false;
 async function toggleReady(w){
@@ -930,7 +935,7 @@ async function duelRoll(){
   readyBusy=false;
 }
 let logLast=0;
-const tooFast=()=>{const now=Date.now();if(now-logLast<1000){toast(t('ooc_too_fast'));return true}logLast=now;return false};
+const tooFast=()=>{if(ROOM&&ROOM.local)return false;const now=Date.now();if(now-logLast<1000){toast(t('ooc_too_fast'));return true}logLast=now;return false};
 const sendErr=e=>toast(e&&e.code==='permission-denied'?t('send_blocked'):errText(e));
 async function send(){
   const box=$('#msg'),v=box.value.trim(),s=curS();if(!v||!s||s.ended||!speaker)return;
@@ -938,7 +943,7 @@ async function send(){
   if(legacy()||tooFast())return;
   const p=slotP(speaker)||{name:speaker};
   box.value='';growMsg();$('#pv').innerHTML='';drawerOpen=false;renderStage();
-  try{await FBAPI.addLog(ROOM.id,{t:'msg',id:uid(),who:speaker,pk:p.id||'',name:p.name,color:p.color||'',text:v.slice(0,4000)})}
+  try{await RAPI().addLog(ROOM.id,{t:'msg',id:uid(),who:speaker,pk:p.id||'',name:p.name,color:p.color||'',text:v.slice(0,4000)})}
   catch(e){box.value=v;growMsg();sendErr(e)}
 }
 const oocLast={at:0,text:'',rep:0};
@@ -949,31 +954,86 @@ async function sendOoc(){
   if(v===L.text){if(L.rep>=1){toast(t('ooc_repeat'));return}L.rep++}else L.rep=0;
   L.at=now;L.text=v;inp.value='';
   const p=slotP(speaker)||{name:speaker};
-  try{await FBAPI.addOoc(ROOM.id,{id:uid(),who:speaker,pk:p.id||'',name:p.name,text:v.slice(0,300)})}catch(e){inp.value=v;sendErr(e)}
+  try{await RAPI().addOoc(ROOM.id,{id:uid(),who:speaker,pk:p.id||'',name:p.name,text:v.slice(0,300)})}catch(e){inp.value=v;sendErr(e)}
 }
 
 /* ===== 방 열기 · 닫기 · 로비 ===== */
+/* ===== 시험 방: 서버에 쓰지 않고 이 브라우저 안에서만 도는 방 (혼자서 A·B를 번갈아 조작) ===== */
+const LOCAL_ID='__test';
+const LOCAL=(()=>{
+  let room=null,log=[],ooc=[];const subs={room:new Set(),log:new Set(),ooc:new Set()};
+  const cp=v=>JSON.parse(JSON.stringify(v));
+  const emit=k=>subs[k].forEach(cb=>cb(k==='room'?(room?{...cp(room),id:LOCAL_ID}:null):cp(k==='log'?log:ooc)));
+  const w=(k,cb)=>{subs[k].add(cb);setTimeout(()=>emit(k));return()=>subs[k].delete(cb)};
+  return{
+    start(r,logs){room=cp(r);const now=Date.now();log=logs.map((e,i)=>({...e,by:ME.uid,at:now+i}));ooc=[]},
+    end(){room=null;log=[];ooc=[];emit('room')},
+    watchRoom:(id,cb)=>w('room',cb),watchLog:(id,cb)=>w('log',cb),watchOoc:(id,cb)=>w('ooc',cb),
+    step:async(id,fn)=>{if(!room)return null;const res=fn(cp(room));if(!res)return null;room.state=cp(res.state);const now=Date.now();(res.logs||[]).forEach((e,i)=>log.push({...e,by:ME.uid,at:now+i}));emit('room');emit('log');return true},
+    addLog:async(id,e)=>{log.push({...e,by:ME.uid,at:Date.now()});emit('log')},
+    addOoc:async(id,e)=>{ooc.push({...e,by:ME.uid,at:Date.now()});emit('ooc')},
+    setSound:async(id,ch,v)=>{room.sound[ch]=v;emit('room')}
+  };
+})();
+const RAPI=()=>ROOM&&ROOM.local?LOCAL:FBAPI;
+let LSPK='A';
+/* 첫 장면까지 지나가며 방의 시작 상태와 첫 기록을 만듦 (진짜 방 · 시험 방 공용) */
+function roomStart(ps){
+  const w0=YullEditor.walk(ps.nodes,ps.startPtr,[]);if(w0.end)return null;
+  const gate=ps.roles.length===2,first=ps.scenes.find(x=>x.id===w0.stop);
+  return{logs:seqIds(gate?[]:[...eventLogs(w0),sceneLog(first)]),
+    state:{scene:gate?'^':first.id,ready:{...FRESH},check:null,ended:false,clues:gate?[]:w0.clues.slice(0,60),pick:{...NONE},duel:{...NONE},roles:{...NONE}}};
+}
+function startTest(src,pidA,pidB){
+  const ps=scen(src);
+  if(!ps.scenes.length||ps.errors.length||!ps.first){toast(t('test_err_broken'));return false}
+  const st=roomStart(ps),a=playerFor(pidA),b=playerFor(pidB);if(!st||!a||!b){toast(t('test_err_broken'));return false}
+  LOCAL.start({local:true,code:'TEST',title:ps.title.slice(0,60),src,graph:YullEditor.graph(ps),createdBy:ME.uid,members:[ME.uid],
+    players:{A:a,B:b},state:st.state,sound:{music:null,amb:null},hidden:[],createdAt:Date.now()},st.logs);
+  LSPK='A';openRoom(LOCAL_ID);return true;
+}
+function setLocalSpeaker(w){if(!ROOM||!ROOM.local)return;LSPK=w;speaker=w;renderPlay()}
+function endTest(){closeRoom();renderPlay();show('write')}
+function testDialog(src){
+  if(!S.profiles.length){toast(t('test_need_char'));return}
+  const opt=sel=>S.profiles.map((p,i)=>`<option value="${esc(p.id)}"${i===sel?' selected':''}>${esc(p.name)}</option>`).join('');
+  const box=$('#cropPop');
+  box.innerHTML=`<div class="cbox" role="dialog" aria-label="${tH('test_title')}"><b>${tH('test_title')}</b>
+    <p class="small" style="margin:0">${tH('test_tip')}</p>
+    <label class="f"><span>${tH('test_a')}</span><select id="testA">${opt(0)}</select></label>
+    <label class="f"><span>${tH('test_b')}</span><select id="testB">${opt(Math.min(1,S.profiles.length-1))}</select></label>
+    <div class="row" style="justify-content:flex-end"><button id="testNo">${tH('crop_cancel')}</button><button class="primary" id="testGo">${tH('test_go')}</button></div></div>`;
+  box.hidden=false;
+  const close=()=>{box.hidden=true;box.innerHTML=''};
+  $('#testNo').onclick=close;
+  $('#testGo').onclick=()=>{const a=$('#testA').value,b=$('#testB').value;close();startTest(src,a,b)};
+  $('#testGo').focus();
+}
 function closeRoom(){
+  if(ROOM&&ROOM.local)LOCAL.end();
   [unRoom,unLog,unOoc].forEach(f=>f&&f());unRoom=unLog=unOoc=null;
   ROOM=null;ROOMLOG=[];ROOMOOC=[];V.curRoom=null;saveV();speaker=null;
 }
 function openRoom(id){
-  closeRoom();V.curRoom=id;saveV();seenLog=new Set();logLoaded=false;drawerOpen=false;
-  unRoom=FBAPI.watchRoom(id,r=>{
-    if(!r){closeRoom();renderPlay();return}
-    ROOM=r;speaker=roleOf(ME.uid);
+  const api=id===LOCAL_ID?LOCAL:FBAPI;
+  if(!(ROOM&&ROOM.local&&id===LOCAL_ID))closeRoom();
+  else{[unRoom,unLog,unOoc].forEach(f=>f&&f());unRoom=unLog=unOoc=null}
+  V.curRoom=id===LOCAL_ID?null:id;saveV();seenLog=new Set();logLoaded=false;drawerOpen=false;
+  unRoom=api.watchRoom(id,r=>{
+    if(!r){if(ROOM&&!ROOM.local&&id!==LOCAL_ID){closeRoom();renderPlay()}return}
+    ROOM=r;speaker=r.local?LSPK:roleOf(ME.uid);
     ['A','B'].forEach(w=>{const pl=r.players&&r.players[w];if(!pl||pl.uid===ME.uid)return;const key=pl.uid+'/'+pl.pid;
       if(!PROFS.has(key)){PROFS.set(key,{name:pl.name,nick:pl.nick,color:pl.color,img:''});FBAPI.getProfile(pl.uid,pl.pid).then(p=>{if(p){PROFS.set(key,p);renderPlay()}}).catch(()=>{})}});
     if($('#play').classList.contains('on'))renderPlay();
   });
-  unLog=FBAPI.watchLog(id,list=>{
+  unLog=api.watchLog(id,list=>{
     list.forEach(e=>{if(seenLog.has(e.id))return;seenLog.add(e.id);
       if(logLoaded&&e.t==='dice'&&e.by!==ME.uid&&!anim.has(e.id)&&!reduce()&&Date.now()-e.at<6000)anim.set(e.id,{start:Date.now(),dur:ROLL_MS});
       if(logLoaded&&e.t==='duel'&&Date.now()-e.at<20000)showDuel(e)});
     logLoaded=true;ROOMLOG=list;
     if($('#play').classList.contains('on')){renderFeed();renderStage()}
   });
-  unOoc=FBAPI.watchOoc(id,list=>{ROOMOOC=list;renderDot();if(!$('#ooc').hidden)renderOoc()});
+  unOoc=api.watchOoc(id,list=>{ROOMOOC=list;renderDot();if(!$('#ooc').hidden)renderOoc()});
   show('play');
 }
 const newRoomCode=()=>{const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r=new Uint32Array(6);crypto.getRandomValues(r);return[...r].map(x=>A[x%A.length]).join('')};
@@ -982,14 +1042,11 @@ async function createRoom(){
   const sid=$('#lbScen').value,pid=$('#lbChar').value,sc=SCENARIOS.find(x=>x.id===sid),pl=playerFor(pid);
   if(!sc){toast(t('lb_err_scen'));return}if(!pl){toast(t('lb_err_char'));return}
   const ps=scen(sc.src);if(!ps.scenes.length||ps.errors.length||!ps.first){toast(t('lb_err_broken'));return}
-  const w0=YullEditor.walk(ps.nodes,ps.startPtr,[]);if(w0.end){toast(t('lb_err_broken'));return}
-  const gate=ps.roles.length===2;
+  const st0=roomStart(ps);if(!st0){toast(t('lb_err_broken'));return}
   $('#lbCreate').disabled=true;
   try{
     let code=newRoomCode();for(let k=0;k<4&&await FBAPI.codeInfo(code);k++)code=newRoomCode();
-    const first=ps.scenes.find(x=>x.id===w0.stop);
-    const logs=gate?[]:[...eventLogs(w0),sceneLog(first)];
-    const id=await FBAPI.createRoom({code,title:ps.title.slice(0,60),src:sc.src,sid:sc.id,graph:YullEditor.graph(ps),player:pl,state:{scene:gate?'^':first.id,ready:{...FRESH},check:null,ended:false,clues:gate?[]:w0.clues.slice(0,60),pick:{...NONE},duel:{...NONE},roles:{...NONE}}},seqIds(logs));
+    const id=await FBAPI.createRoom({code,title:ps.title.slice(0,60),src:sc.src,sid:sc.id,graph:YullEditor.graph(ps),player:pl,state:st0.state},st0.logs);
     openRoom(id);
   }catch(e){toast(errText(e))}
   $('#lbCreate').disabled=false;
@@ -1039,7 +1096,8 @@ function renderStage(){
   else act=`<div class="ready">${rb('A')}${rb('B')}</div>`;
   const meta=gateOn?tH('role_meta'):tH('sum_meta',{번호:idx})+(sc.check?tH('sum_meta_check',{목표:sc.check.target}):'')+(isQ?tH('sum_meta_choice'):'')+(isM?tH('sum_meta_mission'):'')+(s.ended?tH('stage_meta_end'):'');
   const res=s.check&&!rolling?`<p class="hint">${tH('check_result',{숫자:s.check.total,결과:tH(s.check.ok?'success':'fail')})}</p>`:'';
-  el.innerHTML=`<div class="sum">${LANTERN}<button class="st" id="sumBtn" aria-expanded="${drawerOpen}" aria-controls="stageMore"><b>${esc(sc.name)}</b><small>${esc(s.title)} · ${meta}</small></button><button id="sndBtn" class="snd" aria-pressed="${soundOn}" aria-label="${tH(soundOn?'snd_off':'snd_on')}">${soundOn?SPEAKER_ON:SPEAKER_OFF}</button>${act}</div>
+  const tbar=ROOM.local?`<div class="testbar"><span class="tl">${tH('test_label')}</span><span class="small">${tH('test_now')}</span>${['A','B'].map(w=>`<button data-lspk="${w}" aria-pressed="${speaker===w}">${esc(slotNick(w))}</button>`).join('')}<span class="sp"></span><button id="testEnd">${tH('test_end')}</button></div>`:'';
+  el.innerHTML=tbar+`<div class="sum">${LANTERN}<button class="st" id="sumBtn" aria-expanded="${drawerOpen}" aria-controls="stageMore"><b>${esc(sc.name)}</b><small>${esc(s.title)} · ${meta}</small></button><button id="sndBtn" class="snd" aria-pressed="${soundOn}" aria-label="${tH(soundOn?'snd_off':'snd_on')}">${soundOn?SPEAKER_ON:SPEAKER_OFF}</button>${act}</div>
   <div class="more" id="stageMore"${drawerOpen?'':' hidden'}>
     <div class="goal rich">${YullEditor.rich(sc.goal,esc)}</div>
     <div class="snds">${soundRows(s)}<p class="small" style="margin:0">${tH('snd_hint')}</p></div>
@@ -1179,7 +1237,7 @@ let ED=null;
 function renderWrite(){
   document.documentElement.style.setProperty('--hh',document.querySelector('header').offsetHeight+'px');
   if(!ED){
-    ED=YullEditor.create($('#edHost'),{t,tH,esc,toast,saveFile,parseText:parse,sample:SAMPLE,
+    ED=YullEditor.create($('#edHost'),{t,tH,esc,toast,saveFile,parseText:parse,sample:SAMPLE,onTest:src=>testDialog(src),
       list:()=>[...SCENARIOS].sort((a,b)=>b.updatedAt-a.updatedAt),
       onOpen:id=>{const sc=SCENARIOS.find(x=>x.id===id);ED.load(sc||null)},
       onSave:async(id,d)=>{try{return await FBAPI.saveScenario(id,d)}catch(e){toast(errText(e));throw e}},
@@ -1373,7 +1431,8 @@ $('#menuList').addEventListener('keydown',e=>{const it=[...$('#menuList').queryS
   else if(e.key==='ArrowUp'){e.preventDefault();it[(i-1+it.length)%it.length].focus()}});
 $('#stage').addEventListener('click',e=>{const r=e.target.closest('[data-ready]');if(r)toggleReady(r.dataset.ready);if(e.target.closest('#rollchk'))rollCheck();
   const o=e.target.closest('[data-opt]');if(o&&!o.disabled)pickOpt(+o.dataset.opt);if(e.target.closest('#duelBtn'))duelRoll();
-  const rp=e.target.closest('[data-role-pick]');if(rp&&!rp.disabled)pickRole(+rp.dataset.rolePick)});
+  const rp=e.target.closest('[data-role-pick]');if(rp&&!rp.disabled)pickRole(+rp.dataset.rolePick);
+  const ls=e.target.closest('[data-lspk]');if(ls)setLocalSpeaker(ls.dataset.lspk);if(e.target.closest('#testEnd'))endTest()});
 $('#duelPop').addEventListener('click',e=>{if(e.target.closest('#duelOk')||e.target===$('#duelPop')){clearTimeout(duelT);$('#duelPop').hidden=true}});
 $('#lbCreate').addEventListener('click',createRoom);
 $('#lbJoin').addEventListener('click',joinRoom);

@@ -381,6 +381,7 @@ ${RICH_CSS}
         <button data-imp="sample">${tH('ed_imp_sample')}</button>
       </div></span>
     <button class="ed-expb">${tH('ed_export')}</button>
+    <button class="ed-testb">${tH('ed_test')}</button>
     <button class="ed-delb"></button>
     <button class="ed-saveb primary">${tH('sc_save')}</button>
     <input type="file" class="ed-file" accept=".json,application/json" hidden>
@@ -958,6 +959,10 @@ ${richField(tH('ed_f_sys_body'), `data-pb="${i}"`, x.body, 5)}</div>`).join('');
       b.disabled = false;
     }
     q('.ed-saveb').addEventListener('click', save);
+    q('.ed-testb').addEventListener('click', () => {
+      if (check.errList.length) { toast(t('ed_test_err', { 수: check.errList.length })); return; }
+      deps.onTest && deps.onTest(JSON.stringify(pack()));
+    });
 
     /* 단축키 */
     root.addEventListener('keydown', e => {
