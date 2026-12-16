@@ -58,6 +58,25 @@ nav > button[aria-selected=true],#menuBtn.on{color:var(--ink);border-bottom:3px 
 #menuList button{border:0;background:transparent;text-align:start;width:100%;border-radius:8px}
 #menuList button:hover,#menuList button:focus-visible{background:var(--feed)}
 #menuList button[aria-current=page]{color:var(--hot);font-weight:600}
+#duelPop{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px}
+#duelPop[hidden]{display:none}
+#duelPop .dbox{width:min(380px,100%);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;display:grid;gap:10px;box-shadow:0 20px 50px rgba(0,0,0,.4)}
+#duelPop .dbox>b{font:700 18px/1.3 var(--fs),serif}
+#duelPop .drow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:10px 12px;border-radius:10px;border:1px solid var(--line)}
+#duelPop .drow.win{border-color:var(--hot)}
+#duelPop .drow .dn{font:700 28px/1 var(--fs),serif;grid-row:span 2}
+#duelPop .drow small{color:var(--mute);font-size:13px}
+#duelPop p{margin:0;font-size:15px}
+.choice{display:grid;gap:8px;width:100%}
+.choice .opts{display:grid;gap:6px}
+.choice .opt{display:flex;align-items:center;gap:10px;justify-content:space-between;text-align:start;border-radius:12px;min-height:44px;padding:6px 10px 6px 14px}
+.choice .opt.on{border-color:var(--hot)}
+.choice .opt .ol{flex:1;min-width:0}
+.choice .opt .ow{display:flex;gap:4px}
+.choice .cnote{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.choice .cnote small{color:var(--mute);font-size:13px}
+.card.clue{border-style:dashed}
+.feed-opts{margin:8px 0 0;padding-left:20px;font-size:14px}
 #toast{position:fixed;left:50%;bottom:calc(var(--dh,0px) + 84px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:30;max-width:90vw;display:none}
 </style>
 <header><div class="wrap">
@@ -82,6 +101,7 @@ nav > button[aria-selected=true],#menuBtn.on{color:var(--ink);border-bottom:3px 
   </nav>
 </div></header>
 <div id="toast" role="status"></div>
+<div id="duelPop" hidden></div>
 
 <style>
 .card{position:relative;background:var(--k-bg);color:var(--k-ink);border-radius:12px;padding:18px 20px;display:flex;gap:16px}
@@ -598,20 +618,20 @@ function saveV(){try{localStorage.setItem(VKEY,JSON.stringify(V))}catch(e){}}
 /* ===== 방 상태 ===== */
 let ROOM=null,ROOMLOG=[],ROOMOOC=[],MYROOMS=[],SCENARIOS=[],PROFS=new Map(),seenLog=new Set(),logLoaded=false;
 let unRoom=null,unLog=null,unOoc=null,unMyRooms=null,unScen=null;
-const curS=()=>ROOM?{id:ROOM.id,title:ROOM.title,src:ROOM.src,started:ROOM.createdAt,scene:ROOM.state.scene,ready:ROOM.state.ready||{A:false,B:false},check:ROOM.state.check,ended:ROOM.state.ended,log:ROOMLOG,ooc:ROOMOOC,sound:ROOM.sound||{},players:ROOM.players,code:ROOM.code}:null;
+const curS=()=>ROOM?{id:ROOM.id,title:ROOM.title,src:ROOM.src,started:ROOM.createdAt,scene:ROOM.state.scene,ready:ROOM.state.ready||{A:false,B:false},check:ROOM.state.check,ended:ROOM.state.ended,clues:ROOM.state.clues||[],pick:ROOM.state.pick||{A:null,B:null},duel:ROOM.state.duel||{A:null,B:null},log:ROOMLOG,ooc:ROOMOOC,sound:ROOM.sound||{},players:ROOM.players,code:ROOM.code}:null;
 /* 시나리오 읽기: 노드 형식이면 편집기 해석, 예전 글 형식이면 장면 이름을 id로 사용 */
 const SCEN=new Map();
 function scen(src){
   if(SCEN.has(src))return SCEN.get(src);
-  const d=YullEditor.readSrc(src);let r;
-  if(d)r=YullEditor.compile(d,t);
-  else{r=parse(src);r.scenes.forEach(s=>{s.id=s.name;if(s.check){s.ok=s.ok&&{...s.ok,next:s.ok.next||s.next};s.no=s.no&&{...s.no,next:s.no.next||s.next}}});r.first=r.scenes[0]?r.scenes[0].id:'';r.ends={}}
+  const d=YullEditor.readSrc(src)||YullEditor.fromText(parse(src),true);
+  const r=YullEditor.compile(d,t);
   if(SCEN.size>20)SCEN.clear();SCEN.set(src,r);return r;
 }
 const sceneOf=s=>scen(s.src).scenes.find(x=>x.id===s.scene);
 const prof=id=>S.profiles.find(p=>p.id===id)||PROFS.get(id);
 const slotP=w=>{const pl=ROOM&&ROOM.players&&ROOM.players[w];if(!pl)return null;const key=pl.uid+'/'+pl.pid,live=PROFS.get(key)||{};return{id:key,name:pl.name,nick:pl.nick||'',color:live.color||pl.color,img:live.img||''}};
-const legacy=()=>!!ROOM&&!ROOM.graph;
+const legacy=()=>!!ROOM&&(!ROOM.graph||Object.values(ROOM.graph).some(g=>!g||!g.k)||!Array.isArray(ROOM.state.clues));
+const other=w=>w==='A'?'B':'A';
 const roleOf=u=>ROOM&&ROOM.players?(ROOM.players.A&&ROOM.players.A.uid===u?'A':ROOM.players.B&&ROOM.players.B.uid===u?'B':null):null;
 const slotName=w=>(slotP(w)||{}).name||w;
 const slotNick=w=>{const p=slotP(w)||{};return(p.nick||'').trim()||p.name||w};
@@ -699,8 +719,11 @@ function av(pid,name,color,cls){
   return`<span class="av ${cls||''}" style="background:${col((p&&p.color)||color)}" aria-hidden="true">${esc([...n][0]||'?')}</span>`;
 }
 function entry(e,live){
-  if(e.t==='scene')return`<div class="card scene"><div class="ic">${LANTERN}</div><div class="tx"><span class="lab">${tH('scene_label')}</span><h3>${esc(e.name)}</h3><p class="goal">${esc(e.goal)}</p></div>${CR}</div>`;
+  if(e.t==='scene')return`<div class="card scene"><div class="ic">${LANTERN}</div><div class="tx"><span class="lab">${tH(e.opts?'choice_label':'scene_label')}</span><h3>${esc(e.name)}</h3><p class="goal">${esc(e.goal)}</p>${e.opts?`<ol class="feed-opts">${e.opts.map(o=>`<li>${esc(o)}</li>`).join('')}</ol>`:''}</div>${CR}</div>`;
   if(e.t==='sys')return`<p class="sys">${esc(e.text)}</p>`;
+  if(e.t==='pick')return`<p class="sys">${tH('log_pick',{선택:esc(e.label)})}</p>`;
+  if(e.t==='duel'){const pa=(ROOM&&ROOM.players)||{},na=(pa.A&&pa.A.name)||'A',nb=(pa.B&&pa.B.name)||'B';return`<p class="sys">${tH(e.win?'log_duel':'log_duel_tie',{A:esc(na),B:esc(nb),a:Number(e.a),b:Number(e.b)})}</p>`}
+  if(e.t==='clue')return`<div class="card clue"><div class="ic">${LANTERN}</div><div class="tx"><span class="lab">${tH('clue_label')}</span><h3>${esc(e.name)}</h3>${e.text?`<p class="goal">${esc(e.text)}</p>`:''}</div></div>`;
   if(e.t==='dice'){
     const chk=e.target!=null,a=live&&anim.has(e.id);
     const res=chk?`<span class="res ${e.ok?'ok':'bad'}">${tH(e.ok?'success':'fail')}</span>`:`<span class="res">${Number(e.total)}</span>`;
@@ -732,47 +755,85 @@ function startAnims(root){
   });
 }
 
+/* 방 상태 바꾸기: 한 번의 거래 안에서 방 상태와 기록을 같이 씀 */
+const FRESH={A:false,B:false},NONE={A:null,B:null};
+/* 한 거래에서 쓴 기록은 시각이 같아서, 문서 이름 순서로 차례를 지킴 */
+const seqIds=logs=>{if(logs.length<2)return logs;const base=Date.now().toString(36),r=Math.random().toString(36).slice(2,6);return logs.map((e,i)=>e.t==='dice'?e:{...e,id:base+String(i).padStart(2,'0')+r})};
+async function act(fn){try{return await FBAPI.step(ROOM.id,rd=>{const res=fn(rd);if(res)res.logs=seqIds(res.logs||[]);return res})}catch(e){toast(errText(e));return null}}
+const sceneLog=sc=>({t:'scene',id:uid(),node:sc.id,name:sc.name.slice(0,40),goal:sc.goal.slice(0,4000),...(sc.kind==='choice'?{opts:sc.opts.map(o=>o.label.slice(0,60))}:{})});
+/* 다음 멈춤 노드까지 지나가며 단서·갈림을 처리 */
+function moveTo(rd,ptr,extra){
+  const ps=scen(rd.src),w=YullEditor.walk(ps.nodes,ptr,[...(rd.state.clues||[]),...(extra||[])]);
+  const logs=w.gained.map(g=>({t:'clue',id:uid(),name:g.name.slice(0,30),text:(g.text||'').slice(0,2000)}));
+  if(w.end){logs.push({t:'sys',id:uid(),text:(w.endName?t('end_named',{엔딩:w.endName}):t('end_sys')).slice(0,200)});return{state:{...rd.state,ready:{...FRESH},ended:true,clues:w.clues.slice(0,60)},logs}}
+  const sc=ps.scenes.find(x=>x.id===w.stop);logs.push(sceneLog(sc));
+  return{state:{scene:sc.id,ready:{...FRESH},check:null,ended:false,clues:w.clues.slice(0,60),pick:{...NONE},duel:{...NONE}},logs};
+}
 async function rollCheck(){
   const s=curS();if(!s||s.ended||s.check||!speaker)return;const sc=sceneOf(s);if(!sc||!sc.check)return;
-  const g=ROOM.graph&&ROOM.graph[s.scene];if(!g)return;
-  const total=d20(),ok=total>=g.c,res=(ok?sc.ok:sc.no)||{text:''},id=uid(),p=slotP(speaker)||{name:speaker};
-  const entry={t:'dice',id,who:speaker,name:p.name,total,target:g.c,ok,text:res.text};
+  const id=uid(),p=slotP(speaker)||{name:speaker};
   if(!reduce())anim.set(id,{start:Date.now(),dur:ROLL_MS});
-  try{const done=await FBAPI.roll(ROOM.id,s.scene,{id,total,ok,next:ok?g.ok:g.no},entry);if(!done)anim.delete(id)}
-  catch(e){anim.delete(id);toast(errText(e))}
+  const done=await act(rd=>{
+    const st=rd.state,g=rd.graph&&rd.graph[st.scene];if(!g||g.k!=='c'||st.check||st.ended||st.scene!==s.scene)return null;
+    const total=d20(),ok=total>=g.c,res=(ok?sc.ok:sc.no)||{text:''};
+    return{state:{...st,check:{id,total,ok}},logs:[{t:'dice',id,who:speaker,name:p.name,total,target:g.c,ok,text:(res.text||'').slice(0,4000)}]};
+  });
+  if(!done)anim.delete(id);
 }
-let logLast=0;
-const tooFast=()=>{const now=Date.now();if(now-logLast<1000){toast(t('ooc_too_fast'));return true}logLast=now;return false};
-const sendErr=e=>toast(e&&e.code==='permission-denied'?t('send_blocked'):errText(e));
 async function freeRoll(){
-  const s=curS();if(!s||s.ended||!speaker||legacy())return;if(tooFast())return;const id=uid(),p=slotP(speaker)||{name:speaker};
+  const s=curS();if(!s||s.ended||!speaker||legacy())return;if(tooFast())return;
+  const id=uid(),p=slotP(speaker)||{name:speaker};
   if(!reduce())anim.set(id,{start:Date.now(),dur:ROLL_MS});
   try{await FBAPI.addLog(ROOM.id,{t:'dice',id,who:speaker,name:p.name,total:d20()})}catch(e){anim.delete(id);sendErr(e)}
-}
-/* 장면 연결표: 서버 규칙이 장면 이동·판정을 이 표대로만 허락함 */
-function buildGraph(ps){
-  const ids=new Set(ps.scenes.map(x=>x.id)),f=n=>n&&ids.has(n)?n:'',g={};
-  ps.scenes.forEach(s=>{g[s.id]={n:f(s.next),c:s.check?s.check.target:0,ok:s.check&&s.ok?f(s.ok.next):'',no:s.check&&s.no?f(s.no.next):''}});
-  return g;
-}
-function advance(rd){
-  const g=rd.graph&&rd.graph[rd.state.scene];if(!g)return null;
-  if(g.c&&!rd.state.check)return null;
-  const n=g.c?(rd.state.check.ok?g.ok:g.no):g.n,ps=scen(rd.src);
-  if(!n){
-    const cur=ps.scenes.find(x=>x.id===rd.state.scene),raw=cur?(cur.check?(rd.state.check.ok?cur.ok:cur.no).next:cur.next):'',en=ps.ends&&ps.ends[raw];
-    return{end:true,text:en?t('end_named',{엔딩:en}):t('end_sys')}}
-  const ns=ps.scenes.find(x=>x.id===n);
-  return{scene:n,name:ns?ns.name:n,goal:ns?ns.goal:''};
 }
 let readyBusy=false;
 async function toggleReady(w){
   const s=curS();if(!s||s.ended||w!==speaker||readyBusy)return;const sc=sceneOf(s);
   if(sc&&sc.check&&(!s.check||anim.has(s.check.id))){toast(t('judge_first'));return}
   readyBusy=true;
-  try{await FBAPI.ready(ROOM.id,speaker,!s.ready[speaker],advance)}catch(e){toast(errText(e))}
+  await act(rd=>{
+    const st=rd.state,g=rd.graph[st.scene],me=speaker,you=other(me);if(st.ended||st.scene!==s.scene||!g||g.k==='q')return null;
+    const val=!st.ready[me];if(val&&g.c&&!st.check)return null;
+    if(val&&st.ready[you]){
+      const n=scen(rd.src).nodes[st.scene];
+      return g.k==='c'?moveTo(rd,st.check.ok?n.okNext:n.noNext,[YullEditor.chkKey(st.scene,st.check.ok)]):moveTo(rd,n.next);
+    }
+    return{state:{...st,ready:{...st.ready,[me]:val}},logs:[]};
+  });
   readyBusy=false;
 }
+/* 선택지: 같은 걸 고르면 진행, 갈리면 둘 다 주사위 */
+async function pickOpt(i){
+  const s=curS();if(!s||s.ended||!speaker||readyBusy)return;readyBusy=true;
+  await act(rd=>{
+    const st=rd.state,g=rd.graph[st.scene],me=speaker,you=other(me);
+    if(st.ended||st.scene!==s.scene||!g||g.k!=='q')return null;
+    if(st.duel.A!=null||st.duel.B!=null)return null;
+    const val=st.pick[me]===i?null:i,n=scen(rd.src).nodes[st.scene];
+    if(val!==null&&st.pick[you]===val){const mv=moveTo(rd,n.opts[val].next);mv.logs.unshift({t:'pick',id:uid(),label:(n.opts[val].label||'').slice(0,60)});return mv}
+    return{state:{...st,pick:{...st.pick,[me]:val}},logs:[]};
+  });
+  readyBusy=false;
+}
+async function duelRoll(){
+  const s=curS();if(!s||s.ended||!speaker||readyBusy)return;readyBusy=true;
+  await act(rd=>{
+    const st=rd.state,g=rd.graph[st.scene],me=speaker,you=other(me);
+    if(st.ended||st.scene!==s.scene||!g||g.k!=='q')return null;
+    if(st.pick.A==null||st.pick.B==null||st.pick.A===st.pick.B||st.duel[me]!=null)return null;
+    const r=d20();
+    if(st.duel[you]==null)return{state:{...st,duel:{...st.duel,[me]:r}},logs:[]};
+    const n=scen(rd.src).nodes[st.scene],a=me==='A'?r:st.duel.A,b=me==='B'?r:st.duel.B;
+    const dl={t:'duel',id:uid(),a,b,pa:st.pick.A,pb:st.pick.B,la:(n.opts[st.pick.A].label||'').slice(0,60),lb:(n.opts[st.pick.B].label||'').slice(0,60),win:''};
+    if(a===b)return{state:{...st,duel:{...NONE}},logs:[dl]};
+    const win=a>b?'A':'B',idx=st.pick[win];dl.win=win;
+    const mv=moveTo(rd,n.opts[idx].next);mv.logs.unshift(dl,{t:'pick',id:uid(),label:(n.opts[idx].label||'').slice(0,60)});return mv;
+  });
+  readyBusy=false;
+}
+let logLast=0;
+const tooFast=()=>{const now=Date.now();if(now-logLast<1000){toast(t('ooc_too_fast'));return true}logLast=now;return false};
+const sendErr=e=>toast(e&&e.code==='permission-denied'?t('send_blocked'):errText(e));
 async function send(){
   const box=$('#msg'),v=box.value.trim(),s=curS();if(!v||!s||s.ended||!speaker)return;
   if(!segs(v).length){toast(t('empty_msg'));return}
@@ -809,7 +870,8 @@ function openRoom(id){
   });
   unLog=FBAPI.watchLog(id,list=>{
     list.forEach(e=>{if(seenLog.has(e.id))return;seenLog.add(e.id);
-      if(logLoaded&&e.t==='dice'&&e.by!==ME.uid&&!anim.has(e.id)&&!reduce()&&Date.now()-e.at<6000)anim.set(e.id,{start:Date.now(),dur:ROLL_MS})});
+      if(logLoaded&&e.t==='dice'&&e.by!==ME.uid&&!anim.has(e.id)&&!reduce()&&Date.now()-e.at<6000)anim.set(e.id,{start:Date.now(),dur:ROLL_MS});
+      if(logLoaded&&e.t==='duel'&&Date.now()-e.at<20000)showDuel(e)});
     logLoaded=true;ROOMLOG=list;
     if($('#play').classList.contains('on')){renderFeed();renderStage()}
   });
@@ -822,11 +884,13 @@ async function createRoom(){
   const sid=$('#lbScen').value,pid=$('#lbChar').value,sc=SCENARIOS.find(x=>x.id===sid),pl=playerFor(pid);
   if(!sc){toast(t('lb_err_scen'));return}if(!pl){toast(t('lb_err_char'));return}
   const ps=scen(sc.src);if(!ps.scenes.length||ps.errors.length||!ps.first){toast(t('lb_err_broken'));return}
+  const w0=YullEditor.walk(ps.nodes,ps.startPtr,[]);if(w0.end){toast(t('lb_err_broken'));return}
   $('#lbCreate').disabled=true;
   try{
     let code=newRoomCode();for(let k=0;k<4&&await FBAPI.codeInfo(code);k++)code=newRoomCode();
-    const first=ps.scenes.find(x=>x.id===ps.first);
-    const id=await FBAPI.createRoom({code,title:ps.title.slice(0,60),src:sc.src,sid:sc.id,graph:buildGraph(ps),player:pl,scene:first.id},{t:'scene',id:uid(),node:first.id,name:first.name,goal:first.goal});
+    const first=ps.scenes.find(x=>x.id===w0.stop);
+    const logs=[...w0.gained.map(g=>({t:'clue',id:uid(),name:g.name.slice(0,30),text:(g.text||'').slice(0,2000)})),sceneLog(first)];
+    const id=await FBAPI.createRoom({code,title:ps.title.slice(0,60),src:sc.src,sid:sc.id,graph:YullEditor.graph(ps),player:pl,state:{scene:first.id,ready:{...FRESH},check:null,ended:false,clues:w0.clues.slice(0,60),pick:{...NONE},duel:{...NONE}}},seqIds(logs));
     openRoom(id);
   }catch(e){toast(errText(e))}
   $('#lbCreate').disabled=false;
@@ -859,7 +923,7 @@ let drawerOpen=false;
 function renderStage(){
   const s=curS(),el=$('#stage');
   if(!s){el.innerHTML='';return}
-  const sc=sceneOf(s)||{name:s.scene,goal:''},idx=Math.max(1,s.log.filter(e=>e.t==='scene').length),rolling=s.check&&anim.has(s.check.id),gr=ROOM.graph&&ROOM.graph[s.scene];
+  const sc=sceneOf(s)||{name:s.scene,goal:''},idx=Math.max(1,s.log.filter(e=>e.t==='scene').length),rolling=s.check&&anim.has(s.check.id),gr=ROOM.graph&&ROOM.graph[s.scene],isQ=sc.kind==='choice';
   const wait=(sc.check&&(!s.check||rolling))||!s.players||!s.players.B;
   const rb=w=>{const p=slotP(w),nm=esc(slotNick(w)),st=tH(s.ready[w]?'ready_on':'ready_off');
     if(w!==speaker)return`<div class="peer${s.ready[w]?' is-ready':''}">${av(p&&p.id,w,'',' sm')}<span class="who">${nm}<small>${st}</small></span></div>`;
@@ -869,23 +933,49 @@ function renderStage(){
   if(s.ended)act='';
   else if(legacy())act=`<span class="small">${tH('room_legacy')}</span>`;
   else if(!s.players||!s.players.B)act=`<div class="waitcode"><small>${tH('wait_label')}</small><code>${esc(s.code)}</code><button data-copycode="${esc(s.code)}">${tH('copy_code')}</button></div>`;
+  else if(isQ)act=choiceHTML(s,sc);
   else if(sc.check&&!s.check)act=`<button id="rollchk" class="hot cut">${tH('roll_check_btn',{이름:esc(slotNick(speaker))})}</button>`;
   else if(rolling)act=`<span class="big">${tH('check_rolling')}</span>`;
   else act=`<div class="ready">${rb('A')}${rb('B')}</div>`;
-  const meta=tH('sum_meta',{번호:idx})+(sc.check?tH('sum_meta_check',{목표:sc.check.target}):'')+(s.ended?tH('stage_meta_end'):'');
+  const meta=tH('sum_meta',{번호:idx})+(sc.check?tH('sum_meta_check',{목표:sc.check.target}):'')+(isQ?tH('sum_meta_choice'):'')+(s.ended?tH('stage_meta_end'):'');
   const res=s.check&&!rolling?`<p class="hint">${tH('check_result',{숫자:s.check.total,결과:tH(s.check.ok?'success':'fail')})}</p>`:'';
   el.innerHTML=`<div class="sum">${LANTERN}<button class="st" id="sumBtn" aria-expanded="${drawerOpen}" aria-controls="stageMore"><b>${esc(sc.name)}</b><small>${esc(s.title)} · ${meta}</small></button><button id="sndBtn" class="snd" aria-pressed="${soundOn}" aria-label="${tH(soundOn?'snd_off':'snd_on')}">${soundOn?SPEAKER_ON:SPEAKER_OFF}</button>${act}</div>
   <div class="more" id="stageMore"${drawerOpen?'':' hidden'}>
     <p class="goal">${esc(sc.goal)}</p>
     <div class="snds">${soundRows(s)}<p class="small" style="margin:0">${tH('snd_hint')}</p></div>
     ${sc.check?`<p class="hint">${tH('check_rule',{목표:`<b>${sc.check.target}</b>`})}</p>${res}`:''}
-    <p class="hint">${tH(s.ended?'hint_ended':wait?'hint_wait':(sc.check||(gr?gr.n:sc.next))?'hint_next':'hint_last')}</p>
+    <p class="hint">${tH(s.ended?'hint_ended':isQ?'hint_choice':wait?'hint_wait':(gr&&gr.k==='s'&&gr.to.length===1&&gr.to[0]==='')?'hint_last':'hint_next')}</p>
+    ${s.clues.filter(c=>!c.startsWith('chk:')).length?`<p class="small" style="margin:0">${tH('clue_have',{단서:esc(s.clues.filter(c=>!c.startsWith('chk:')).join(', '))})}</p>`:''}
     <p class="small" style="margin:0">${tH('room_code_line',{코드:esc(s.code)})}</p>
     <div class="row"><button id="leaveRoom">${tH('room_leave')}</button></div>
   </div>`;
   $('#handle').setAttribute('aria-expanded',drawerOpen);
 }
 function setDrawer(open){drawerOpen=open;renderStage()}
+function choiceHTML(s,sc){
+  const me=speaker,you=other(me),pk=s.pick,du=s.duel,split=pk.A!=null&&pk.B!=null&&pk.A!==pk.B,lock=du.A!=null||du.B!=null;
+  const who=w=>{const p=slotP(w);return av(p&&p.id,w,'',' sm')};
+  const opts=(sc.opts||[]).map((o,i)=>`<button class="opt${pk[me]===i?' on':''}" data-opt="${i}" aria-pressed="${pk[me]===i}"${lock?' disabled':''}><span class="ol">${esc(o.label)}</span><span class="ow">${pk.A===i?who('A'):''}${pk.B===i?who('B'):''}</span></button>`).join('');
+  let duel='';
+  if(split){
+    if(du[me]==null)duel=`<button id="duelBtn" class="hot cut">${tH('duel_btn',{이름:esc(slotNick(me))})}</button>`;
+    else duel=`<span class="small">${tH('duel_wait',{숫자:du[me]})}</span>`;
+    if(du[you]!=null)duel+=`<span class="small">${tH('duel_peer',{이름:esc(slotNick(you)),숫자:du[you]})}</span>`;
+  }
+  const note=split?tH('choice_split'):pk[you]!=null&&pk[me]==null?tH('choice_peer',{이름:esc(slotNick(you))}):pk[me]!=null?tH('choice_wait'):tH('choice_pick');
+  return`<div class="choice"><div class="opts">${opts}</div><div class="cnote"><small>${note}</small>${duel}</div></div>`;
+}
+let duelT=null;
+function showDuel(e){
+  const pa=ROOM&&ROOM.players||{},na=(pa.A&&pa.A.name)||'A',nb=(pa.B&&pa.B.name)||'B';
+  const box=$('#duelPop');clearTimeout(duelT);
+  box.innerHTML=`<div class="dbox" role="dialog" aria-label="${tH('duel_title')}"><b>${tH('duel_title')}</b>
+    <div class="drow${e.win==='A'?' win':''}"><span>${esc(na)}</span><span class="dn">${Number(e.a)}</span><small>${esc(e.la)}</small></div>
+    <div class="drow${e.win==='B'?' win':''}"><span>${esc(nb)}</span><span class="dn">${Number(e.b)}</span><small>${esc(e.lb)}</small></div>
+    <p>${e.win?tH('duel_result',{이름:esc(e.win==='A'?na:nb),선택:esc(e.win==='A'?e.la:e.lb)}):tH('duel_tie')}</p>
+    <button class="primary" id="duelOk">${tH('duel_ok')}</button></div>`;
+  box.hidden=false;$('#duelOk').focus();duelT=setTimeout(()=>{box.hidden=true},9000);
+}
 function renderFeed(){
   const s=curS(),f=$('#feed');if(!s){f.innerHTML='';return}
   const se=document.scrollingElement,atEnd=se.scrollHeight-se.scrollTop-innerHeight<120;
@@ -962,8 +1052,11 @@ function renderWrite(){
 function plain(s,ooc){
   const L=[`[${s.title}] ${day(s.started)}`];
   s.log.forEach(e=>{
-    if(e.t==='scene')L.push('',`── ${e.name} ──`,e.goal,'');
+    if(e.t==='scene')L.push('',`── ${e.name} ──`,e.goal,...(e.opts?e.opts.map((o,i)=>`  ${i+1}. ${o}`):[]),'');
     else if(e.t==='sys')L.push(`* ${e.text}`,'');
+    else if(e.t==='pick')L.push(`* ${t('log_pick',{선택:e.label})}`,'');
+    else if(e.t==='duel')L.push(`* ${t(e.win?'log_duel':'log_duel_tie',{A:(s.players&&s.players.A&&s.players.A.name)||'A',B:(s.players&&s.players.B&&s.players.B.name)||'B',a:e.a,b:e.b})}`,'');
+    else if(e.t==='clue')L.push(`[${t('clue_label')}] ${e.name}`,...(e.text?[e.text]:[]),'');
     else if(e.t==='dice')L.push(e.target!=null?t('txt_judge',{이름:e.name,숫자:e.total,목표:e.target,결과:t(e.ok?'success':'fail')}):t('txt_dice',{이름:e.name,숫자:e.total}),...(e.text?[e.text]:[]),'');
     else if(e.t==='msg'){L.push(`${e.name}`);segs(e.text).forEach(g=>L.push(g.k==='act'?`  (${g.text})`:`  ${g.text}`));L.push('')}
   });
@@ -1132,7 +1225,9 @@ $('#menuList').addEventListener('keydown',e=>{const it=[...$('#menuList').queryS
   if(e.key==='Escape'){setMenu(false);$('#menuBtn').focus()}
   else if(e.key==='ArrowDown'){e.preventDefault();it[(i+1)%it.length].focus()}
   else if(e.key==='ArrowUp'){e.preventDefault();it[(i-1+it.length)%it.length].focus()}});
-$('#stage').addEventListener('click',e=>{const r=e.target.closest('[data-ready]');if(r)toggleReady(r.dataset.ready);if(e.target.closest('#rollchk'))rollCheck()});
+$('#stage').addEventListener('click',e=>{const r=e.target.closest('[data-ready]');if(r)toggleReady(r.dataset.ready);if(e.target.closest('#rollchk'))rollCheck();
+  const o=e.target.closest('[data-opt]');if(o&&!o.disabled)pickOpt(+o.dataset.opt);if(e.target.closest('#duelBtn'))duelRoll()});
+$('#duelPop').addEventListener('click',e=>{if(e.target.closest('#duelOk')||e.target===$('#duelPop')){clearTimeout(duelT);$('#duelPop').hidden=true}});
 $('#lbCreate').addEventListener('click',createRoom);
 $('#lbJoin').addEventListener('click',joinRoom);
 $('#lbCode').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();joinRoom()}});

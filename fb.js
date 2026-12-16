@@ -88,10 +88,10 @@ async function real() {
       const me = auth.currentUser.uid, now = F.serverTimestamp(), ref = F.doc(F.collection(db, 'rooms'));
       const b = F.writeBatch(db);
       b.set(ref, { code: r.code, title: r.title, src: r.src, sid: r.sid, graph: r.graph, createdBy: me, members: [me],
-        players: { A: r.player, B: null }, state: { scene: r.scene, ready: { A: false, B: false }, check: null, ended: false },
+        players: { A: r.player, B: null }, state: r.state,
         sound: { music: null, amb: null }, hidden: [], createdAt: now });
       b.set(d('codes', r.code), { room: ref.id, open: true, by: me });
-      b.set(F.doc(ref, 'log', firstLog.id), { ...firstLog, by: me, at: now });
+      firstLog.forEach(e => b.set(F.doc(ref, 'log', e.id), { ...e, by: me, at: now }));
       b.set(F.doc(ref, 'rate', me), { log: now, ooc: now, oocText: '', oocRep: 0 });
       await b.commit();
       return ref.id;
@@ -157,6 +157,15 @@ async function real() {
       tx.set(F.doc(db, 'rooms', rid, 'log', entry.id), { ...entry, by: auth.currentUser.uid, at: F.serverTimestamp() });
       return true;
     }),
+    /* 진행: fn(방 데이터) → { state, logs } 를 한 거래로 씀. fn 이 null 이면 아무것도 안 함 */
+    step: (rid, fn) => F.runTransaction(db, async tx => {
+      const me = auth.currentUser.uid, rref = d('rooms', rid), r = await tx.get(rref);
+      if (!r.exists()) return null;
+      const res = fn(r.data()); if (!res) return null;
+      tx.update(rref, { state: res.state });
+      (res.logs || []).forEach(e => tx.set(F.doc(db, 'rooms', rid, 'log', e.id), { ...e, by: me, at: F.serverTimestamp() }));
+      return true;
+    }),
     setSound: (rid, ch, val) => F.updateDoc(d('rooms', rid), { ['sound.' + ch]: val }),
     hideRoom: (rid, uid) => F.updateDoc(d('rooms', rid), { hidden: F.arrayUnion(uid) })
   };
@@ -218,9 +227,9 @@ function mock() {
     createRoom: async (r, firstLog) => {
       await wait(); const id = rid(), now = Date.now();
       db.rooms[id] = { code: r.code, title: r.title, src: r.src, sid: r.sid, graph: r.graph, createdBy: session, members: [session], players: { A: r.player, B: null },
-        state: { scene: r.scene, ready: { A: false, B: false }, check: null, ended: false }, sound: { music: null, amb: null }, hidden: [], createdAt: now };
+        state: clone(r.state), sound: { music: null, amb: null }, hidden: [], createdAt: now };
       db.codes[r.code] = { room: id, open: true, by: session };
-      db.logs[id] = [{ ...firstLog, by: session, at: now }]; db.oocs[id] = [];
+      db.logs[id] = firstLog.map(e => ({ ...e, by: session, at: now })); db.oocs[id] = [];
       db.rates[id] = { [session]: { log: now, ooc: now, oocText: '', oocRep: 0 } };
       put(); return id;
     },
@@ -266,6 +275,13 @@ function mock() {
     roll: async (id, scene, check, entry) => {
       db = load(); const st = db.rooms[id].state; if (st.check || st.ended || st.scene !== scene) return false;
       st.check = check; db.logs[id].push({ ...entry, by: session, at: Date.now() }); put(); return true;
+    },
+    step: async (id, fn) => {
+      db = load(); const r = db.rooms[id]; if (!r) return null;
+      const res = fn(clone(r)); if (!res) return null;
+      r.state = clone(res.state); const now = Date.now();
+      (res.logs || []).forEach((e, i) => db.logs[id].push({ ...e, by: session, at: now + i }));
+      put(); return true;
     },
     setSound: async (id, ch, val) => { db.rooms[id].sound[ch] = val; put(); },
     hideRoom: async (id, uid) => { const r = db.rooms[id]; if (!r.hidden.includes(uid)) r.hidden.push(uid); put(); }

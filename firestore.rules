@@ -1,5 +1,5 @@
 rules_version = '2';
-// 역극 테이블 · Firestore 접근 규칙 (4-1: 계정, 초대 코드, 캐릭터, 시나리오, 방, 도배 방지)
+// 역극 테이블 · Firestore 접근 규칙 (4-2: 계정, 초대 코드, 캐릭터, 시나리오, 방, 도배 방지)
 // Firebase 콘솔 → Firestore Database → 규칙 탭에 전체를 붙여넣고 게시.
 service cloud.firestore {
   match /databases/{db}/documents {
@@ -145,7 +145,74 @@ service cloud.firestore {
           && (!('startedAt' in v) || v.startedAt is number));
       }
 
-      // 진행 상태 바꾸기: 준비 토글 / 장면 이동 / 이야기 끝 / 판정
+      // 진행 상태
+      // 연결표(graph)의 장면마다 k: 's' 장면 · 'c' 탐색 · 'q' 선택지
+      //   to / ok / no / opt[번호] = 단서·갈림 노드를 지나 닿을 수 있는 장면들 ('' = 끝)
+      // 서버는 "갈 수 있는 장면 중 하나인지"까지만 확인함 (어느 갈래인지는 브라우저 계산)
+      function stateShape(s) {
+        return s.keys().hasOnly(['scene', 'ready', 'check', 'ended', 'clues', 'pick', 'duel'])
+          && s.clues is list && s.clues.size() <= 60
+          && s.ready.keys().hasOnly(['A', 'B']) && s.pick.keys().hasOnly(['A', 'B']) && s.duel.keys().hasOnly(['A', 'B']);
+      }
+      function stays(s0, s1) {
+        return s1.scene == s0.scene && s1.ended == false && s1.clues == s0.clues;
+      }
+      function rolled(v) { return v is int && v >= 1 && v <= 20; }
+      // 머무는 동안 바뀌는 것
+      function stayOk(g, s0, s1, me, you) {
+        return stays(s0, s1) && (
+          // 1) 내 준비 완료만 켜고 끄기 (둘 다 켜지는 순간은 이동으로)
+          (g.k != 'q' && s1.check == s0.check && s1.pick == s0.pick && s1.duel == s0.duel
+            && s1.ready[me] is bool && s1.ready[you] == s0.ready[you]
+            && !(s1.ready.A == true && s1.ready.B == true)
+            && (s1.ready[me] == false || g.c == 0 || s0.check != null))
+          ||
+          // 2) 판정: 장면마다 한 번, 성공 여부는 목표값대로
+          (g.k == 'c' && s0.check == null && s1.ready == s0.ready && s1.pick == s0.pick && s1.duel == s0.duel
+            && s1.check.keys().hasOnly(['id', 'total', 'ok']) && fits(s1.check.id, 40)
+            && rolled(s1.check.total) && s1.check.ok == (s1.check.total >= g.c))
+          ||
+          // 3) 선택지: 내 선택만 바꾸기 (주사위 도중엔 불가, 같은 걸 고르는 순간은 이동으로)
+          (g.k == 'q' && s1.ready == s0.ready && s1.check == s0.check
+            && s0.duel == {'A': null, 'B': null} && s1.duel == s0.duel
+            && s1.pick[you] == s0.pick[you]
+            && (s1.pick[me] == null || (s1.pick[me] is int && s1.pick[me] >= 0 && s1.pick[me] < g.n))
+            && !(s1.pick[me] != null && s1.pick[me] == s0.pick[you]))
+          ||
+          // 4) 갈렸을 때 주사위: 먼저 굴린 사람의 숫자만 기록
+          (g.k == 'q' && s1.ready == s0.ready && s1.check == s0.check && s1.pick == s0.pick
+            && s0.pick.A != null && s0.pick.B != null && s0.pick.A != s0.pick.B
+            && s0.duel[me] == null && s0.duel[you] == null && s1.duel[you] == null && rolled(s1.duel[me]))
+          ||
+          // 5) 같은 숫자면 다시 굴리기
+          (g.k == 'q' && s1.ready == s0.ready && s1.check == s0.check && s1.pick == s0.pick
+            && s0.pick.A != s0.pick.B && s0.duel[you] != null && s0.duel[me] == null
+            && s1.duel == {'A': null, 'B': null})
+        );
+      }
+      // 다음 장면으로 갈 수 있는 때
+      function canMove(g, s0, me, you) {
+        return g.k == 'q'
+          ? (s0.pick[you] != null
+              && ((s0.duel == {'A': null, 'B': null})
+                  || (s0.pick.A != null && s0.pick.B != null && s0.pick.A != s0.pick.B && s0.duel[you] != null && s0.duel[me] == null)))
+          : (s0.ready[you] == true && s0.ready[me] == false && (g.c == 0 || s0.check != null));
+      }
+      function targets(g, s0, you) {
+        return g.k == 'q'
+          ? (s0.duel[you] != null ? g.opt[string(s0.pick.A)].concat(g.opt[string(s0.pick.B)]) : g.opt[string(s0.pick[you])])
+          : (g.k == 's' ? g.to : (s0.check.ok ? g.ok : g.no));
+      }
+      function moveOk(r, g, s0, s1, me, you) {
+        return canMove(g, s0, me, you) && s1.clues.hasAll(s0.clues) && (
+          (s1.ended == false && s1.scene != '' && s1.scene in targets(g, s0, you) && s1.scene in r.graph
+            && s1.ready == {'A': false, 'B': false} && s1.check == null
+            && s1.pick == {'A': null, 'B': null} && s1.duel == {'A': null, 'B': null})
+          ||
+          (s1.ended == true && '' in targets(g, s0, you) && s1.scene == s0.scene
+            && s1.ready == {'A': false, 'B': false})
+        );
+      }
       function stateOk() {
         let r = resource.data;
         let s0 = r.state;
@@ -153,35 +220,8 @@ service cloud.firestore {
         let me = roleIn(r);
         let you = me == 'A' ? 'B' : 'A';
         let g = r.graph[s0.scene];
-        let judged = g.c == 0 || s0.check != null;
-        let next = g.c == 0 ? g.n : (s0.check != null && s0.check.ok ? g.ok : g.no);
-        return s0.ended == false && r.players.B != null && (me == 'A' || me == 'B') && (
-          // 1) 내 준비 완료만 켜고 끄기 (둘 다 켜지는 순간은 2·3번으로)
-          (s1.keys().hasOnly(['scene', 'ready', 'check', 'ended'])
-            && s1.scene == s0.scene && s1.check == s0.check && s1.ended == false
-            && s1.ready.keys().hasOnly(['A', 'B'])
-            && s1.ready[me] is bool && s1.ready[you] == s0.ready[you]
-            && !(s1.ready.A == true && s1.ready.B == true)
-            && (s1.ready[me] == false || judged))
-          ||
-          // 2) 상대가 준비된 상태에서 내가 눌러 다음 장면으로
-          (s0.ready[you] == true && s0.ready[me] == false && judged && next != ''
-            && s1 == {'scene': next, 'ready': {'A': false, 'B': false}, 'check': null, 'ended': false})
-          ||
-          // 3) 다음 장면이 없으면 이야기 끝
-          (s0.ready[you] == true && s0.ready[me] == false && judged && next == ''
-            && s1 == {'scene': s0.scene, 'ready': {'A': false, 'B': false}, 'check': s0.check, 'ended': true})
-          ||
-          // 4) 판정: 장면마다 한 번, 결과와 갈림길은 연결표대로
-          (g.c > 0 && s0.check == null
-            && s1.keys().hasOnly(['scene', 'ready', 'check', 'ended'])
-            && s1.scene == s0.scene && s1.ready == s0.ready && s1.ended == false
-            && s1.check.keys().hasOnly(['id', 'total', 'ok', 'next'])
-            && fits(s1.check.id, 40)
-            && s1.check.total is int && s1.check.total >= 1 && s1.check.total <= 20
-            && s1.check.ok == (s1.check.total >= g.c)
-            && s1.check.next == (s1.check.ok ? g.ok : g.no))
-        );
+        return s0.ended == false && r.players.B != null && (me == 'A' || me == 'B') && stateShape(s1)
+          && (stayOk(g, s0, s1, me, you) || moveOk(r, g, s0, s1, me, you));
       }
 
       allow get: if isMember()
@@ -199,7 +239,10 @@ service cloud.firestore {
         && request.resource.data.src == get(/databases/$(db)/documents/scenarios/$(request.resource.data.sid)).data.src
         && request.resource.data.graph is map && request.resource.data.graph.size() <= 200
         && request.resource.data.state.scene in request.resource.data.graph
-        && request.resource.data.state == {'scene': request.resource.data.state.scene, 'ready': {'A': false, 'B': false}, 'check': null, 'ended': false}
+        && stateShape(request.resource.data.state)
+        && request.resource.data.state.ready == {'A': false, 'B': false}
+        && request.resource.data.state.check == null && request.resource.data.state.ended == false
+        && request.resource.data.state.pick == {'A': null, 'B': null} && request.resource.data.state.duel == {'A': null, 'B': null}
         && request.resource.data.sound == {'music': null, 'amb': null}
         && request.resource.data.hidden == []
         && request.resource.data.createdAt == request.time;
@@ -289,13 +332,35 @@ service cloud.firestore {
             ||
             // 장면 시작: 방을 만들 때, 또는 장면이 바뀌는 거래 안에서만
             (d().t == 'scene'
-              && d().keys().hasOnly(['t', 'id', 'node', 'name', 'goal', 'by', 'at'])
+              && d().keys().hasOnly(['t', 'id', 'node', 'name', 'goal', 'opts', 'by', 'at'])
+              && (!('opts' in d()) || (d().opts is list && d().opts.size() <= 4))
               && d().node == after().state.scene
               && fits(d().name, 40)
               && fits(d().goal, 4000)
               && (!exists(roomPath())
                   || get(roomPath()).data.state.scene != d().name
-                  || (get(roomPath()).data.state.check != null && after().state.check == null)))
+                  || (get(roomPath()).data.state.check != null && after().state.check == null)
+                  || get(roomPath()).data.state.pick != after().state.pick))
+            ||
+            // 단서 얻기: 이번 거래에서 새로 생긴 단서만
+            (d().t == 'clue'
+              && d().keys().hasOnly(['t', 'id', 'name', 'text', 'by', 'at'])
+              && fits(d().name, 30) && fits(d().text, 2000)
+              && d().name in after().state.clues
+              && (!exists(roomPath()) || !(d().name in get(roomPath()).data.state.clues)))
+            ||
+            // 선택 결과: 선택 상태가 정리되는 거래 안에서만
+            (d().t == 'pick'
+              && d().keys().hasOnly(['t', 'id', 'label', 'by', 'at'])
+              && fits(d().label, 60)
+              && get(roomPath()).data.state.pick != after().state.pick)
+            ||
+            // 갈렸을 때 주사위 결과
+            (d().t == 'duel'
+              && d().keys().hasOnly(['t', 'id', 'a', 'b', 'pa', 'pb', 'la', 'lb', 'win', 'by', 'at'])
+              && rolled(d().a) && rolled(d().b) && d().pa is int && d().pb is int
+              && fits(d().la, 60) && fits(d().lb, 60) && d().win in ['', 'A', 'B']
+              && get(roomPath()).data.state.duel != after().state.duel)
             ||
             // 이야기 끝
             (d().t == 'sys'

@@ -1,66 +1,167 @@
-/* 역극 테이블 · 노드 시나리오 편집기 (4-1)
+/* 역극 테이블 · 노드 시나리오 편집기 (4-2)
    시나리오 저장 형식: { v:1, title, nodes:{ id:{ t, x, y, ... } } }
-   - start: next
-   - scene: name, goal, next
-   - check: name, goal, target, okText, okNext, noText, noNext
-   - end:   name (엔딩 이름)
-   - memo:  text                                                      */
+   멈추는 노드(플레이어가 머무는 곳)
+   - scene:  name, goal, next
+   - check:  name, goal, target, okText, okNext, noText, noNext
+   - choice: name, goal, opts:[{label, next}] (2~4)
+   지나가는 노드(바로 다음으로 넘어감)
+   - clue:   name(단서 이름), text(얻을 때 문구), next
+   - clueIf: clue(단서 이름 또는 판정 결과 키), yes, no
+   - random: outs:[id, id, …] (2~4)
+   그 밖
+   - start: next · end: name(엔딩 이름) · memo: text                          */
 (function () {
   'use strict';
-  const TYPES = ['start', 'scene', 'check', 'end', 'memo'];
-  const COLOR = { start: 'var(--p2)', scene: 'var(--p1)', check: 'var(--p0)', end: 'var(--p3)', memo: 'var(--mute)' };
-  const WIDTH = { start: 120, scene: 200, check: 210, end: 180, memo: 210 };
-  const FUTURE = [['ed_t_clue', 'var(--p4)'], ['ed_t_clue_if', 'var(--p4)'], ['ed_t_choice', 'var(--p5)'], ['ed_t_random', 'var(--p3)'], ['ed_t_secret', 'var(--p2)']];
+  const TYPES = ['start', 'scene', 'check', 'choice', 'clue', 'clueIf', 'random', 'end', 'memo'];
+  const COLOR = { start: 'var(--p2)', scene: 'var(--p1)', check: 'var(--p0)', choice: 'var(--p5)', clue: 'var(--p4)', clueIf: 'var(--p4)', random: 'var(--p3)', end: 'var(--p3)', memo: 'var(--mute)' };
+  const WIDTH = { start: 120, scene: 200, check: 210, choice: 220, clue: 180, clueIf: 190, random: 170, end: 180, memo: 210 };
+  const FUTURE = [['ed_t_secret', 'var(--p2)']];
   const nid = () => 'n' + Math.random().toString(36).slice(2, 9);
-  const OUTS = { start: ['next'], scene: ['next'], check: ['okNext', 'noNext'], end: [], memo: [] };
-  const hasIn = n => !!n && (n.t === 'scene' || n.t === 'check' || n.t === 'end');
-  const isScene = n => !!n && (n.t === 'scene' || n.t === 'check');
+  const STOP = new Set(['scene', 'check', 'choice']), PASS = new Set(['clue', 'clueIf', 'random']);
+  const isStop = n => !!n && STOP.has(n.t);
+  const hasIn = n => !!n && n.t !== 'start' && n.t !== 'memo';
+  const isScene = isStop;
   const clone = v => JSON.parse(JSON.stringify(v));
+  const chkKey = (id, ok) => `chk:${id}:${ok ? 'ok' : 'no'}`;
+
+  /* 노드의 출구(연결점) */
+  function outKeys(n) {
+    switch (n.t) {
+      case 'start': case 'scene': case 'clue': return ['next'];
+      case 'check': return ['okNext', 'noNext'];
+      case 'clueIf': return ['yes', 'no'];
+      case 'choice': return (n.opts || []).map((_, i) => 'opt' + i);
+      case 'random': return (n.outs || []).map((_, i) => 'rnd' + i);
+      default: return [];
+    }
+  }
+  function getOut(n, k) {
+    if (n.t === 'choice' && k.startsWith('opt')) return ((n.opts || [])[+k.slice(3)] || {}).next || '';
+    if (n.t === 'random' && k.startsWith('rnd')) return (n.outs || [])[+k.slice(3)] || '';
+    return n[k] || '';
+  }
+  function setOut(n, k, v) {
+    if (n.t === 'choice' && k.startsWith('opt')) { const o = (n.opts || [])[+k.slice(3)]; if (o) o.next = v || ''; return; }
+    if (n.t === 'random' && k.startsWith('rnd')) { if (n.outs) n.outs[+k.slice(3)] = v || ''; return; }
+    n[k] = v || '';
+  }
+
+  /* 단서 갈림에서 고를 수 있는 것: 단서 얻기 노드의 이름 + 탐색 장면의 성공/실패 */
+  function clueOptions(N, t) {
+    const out = [], seen = new Set();
+    Object.keys(N).forEach(id => { const n = N[id]; if (n.t === 'clue' && (n.name || '').trim() && !seen.has(n.name.trim())) { seen.add(n.name.trim()); out.push({ key: n.name.trim(), label: t('ed_clue_named', { 단서: n.name.trim() }) }); } });
+    Object.keys(N).forEach(id => { const n = N[id]; if (n.t === 'check') { const nm = (n.name || '').trim() || t('ed_noname'); out.push({ key: chkKey(id, true), label: t('ed_clue_chk', { 장면: nm, 결과: t('success') }) }); out.push({ key: chkKey(id, false), label: t('ed_clue_chk', { 장면: nm, 결과: t('fail') }) }); } });
+    return out;
+  }
+  function clueLabel(N, key, t) {
+    if (!key) return '';
+    const m = /^chk:(.+):(ok|no)$/.exec(key);
+    if (m) { const n = N[m[1]]; return t('ed_clue_chk', { 장면: (n && (n.name || '').trim()) || t('ed_noname'), 결과: t(m[2] === 'ok' ? 'success' : 'fail') }); }
+    return t('ed_clue_named', { 단서: key });
+  }
+
+  /* 지나가는 노드를 거쳐 닿을 수 있는 멈춤 노드들 ('' = 끝) */
+  function reach(N, ptr) {
+    const out = new Set(), seen = new Set(), q = [ptr];
+    while (q.length) {
+      const id = q.shift(), n = N[id];
+      if (!n || n.t === 'end' || n.t === 'start' || n.t === 'memo') { out.add(''); continue; }
+      if (STOP.has(n.t)) { out.add(id); continue; }
+      if (seen.has(id)) continue; seen.add(id);
+      outKeys(n).forEach(k => q.push(getOut(n, k)));
+    }
+    return [...out].sort();
+  }
+
+  /* 실제로 지나가기: 단서를 모으고, 갈림을 정하고, 다음 멈춤 노드(또는 끝)에 도착 */
+  function walk(N, ptr, clues, rnd) {
+    const have = new Set(clues || []), gained = [];
+    rnd = rnd || Math.random;
+    let id = ptr;
+    for (let i = 0; i < 80; i++) {
+      const n = N[id];
+      if (!n || n.t === 'start' || n.t === 'memo') return { end: true, endName: '', gained, clues: [...have] };
+      if (n.t === 'end') return { end: true, endName: (n.name || '').trim(), gained, clues: [...have] };
+      if (STOP.has(n.t)) return { end: false, stop: id, gained, clues: [...have] };
+      if (n.t === 'clue') { const nm = (n.name || '').trim(); if (nm && !have.has(nm)) { have.add(nm); gained.push({ name: nm, text: n.text || '' }); } id = n.next; }
+      else if (n.t === 'clueIf') id = have.has(n.clue) ? n.yes : n.no;
+      else if (n.t === 'random') { const o = (n.outs || []).filter(Boolean); id = o.length ? o[Math.floor(rnd() * o.length)] : ''; }
+    }
+    return { end: true, endName: '', gained, clues: [...have] };
+  }
+
+  /* 서버 규칙용 장면 연결표 */
+  function graph(ps) {
+    const N = ps.nodes, g = {};
+    ps.scenes.forEach(s => {
+      const n = N[s.id];
+      if (n.t === 'scene') g[s.id] = { k: 's', c: 0, to: reach(N, n.next) };
+      else if (n.t === 'check') g[s.id] = { k: 'c', c: s.check.target, ok: reach(N, n.okNext), no: reach(N, n.noNext) };
+      else { const opt = {}; (n.opts || []).forEach((o, i) => { opt[String(i)] = reach(N, o.next); }); g[s.id] = { k: 'q', c: 0, n: (n.opts || []).length, opt }; }
+    });
+    return g;
+  }
 
   /* ---------------------------------------------------------------- 읽기 · 점검 */
   function compile(d, t) {
     const N = (d && d.nodes) || {}, ids = Object.keys(N), errList = [], warnList = [], issues = {};
     const add = (id, msg, err) => { (err ? errList : warnList).push({ id, msg }); if (id) (issues[id] = issues[id] || []).push({ msg, err }); };
-    const link = (n, k) => (N[n[k]] && hasIn(N[n[k]]) ? n[k] : '');
+    const linked = (n, k) => { const to = getOut(n, k); return N[to] && hasIn(N[to]) ? to : ''; };
+    const nm = n => (n.name || '').trim() || t('ed_noname');
     const scenes = [], ends = {};
     ids.forEach(id => {
       const n = N[id];
       if (n.t === 'end') ends[id] = (n.name || '').trim();
-      if (!isScene(n)) return;
+      if (n.t === 'clue') { if (!(n.name || '').trim()) add(id, t('ed_e_clue'), true); if (!linked(n, 'next')) add(id, t('ed_w_pass_open', { 노드: t('ed_t_clue') }), false); }
+      if (n.t === 'clueIf') { if (!n.clue) add(id, t('ed_e_clueif'), true); if (!linked(n, 'yes') || !linked(n, 'no')) add(id, t('ed_w_pass_open', { 노드: t('ed_t_clueIf') }), false); }
+      if (n.t === 'random') { const o = n.outs || []; if (o.length < 2) add(id, t('ed_e_random'), true); if (o.some(x => !N[x])) add(id, t('ed_w_pass_open', { 노드: t('ed_t_random') }), false); }
+      if (!isStop(n)) return;
       const name = (n.name || '').trim();
       if (!name) add(id, t('ed_e_name'), true);
-      if (!(n.goal || '').trim()) add(id, t('ed_e_goal', { 장면: name || t('ed_noname') }), true);
+      if (!(n.goal || '').trim()) add(id, t('ed_e_goal', { 장면: nm(n) }), true);
       if (n.t === 'check') {
         const tg = Number(n.target);
-        if (!(Number.isInteger(tg) && tg >= 1 && tg <= 20)) add(id, t('ed_e_target', { 장면: name || t('ed_noname') }), true);
-        if (!link(n, 'okNext') || !link(n, 'noNext')) add(id, t('ed_w_open', { 장면: name || t('ed_noname') }), false);
-        scenes.push({ id, name, goal: n.goal || '', next: '', check: { target: tg }, ok: { text: n.okText || '', next: link(n, 'okNext') }, no: { text: n.noText || '', next: link(n, 'noNext') } });
+        if (!(Number.isInteger(tg) && tg >= 1 && tg <= 20)) add(id, t('ed_e_target', { 장면: nm(n) }), true);
+        if (!linked(n, 'okNext') || !linked(n, 'noNext')) add(id, t('ed_w_open', { 장면: nm(n) }), false);
+        scenes.push({ id, kind: 'check', name, goal: n.goal || '', next: '', check: { target: tg }, ok: { text: n.okText || '', next: linked(n, 'okNext') }, no: { text: n.noText || '', next: linked(n, 'noNext') } });
+      } else if (n.t === 'choice') {
+        const o = n.opts || [];
+        if (o.length < 2 || o.length > 4) add(id, t('ed_e_opts', { 장면: nm(n) }), true);
+        if (o.some(x => !(x.label || '').trim())) add(id, t('ed_e_optlabel', { 장면: nm(n) }), true);
+        if (o.some((x, i) => !linked(n, 'opt' + i))) add(id, t('ed_w_open', { 장면: nm(n) }), false);
+        scenes.push({ id, kind: 'choice', name, goal: n.goal || '', next: '', check: null, ok: null, no: null, opts: o.map((x, i) => ({ label: (x.label || '').trim(), next: linked(n, 'opt' + i) })) });
       } else {
-        if (!link(n, 'next')) add(id, t('ed_w_open', { 장면: name || t('ed_noname') }), false);
-        scenes.push({ id, name, goal: n.goal || '', next: link(n, 'next'), check: null, ok: null, no: null });
+        if (!linked(n, 'next')) add(id, t('ed_w_open', { 장면: nm(n) }), false);
+        scenes.push({ id, kind: 'scene', name, goal: n.goal || '', next: linked(n, 'next'), check: null, ok: null, no: null });
       }
     });
     const starts = ids.filter(id => N[id].t === 'start');
-    let first = '';
+    let first = '', startPtr = '';
     if (!starts.length) add('', t('ed_e_nostart'), true);
     else {
       starts.slice(1).forEach(id => add(id, t('ed_e_twostart'), true));
-      const s = N[starts[0]];
-      first = isScene(N[s.next]) ? s.next : '';
+      startPtr = N[starts[0]].next || '';
+      const r = reach(N, startPtr);
+      first = r.find(x => x) || '';
       if (!first) add(starts[0], t('ed_e_startlink'), true);
     }
     if (!scenes.length) add('', t('ed_e_none'), true);
     if (scenes.length > 200) add('', t('ed_e_many'), true);
-    if (first) {
-      const seen = new Set(), q = [first];
-      while (q.length) {
-        const id = q.shift(); if (seen.has(id) || !isScene(N[id])) continue; seen.add(id);
-        const s = scenes.find(x => x.id === id);
-        [s.next, s.ok && s.ok.next, s.no && s.no.next].forEach(x => x && q.push(x));
-      }
-      scenes.forEach(s => { if (!seen.has(s.id)) add(s.id, t('ed_w_unreach', { 장면: s.name || t('ed_noname') }), false); });
+    /* 지나가는 노드끼리 도는 고리 */
+    const color = {};
+    const dfs = id => {
+      const n = N[id]; if (!n || !PASS.has(n.t)) return false;
+      if (color[id] === 1) return true; if (color[id] === 2) return false;
+      color[id] = 1; const bad = outKeys(n).some(k => dfs(getOut(n, k))); color[id] = 2; return bad;
+    };
+    ids.forEach(id => { if (PASS.has(N[id].t) && color[id] !== 2 && dfs(id)) add(id, t('ed_e_loop'), true); });
+    /* 시작에서 닿는지 */
+    if (startPtr) {
+      const seen = new Set(), q = [startPtr];
+      while (q.length) { const id = q.shift(), n = N[id]; if (!n || seen.has(id)) continue; seen.add(id); outKeys(n).forEach(k => q.push(getOut(n, k))); }
+      ids.forEach(id => { const n = N[id]; if ((isStop(n) || PASS.has(n.t)) && !seen.has(id)) add(id, t('ed_w_unreach', { 장면: isStop(n) ? nm(n) : t('ed_t_' + n.t) }), false); });
     }
-    return { title: ((d && d.title) || '').trim() || t('untitled'), scenes, first, ends, errors: errList.map(e => e.msg), errList, warnList, issues };
+    return { title: ((d && d.title) || '').trim() || t('untitled'), nodes: N, scenes, first, startPtr, ends, errors: errList.map(e => e.msg), errList, warnList, issues };
   }
 
   /* 자동 배치: 시작에서 몇 걸음 떨어졌는지로 열을 정함 */
@@ -71,7 +172,7 @@
       col[st] = 0; const q = [st];
       while (q.length) {
         const id = q.shift(), n = N[id];
-        (OUTS[n.t] || []).forEach(k => { const to = n[k]; if (to && N[to] && col[to] == null) { col[to] = col[id] + 1; q.push(to); } });
+        outKeys(n).forEach(k => { const to = getOut(n, k); if (to && N[to] && col[to] == null) { col[to] = col[id] + 1; q.push(to); } });
       }
     }
     let max = Math.max(0, ...Object.values(col));
@@ -83,19 +184,20 @@
     });
   }
 
-  /* 글 형식(예전 시나리오) → 노드 */
-  function fromText(p) {
+  /* 글 형식(예전 시나리오) → 노드. fixed=true 이면 같은 글은 늘 같은 id (방 진행용) */
+  function fromText(p, fixed) {
+    let k = 0; const mk = () => (fixed ? 'x' + (k++) : nid());
     const nodes = {}, idOf = {};
-    p.scenes.forEach(s => { idOf[s.name] = idOf[s.name] || nid(); });
-    const endId = nid(); let needEnd = false;
+    p.scenes.forEach(s => { idOf[s.name] = idOf[s.name] || mk(); });
+    const endId = fixed ? 'xend' : nid(); let needEnd = false;
     const to = n => { if (n && idOf[n]) return idOf[n]; needEnd = true; return endId; };
     p.scenes.forEach(s => {
-      const k = idOf[s.name];
-      if (s.check) nodes[k] = { t: 'check', name: s.name, goal: s.goal, target: s.check.target, okText: s.ok ? s.ok.text : '', okNext: to((s.ok && s.ok.next) || s.next), noText: s.no ? s.no.text : '', noNext: to((s.no && s.no.next) || s.next) };
-      else nodes[k] = { t: 'scene', name: s.name, goal: s.goal, next: to(s.next) };
+      const id = idOf[s.name];
+      if (s.check) nodes[id] = { t: 'check', name: s.name, goal: s.goal, target: s.check.target, okText: s.ok ? s.ok.text : '', okNext: to((s.ok && s.ok.next) || s.next), noText: s.no ? s.no.text : '', noNext: to((s.no && s.no.next) || s.next) };
+      else nodes[id] = { t: 'scene', name: s.name, goal: s.goal, next: to(s.next) };
     });
     if (needEnd) nodes[endId] = { t: 'end', name: '' };
-    nodes[nid()] = { t: 'start', next: p.scenes[0] ? idOf[p.scenes[0].name] : '' };
+    nodes[fixed ? 'xstart' : nid()] = { t: 'start', next: p.scenes[0] ? idOf[p.scenes[0].name] : '' };
     const d = { v: 1, title: p.title || '', nodes }; layout(d); return d;
   }
 
@@ -150,7 +252,8 @@
 .ed-h .warn{margin-left:auto;flex:none;width:18px;height:18px;border-radius:50%;border:1px solid var(--mute);color:var(--mute);font-size:11px;display:flex;align-items:center;justify-content:center}
 .ed-b{padding:8px 14px 10px;font:12px/1.55 var(--fs),serif;color:var(--mute);overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
 .ed-b:empty{display:none}
-.ed-row{position:relative;height:26px;display:flex;align-items:center;justify-content:flex-end;padding-right:16px;font-size:12px}
+.ed-row{position:relative;height:26px;display:flex;align-items:center;justify-content:flex-end;padding-right:16px;padding-left:14px;font-size:12px}
+.ed-rl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ed-in,.ed-out{position:absolute;width:14px;height:14px;border-radius:50%;background:var(--bg);border:2px solid currentColor}
 .ed-in{left:-8px;top:10px;pointer-events:none}
 .ed-out{right:-8px;top:50%;margin-top:-7px;cursor:crosshair}
@@ -178,6 +281,10 @@
 .ed-ins input.big{font-size:16px;font-weight:700}
 .ed-ins textarea{resize:vertical;min-height:72px}
 .ed-ins .num{width:64px;text-align:center;font-weight:700}
+.ed-ins select{width:100%;min-height:36px;font-size:13px}
+.ed-ins .optrow{display:flex;gap:6px;align-items:center}
+.ed-ins .optrow input{flex:1;font-size:14px}
+.ed-ins .optrow button{min-height:30px;width:30px;padding:0;flex:none}
 .ed-ins .line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--ink)}
 .ed-ins .mute{color:var(--mute);font-size:12px;line-height:1.6}
 .ed-ins .iss{display:grid;gap:6px}
@@ -267,21 +374,30 @@
     }
 
     /* -------- 그리기 */
-    const nameOf = id => { const n = N()[id]; if (!n) return ''; if (n.t === 'end') return n.name ? t('ed_end_named', { 엔딩: n.name }) : t('ed_t_end'); return n.name || t('ed_t_' + n.t); };
+    const nameOf = id => { const n = N()[id]; if (!n) return ''; if (n.t === 'end') return n.name ? t('ed_end_named', { 엔딩: n.name }) : t('ed_t_end');
+      if (n.t === 'clue') return n.name ? t('ed_clue_head', { 단서: n.name }) : t('ed_t_clue');
+      if (n.t === 'clueIf' || n.t === 'random') return t('ed_t_' + n.t);
+      return n.name || t('ed_t_' + n.t); };
+    const muteKey = k => k === 'noNext' || k === 'no';
     function nodeHTML(id) {
       const n = N()[id], c = COLOR[n.t], iss = check.issues[id] || [], bad = iss.some(x => x.err);
       const mark = iss.length ? `<span class="${bad ? 'bad' : 'warn'}" title="${esc(iss.map(x => x.msg).join('\n'))}">!</span>` : '';
-      const out = (k, cls = '') => `<span class="ed-out ${n[k] && N()[n[k]] ? 'on' : ''} ${cls}" data-out="${k}" style="color:${k === 'noNext' ? 'var(--mute)' : c}"></span>`;
+      const out = k => { const to = getOut(n, k); return `<span class="ed-out ${to && N()[to] ? 'on' : ''}" data-out="${k}" style="color:${muteKey(k) ? 'var(--mute)' : c}"></span>`; };
+      const row = (k, label, col) => `<div class="ed-row" style="color:${col || c}"><span class="ed-rl">${label}</span>${out(k)}</div>`;
       const inPin = hasIn(n) ? `<span class="ed-in" style="color:${c}"></span>` : '';
       let head = `<div class="ed-h" style="background:linear-gradient(90deg, color-mix(in srgb, ${c} 22%, transparent), transparent)"><span class="ed-dot" style="background:${c}"></span><b>${esc(n.t === 'memo' ? t('ed_t_memo') : nameOf(id))}</b>${mark}</div>`;
       let body = '';
       if (n.t === 'scene') body = `<div class="ed-b">${esc(n.goal || '')}</div>`;
-      else if (n.t === 'check') body = `<div class="ed-b" style="-webkit-line-clamp:2">${tH('ed_check_line', { 목표: Number(n.target) || '?' })}${n.goal ? ' · ' + esc(n.goal) : ''}</div><div class="ed-row" style="color:${c}">${tH('success')}${out('okNext')}</div><div class="ed-row" style="color:var(--mute);margin-bottom:6px">${tH('fail')}${out('noNext')}</div>`;
+      else if (n.t === 'check') body = `<div class="ed-b" style="-webkit-line-clamp:2">${tH('ed_check_line', { 목표: Number(n.target) || '?' })}${n.goal ? ' · ' + esc(n.goal) : ''}</div>${row('okNext', tH('success'))}${row('noNext', tH('fail'), 'var(--mute)')}<div style="height:6px"></div>`;
+      else if (n.t === 'choice') body = `<div class="ed-b" style="-webkit-line-clamp:2">${esc(n.goal || '')}</div>${(n.opts || []).map((o, i) => row('opt' + i, esc(o.label || t('ed_opt_n', { 번호: i + 1 })))).join('')}<div style="height:6px"></div>`;
+      else if (n.t === 'clue') body = `<div class="ed-b">${n.text ? esc(n.text) : tH('ed_clue_body')}</div>`;
+      else if (n.t === 'clueIf') body = `<div class="ed-b" style="-webkit-line-clamp:2">${n.clue ? esc(clueLabel(N(), n.clue, t)) : tH('ed_clueif_pick')}</div>${row('yes', tH('ed_yes'))}${row('no', tH('ed_no'), 'var(--mute)')}<div style="height:6px"></div>`;
+      else if (n.t === 'random') body = `<div class="ed-b">${tH('ed_random_body', { 수: (n.outs || []).length })}</div>${(n.outs || []).map((_, i) => row('rnd' + i, tH('ed_rnd_n', { 번호: i + 1 }))).join('')}<div style="height:6px"></div>`;
       else if (n.t === 'end') body = `<div class="ed-b">${tH(n.name ? 'ed_end_note' : 'ed_end_default')}</div>`;
       else if (n.t === 'memo') body = `<div class="ed-b">${esc(n.text || '')}</div>`;
-      if (n.t === 'start' || n.t === 'scene') head = head.replace('</div>', `${out('next')}</div>`);
-      const s = isPicked(id);
-      return `<div class="ed-n ${n.t}${s ? ' sel' : ''}" data-id="${esc(id)}" style="left:${n.x}px;top:${n.y}px;width:${WIDTH[n.t]}px">${inPin}${head}${body}</div>`;
+      if (n.t === 'start' || n.t === 'scene' || n.t === 'clue') head = head.replace(/<\/div>$/, `${out('next')}</div>`);
+      const sp = isPicked(id);
+      return `<div class="ed-n ${n.t}${sp ? ' sel' : ''}" data-id="${esc(id)}" style="left:${n.x}px;top:${n.y}px;width:${WIDTH[n.t]}px">${inPin}${head}${body}</div>`;
     }
     function renderNodes() { nodesEl.innerHTML = Object.keys(N()).map(nodeHTML).join(''); renderWires(); if (typeof miniSoon === 'function') miniSoon(); }
     function wirePath(a, b) {
@@ -298,11 +414,11 @@
       let h = '';
       Object.keys(N()).forEach(id => {
         const n = N()[id];
-        (OUTS[n.t] || []).forEach(k => {
-          const to = n[k]; if (!to || !N()[to]) return;
+        outKeys(n).forEach(k => {
+          const to = getOut(n, k); if (!to || !N()[to]) return;
           const a = pinPos(id, k), b = pinPos(to, 'in'); if (!a || !b) return;
           const d = wirePath(a, b), on = sel && sel.type === 'wire' && sel.id === id && sel.key === k;
-          const col = k === 'noNext' ? 'var(--mute)' : COLOR[n.t === 'start' ? 'start' : n.t === 'check' ? 'check' : 'scene'];
+          const col = muteKey(k) ? 'var(--mute)' : COLOR[n.t];
           h += `<path d="${d}" fill="none" stroke="${col}" stroke-width="${on ? 4 : 2.2}" opacity="${on ? 1 : .85}"/><path class="hit" d="${d}" fill="none" stroke="transparent" stroke-width="14" data-wire="${esc(id)}" data-key="${k}"/>`;
         });
       });
@@ -316,8 +432,9 @@
       const del = q('.ed-delb'); del.disabled = !doc.id; del.textContent = t(delArm ? 'del_confirm' : 'del');
     }
     function renderPal() {
-      q('.ed-pal').innerHTML = `<div class="ed-lab">${tH('ed_pal')}</div>` +
-        TYPES.map(k => `<div class="ed-item" data-add="${k}"><span class="ed-dot" style="background:${COLOR[k]}"></span>${tH('ed_t_' + k)}</div>`).join('') +
+      q('.ed-pal').innerHTML = `<div class="ed-lab" style="margin-bottom:2px">${tH('ed_pal')}</div>` +
+        [['ed_pal_stop', ['scene', 'check', 'choice']], ['ed_pal_pass', ['clue', 'clueIf', 'random']], ['ed_pal_etc', ['start', 'end', 'memo']]].map(([lab, ks], gi) =>
+          `<div class="ed-lab" style="margin-top:${gi ? 10 : 0}px">${tH(lab)}</div>` + ks.map(k => `<div class="ed-item" data-add="${k}"><span class="ed-dot" style="background:${COLOR[k]}"></span>${tH('ed_t_' + k)}</div>`).join('')).join('') +
         `<div class="ed-lab" style="margin-top:14px">${tH('ed_pal_next')}</div>` +
         FUTURE.map(([k, c]) => `<div class="ed-item fut"><span class="ed-dot" style="background:${c}"></span>${tH(k)}</div>`).join('');
     }
@@ -332,7 +449,7 @@
       if (!all.length) return `<p class="mute" style="margin:0">${tH('ed_ok')}</p>`;
       return `<div class="iss">${all.map(x => `<button class="${x.err ? 'err' : ''}" data-go="${esc(x.id)}">${esc(x.msg)}</button>`).join('')}</div>`;
     }
-    const linkLine = (lab, id, key) => { const n = N()[id], to = n[key]; return `<div class="line"><span class="mute" style="min-width:52px">${esc(lab)}</span>${to && N()[to] ? `<b style="font-weight:600">→ ${esc(nameOf(to))}</b><button data-unlink="${key}" style="min-height:24px;padding:0 8px;font-size:11px">${tH('ed_unlink')}</button>` : `<span class="mute">${tH('ed_nolink')}</span>`}</div>`; };
+    const linkLine = (lab, id, key) => { const n = N()[id], to = getOut(n, key); return `<div class="line"><span class="mute" style="min-width:52px">${esc(lab)}</span>${to && N()[to] ? `<b style="font-weight:600">→ ${esc(nameOf(to))}</b><button data-unlink="${key}" style="min-height:24px;padding:0 8px;font-size:11px">${tH('ed_unlink')}</button>` : `<span class="mute">${tH('ed_nolink')}</span>`}</div>`; };
     function renderIns() {
       if (!sel || (sel.type === 'node' && !N()[sel.id])) {
         const sc = check.scenes.length;
@@ -351,17 +468,32 @@
       }
       if (sel.type === 'wire') {
         const n = N()[sel.id];
-        ins.innerHTML = `<h4>${tH('ed_wire')}</h4><p class="line" style="margin:0">${esc(nameOf(sel.id))} → ${esc(nameOf(n[sel.key]))}</p><div><button data-unlink="${sel.key}">${tH('ed_unlink')}</button></div><p class="mute" style="margin:0">${tH('ed_wire_tip')}</p>`;
+        ins.innerHTML = `<h4>${tH('ed_wire')}</h4><p class="line" style="margin:0">${esc(nameOf(sel.id))} → ${esc(nameOf(getOut(n, sel.key)))}</p><div><button data-unlink="${sel.key}">${tH('ed_unlink')}</button></div><p class="mute" style="margin:0">${tH('ed_wire_tip')}</p>`;
         return;
       }
       const id = sel.id, n = N()[id], c = COLOR[n.t];
       let h = `<h4><span class="ed-dot" style="background:${c}"></span>${tH('ed_t_' + n.t)}<span class="acts">${n.t === 'start' ? '' : `<button data-act="dup">${tH('ed_dup')}</button>`}<button data-act="del">${tH('del')}</button></span></h4>`;
       if (n.t === 'start') h += `<p class="mute" style="margin:0">${tH('ed_start_tip')}</p>${linkLine(t('ed_l_next'), id, 'next')}`;
-      if (n.t === 'scene' || n.t === 'check') h += `<label>${tH('ed_f_name')}<input class="big" data-f="name" maxlength="40" value="${esc(n.name || '')}"></label>`;
+      if (n.t === 'scene' || n.t === 'check' || n.t === 'choice') h += `<label>${tH('ed_f_name')}<input class="big" data-f="name" maxlength="40" value="${esc(n.name || '')}"></label>`;
       if (n.t === 'check') { const tg = Number(n.target) || 0; h += `<label>${tH('ed_f_target')}<span class="line"><span>d20</span><input class="num" type="number" min="1" max="20" data-f="target" value="${esc(String(n.target ?? ''))}"><span class="mute" data-prob>${tg >= 1 && tg <= 20 ? tH('ed_prob', { 목표: tg, 확률: Math.round((21 - tg) * 5) }) : ''}</span></span></label>`; }
-      if (n.t === 'scene' || n.t === 'check') h += `<label>${tH('ed_f_goal')}<textarea data-f="goal" rows="5">${esc(n.goal || '')}</textarea></label>`;
+      if (n.t === 'scene' || n.t === 'check' || n.t === 'choice') h += `<label>${tH(n.t === 'choice' ? 'ed_f_ask' : 'ed_f_goal')}<textarea data-f="goal" rows="5">${esc(n.goal || '')}</textarea></label>`;
       if (n.t === 'scene') h += linkLine(t('ed_l_next'), id, 'next');
       if (n.t === 'check') h += `<label style="color:${c}">${tH('ed_f_ok')}<textarea data-f="okText" rows="3">${esc(n.okText || '')}</textarea></label>${linkLine(t('success'), id, 'okNext')}<label>${tH('ed_f_no')}<textarea data-f="noText" rows="3">${esc(n.noText || '')}</textarea></label>${linkLine(t('fail'), id, 'noNext')}`;
+      if (n.t === 'choice') {
+        h += `<div class="ed-lab">${tH('ed_f_opts')}</div>` + (n.opts || []).map((o, i) => `<div class="optrow"><input data-opt="${i}" maxlength="60" value="${esc(o.label || '')}" placeholder="${tH('ed_opt_n', { 번호: i + 1 })}">${(n.opts || []).length > 2 ? `<button data-optdel="${i}" aria-label="${tH('del')}">×</button>` : ''}</div>${linkLine('', id, 'opt' + i)}`).join('');
+        if ((n.opts || []).length < 4) h += `<div><button data-optadd>${tH('ed_opt_add')}</button></div>`;
+        h += `<p class="mute" style="margin:0">${tH('ed_choice_tip')}</p>`;
+      }
+      if (n.t === 'clue') h += `<label>${tH('ed_f_clue')}<input class="big" data-f="name" maxlength="30" value="${esc(n.name || '')}"></label><label>${tH('ed_f_cluetext')}<textarea data-f="text" rows="3">${esc(n.text || '')}</textarea></label>${linkLine(t('ed_l_next'), id, 'next')}<p class="mute" style="margin:0">${tH('ed_clue_tip')}</p>`;
+      if (n.t === 'clueIf') {
+        const opts = clueOptions(N(), t), cur = n.clue || '';
+        const known = opts.some(o => o.key === cur);
+        h += `<label>${tH('ed_f_clueif')}<select data-f="clue"><option value="">${tH('ed_clueif_pick')}</option>${opts.map(o => `<option value="${esc(o.key)}"${o.key === cur ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}${cur && !known ? `<option value="${esc(cur)}" selected>${esc(clueLabel(N(), cur, t))} · ${tH('ed_clue_gone')}</option>` : ''}</select></label>${linkLine(t('ed_yes'), id, 'yes')}${linkLine(t('ed_no'), id, 'no')}<p class="mute" style="margin:0">${tH('ed_clueif_tip')}</p>`;
+      }
+      if (n.t === 'random') {
+        h += (n.outs || []).map((_, i) => linkLine(t('ed_rnd_n', { 번호: i + 1 }), id, 'rnd' + i)).join('');
+        h += `<div class="line">${(n.outs || []).length < 4 ? `<button data-rndadd>${tH('ed_rnd_add')}</button>` : ''}${(n.outs || []).length > 2 ? `<button data-rnddel>${tH('ed_rnd_del')}</button>` : ''}</div><p class="mute" style="margin:0">${tH('ed_random_tip')}</p>`;
+      }
       if (n.t === 'end') h += `<label>${tH('ed_f_end')}<input class="big" data-f="name" maxlength="30" value="${esc(n.name || '')}"></label><p class="mute" style="margin:0">${tH('ed_end_tip')}</p>`;
       if (n.t === 'memo') h += `<label>${tH('ed_f_memo')}<textarea data-f="text" rows="8">${esc(n.text || '')}</textarea></label><p class="mute" style="margin:0">${tH('ed_memo_tip')}</p>`;
       h += `<div class="iss-wrap">${nodeIssues(id)}</div>`;
@@ -382,6 +514,10 @@
       snap(); const id = nid(), n = { t: type, x: Math.round(x), y: Math.round(y) };
       if (type === 'scene') Object.assign(n, { name: t('ed_t_scene'), goal: '', next: '' });
       if (type === 'check') Object.assign(n, { name: t('ed_t_check'), goal: '', target: 11, okText: '', okNext: '', noText: '', noNext: '' });
+      if (type === 'choice') Object.assign(n, { name: t('ed_t_choice'), goal: '', opts: [{ label: t('ed_opt_n', { 번호: 1 }), next: '' }, { label: t('ed_opt_n', { 번호: 2 }), next: '' }] });
+      if (type === 'clue') Object.assign(n, { name: '', text: '', next: '' });
+      if (type === 'clueIf') Object.assign(n, { clue: '', yes: '', no: '' });
+      if (type === 'random') n.outs = ['', ''];
       if (type === 'end') n.name = '';
       if (type === 'memo') n.text = '';
       if (type === 'start') n.next = '';
@@ -390,7 +526,7 @@
     function delNodes(ids) {
       ids = ids.filter(id => N()[id]); if (!ids.length) return; snap();
       const gone = new Set(ids); ids.forEach(id => delete N()[id]);
-      Object.values(N()).forEach(n => (OUTS[n.t] || []).forEach(k => { if (gone.has(n[k])) n[k] = ''; }));
+      Object.values(N()).forEach(n => outKeys(n).forEach(k => { if (gone.has(getOut(n, k))) setOut(n, k, ''); }));
       sel = null; changed(true); renderIns();
     }
     /* 여러 개 복제: 고른 노드끼리 이어진 선은 사본끼리도 이어짐 */
@@ -399,13 +535,13 @@
       const map = {}; ids.forEach(id => { map[id] = nid(); });
       ids.forEach(id => {
         const c = clone(N()[id]); c.x += 40; c.y += 40;
-        (OUTS[c.t] || []).forEach(k => { c[k] = map[c[k]] || ''; });
+        outKeys(c).forEach(k => { setOut(c, k, map[getOut(c, k)] || ''); });
         if (ids.length === 1 && c.name && isScene(c)) c.name = t('ed_copy_of', { 이름: c.name });
         N()[map[id]] = c;
       });
       changed(true); pick(Object.values(map));
     }
-    function link(from, key, to) { snap(); N()[from][key] = to || ''; changed(true); renderIns(); }
+    function link(from, key, to) { snap(); setOut(N()[from], key, to || ''); changed(true); renderIns(); }
 
     /* -------- 포인터
        빈 곳 왼쪽 끌기 = 범위 선택 · 오른쪽/가운데 끌기, Space+끌기 = 화면 이동
@@ -534,7 +670,7 @@
       quickClose(); const r = cv.getBoundingClientRect();
       const el = document.createElement('div'); el.className = 'ed-quick';
       el.style.left = Math.min(e.clientX - r.left, r.width - 170) + 'px'; el.style.top = Math.min(e.clientY - r.top, r.height - 150) + 'px';
-      el.innerHTML = `<div class="ed-lab" style="padding:4px 8px">${tH('ed_quick')}</div>` + ['scene', 'check', 'end'].map(k => `<button data-q="${k}"><span class="ed-dot" style="background:${COLOR[k]}"></span>${tH('ed_t_' + k)}</button>`).join('');
+      el.innerHTML = `<div class="ed-lab" style="padding:4px 8px">${tH('ed_quick')}</div>` + ['scene', 'check', 'choice', 'clue', 'clueIf', 'random', 'end'].map(k => `<button data-q="${k}"><span class="ed-dot" style="background:${COLOR[k]}"></span>${tH('ed_t_' + k)}</button>`).join('');
       cv.appendChild(el); quick = { el, d, p };
       renderWires(wirePath(d.from, p));
     }
@@ -543,7 +679,7 @@
       const b = e.target.closest('[data-q]'); if (!b || !quick) return;
       const { d, p } = quick; quickClose();
       const id = addNode(b.dataset.q, p.x, p.y - 17);
-      N()[d.id][d.key] = id; changed(true); select({ type: 'node', id });
+      setOut(N()[d.id], d.key, id); changed(true); select({ type: 'node', id });
     });
 
     /* 확대 버튼 */
@@ -565,7 +701,14 @@
       const up = ev => {
         window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up);
         if (ghost) { ghost.remove(); const r = cv.getBoundingClientRect(); if (ev.clientX > r.left && ev.clientX < r.right && ev.clientY > r.top && ev.clientY < r.bottom) { const p = toWorld(ev.clientX, ev.clientY); addNode(type, p.x - 20, p.y - 17); } }
-        else { const r = cv.getBoundingClientRect(), p = toWorld(r.left + r.width / 2, r.top + r.height / 2); addNode(type, p.x - WIDTH[type] / 2 + (Math.random() * 40 - 20), p.y - 40 + (Math.random() * 40 - 20)); }
+        else {
+          const r = cv.getBoundingClientRect(), p = toWorld(r.left + r.width / 2, r.top + r.height / 2);
+          let x = p.x - WIDTH[type] / 2, y = p.y - 40;
+          /* 같은 자리에 이미 노드가 있으면 비켜서 놓기 */
+          const taken = (x, y) => Object.keys(N()).some(id => { const n = N()[id], el = nodesEl.querySelector(`[data-id="${id}"]`), w = el ? el.offsetWidth : WIDTH[n.t], h = el ? el.offsetHeight : 80; return x < n.x + w && x + WIDTH[type] > n.x && y < n.y + h && y + 60 > n.y; });
+          for (let i = 0; i < 24 && taken(x, y); i++) { const a = i * 2.4, d = 60 + i * 26; x = p.x - WIDTH[type] / 2 + Math.cos(a) * d; y = p.y - 40 + Math.sin(a) * d * .7; }
+          addNode(type, x, y);
+        }
       };
       window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
     });
@@ -573,6 +716,13 @@
     /* 오른쪽 칸 */
     ins.addEventListener('focusin', e => { if (e.target.matches('[data-f]')) fieldSnapped = false; });
     ins.addEventListener('input', e => {
+      if (e.target.dataset.opt != null && sel && sel.type === 'node') {
+        if (!fieldSnapped) { snap(); fieldSnapped = true; }
+        const n = N()[sel.id]; n.opts[+e.target.dataset.opt].label = e.target.value;
+        check = compile(data, t); rerenderNode(sel.id); renderWires(); renderState();
+        const iw = ins.querySelector('.iss-wrap'); if (iw) iw.innerHTML = nodeIssues(sel.id);
+        clearTimeout(draftT); draftT = setTimeout(() => changed(false), 400); return;
+      }
       const f = e.target.dataset.f; if (!f || !sel || sel.type !== 'node') return;
       if (!fieldSnapped) { snap(); fieldSnapped = true; }
       const n = N()[sel.id]; let v = e.target.value;
@@ -586,6 +736,13 @@
       if (go && go.dataset.go && N()[go.dataset.go]) { select({ type: 'node', id: go.dataset.go }); focusNode(go.dataset.go); }
       if (un && sel) { const id = sel.id, k = un.dataset.unlink; link(id, k, ''); if (sel.type === 'wire') select(null); }
       if (act && picked().length) { if (act.dataset.act === 'del') delNodes(picked()); else dupNodes(picked()); }
+      if (sel && sel.type === 'node') {
+        const n = N()[sel.id];
+        if (e.target.closest('[data-optadd]') && n.opts.length < 4) { snap(); n.opts.push({ label: t('ed_opt_n', { 번호: n.opts.length + 1 }), next: '' }); changed(true); renderIns(); }
+        const od = e.target.closest('[data-optdel]'); if (od && n.opts.length > 2) { snap(); n.opts.splice(+od.dataset.optdel, 1); changed(true); renderIns(); }
+        if (e.target.closest('[data-rndadd]') && n.outs.length < 4) { snap(); n.outs.push(''); changed(true); renderIns(); }
+        if (e.target.closest('[data-rnddel]') && n.outs.length > 2) { snap(); n.outs.pop(); changed(true); renderIns(); }
+      }
     });
     function focusNode(id) { const n = N()[id], r = cv.getBoundingClientRect(); view.x = r.width / 2 - (n.x + WIDTH[n.t] / 2) * view.z; view.y = r.height / 2 - (n.y + 40) * view.z; applyView(); }
 
@@ -700,5 +857,5 @@
     return { load, refresh, isDirty: dirty, currentId: () => doc.id, fit, focus: () => root.focus({ preventScroll: true }) };
   }
 
-  window.YullEditor = { compile, fromText, blank, readSrc, create, layout };
+  window.YullEditor = { compile, fromText, blank, readSrc, create, layout, graph, walk, reach, chkKey, clueLabel };
 })();
