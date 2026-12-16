@@ -1,5 +1,5 @@
 rules_version = '2';
-// 역극 테이블 · Firestore 접근 규칙 (4-3: 계정, 초대 코드, 캐릭터, 시나리오, 방, 도배 방지)
+// 역극 테이블 · Firestore 접근 규칙 (4-4: 계정, 초대 코드, 캐릭터, 시나리오, 방, 도배 방지)
 // Firebase 콘솔 → Firestore Database → 규칙 탭에 전체를 붙여넣고 게시.
 service cloud.firestore {
   match /databases/{db}/documents {
@@ -369,6 +369,15 @@ service cloud.firestore {
               && d().name in after().state.clues
               && (!exists(roomPath()) || !(d().name in get(roomPath()).data.state.clues)))
             ||
+            // 시스템 창: 방을 만들 때, 또는 장면이 바뀌거나 끝나는 거래 안에서만. 역할 지정은 역할이 잠긴 뒤에만
+            (d().t == 'system'
+              && d().keys().hasOnly(['t', 'id', 'title', 'body', 'role', 'by', 'at'])
+              && fits(d().title, 30) && fits(d().body, 2000)
+              && (!('role' in d()) || ((d().role == 0 || d().role == 1)
+                  && after().state.roles.A != null && after().state.roles.B != null))
+              && (!exists(roomPath())
+                  || get(roomPath()).data.state.scene != after().state.scene
+                  || (after().state.ended == true && get(roomPath()).data.state.ended == false)))            ||
             // 비밀 쪽지: 역할이 잠긴 뒤, 장면이 바뀌는 거래 안에서만 (화면에서만 숨김 방식)
             (d().t == 'secret'
               && d().keys().hasOnly(['t', 'id', 'role', 'text', 'by', 'at'])

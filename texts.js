@@ -241,4 +241,12 @@ const TEXT={
   photo_adjust:'위치 조정', crop_title:'사진 위치 조정', crop_zoom:'확대',
   crop_tip:'사진을 끌어서 옮기기 · 휠이나 막대로 확대 · 동그라미 안이 프로필에 보이는 부분',
   crop_apply:'적용', crop_cancel:'취소',
+  /* ===== 시스템 창 ===== */
+  ed_t_system:'시스템 창', ed_sys_head:'시스템 · {제목}', ed_sys_body:'내용 없음',
+  ed_f_sys_title:'제목 (예: 돌발 퀘스트)', ed_f_sys_body:'내용',
+  ed_sys_syntax:'줄 맨 앞에 "- " → 목록 · **글자** → 강조 · 빈 줄은 무시',
+  ed_f_sys_to:'보이는 사람', ed_sys_both:'두 사람 모두', ed_sys_only:'{역할}에게만',
+  ed_sys_tip:'지나가는 순간 기록에 시스템 창 카드로 남음 · 역할을 지정하면 그 역할 화면에만 보임(화면에서만 숨김)',
+  ed_e_sys_empty:'시스템 창 제목과 내용이 둘 다 비어 있음', ed_e_sys_roles:'역할 지정 시스템 창은 역할 분담이 켜진 시나리오에서만',
+  sys_label:'SYSTEM', sys_label_mine:'SYSTEM · 나에게만',
 };

@@ -86,6 +86,21 @@ nav > button[aria-selected=true],#menuBtn.on{color:var(--ink);border-bottom:3px 
 .choice .cnote small{color:var(--mute);font-size:13px}
 .card.clue{border-style:dashed}
 .card.secret .lab{color:var(--hot)}
+.syswin{position:relative;padding:16px 20px;margin:4px 0;background:repeating-linear-gradient(0deg,var(--glass) 0 1px,transparent 1px 4px);color:var(--ink)}
+.syswin>i{position:absolute;width:14px;height:14px;border-color:var(--p4);border-style:solid;border-width:0}
+.syswin .c1{left:-1px;top:-1px;border-left-width:2px;border-top-width:2px}
+.syswin .c2{right:-1px;top:-1px;border-right-width:2px;border-top-width:2px}
+.syswin .c3{left:-1px;bottom:-1px;border-left-width:2px;border-bottom-width:2px}
+.syswin .c4{right:-1px;bottom:-1px;border-right-width:2px;border-bottom-width:2px}
+.syswin .sh{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.syswin .sl{font:600 11px/1 "IBM Plex Sans KR",var(--fa),sans-serif;letter-spacing:.18em;color:var(--p4);white-space:nowrap}
+.syswin .sr{flex:1;height:1px;background:var(--p4);opacity:.4}
+.syswin .sh b{font:700 14px/1.4 "IBM Plex Sans KR",var(--fa),sans-serif;text-align:end}
+.syswin .sb{font:14px/1.75 "IBM Plex Sans KR",var(--fa),sans-serif}
+.syswin .sb p{margin:0}
+.syswin .sb ul{margin:2px 0;padding-left:18px}
+.syswin .sb .em{color:var(--hot);font-weight:700}
+.syswin.mine .sl{color:var(--hot)}
 .feed-opts{margin:8px 0 0;padding-left:20px;font-size:14px}
 #toast{position:fixed;left:50%;bottom:calc(var(--dh,0px) + 84px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:30;max-width:90vw;display:none}
 </style>
@@ -735,6 +750,7 @@ function av(pid,name,color,cls){
 function entry(e,live){
   if(e.t==='scene')return`<div class="card scene"><div class="ic">${LANTERN}</div><div class="tx"><span class="lab">${tH(e.opts?'choice_label':'scene_label')}</span><h3>${esc(e.name)}</h3><p class="goal">${esc(e.goal)}</p>${e.opts?`<ol class="feed-opts">${e.opts.map(o=>`<li>${esc(o)}</li>`).join('')}</ol>`:''}</div>${CR}</div>`;
   if(e.t==='sys')return`<p class="sys">${esc(e.text)}</p>`;
+  if(e.t==='system')return`<div class="syswin${e.role!=null?' mine':''}"><i class="c1"></i><i class="c2"></i><i class="c3"></i><i class="c4"></i><div class="sh"><span class="sl">${tH(e.role!=null?'sys_label_mine':'sys_label')}</span><span class="sr"></span>${e.title?`<b>${esc(e.title)}</b>`:''}</div>${sysBody(e.body||'')}</div>`;
   if(e.t==='secret')return`<div class="card clue secret"><div class="ic">${LANTERN}</div><div class="tx"><span class="lab">${tH('secret_label')}</span><p class="goal">${esc(e.text)}</p></div></div>`;
   if(e.t==='pick')return`<p class="sys">${tH('log_pick',{선택:esc(e.label)})}</p>`;
   if(e.t==='duel'){const pa=(ROOM&&ROOM.players)||{},na=(pa.A&&pa.A.name)||'A',nb=(pa.B&&pa.B.name)||'B';return`<p class="sys">${tH(e.win?'log_duel':'log_duel_tie',{A:esc(na),B:esc(nb),a:Number(e.a),b:Number(e.b)})}</p>`}
@@ -770,8 +786,21 @@ function startAnims(root){
   });
 }
 
-/* 비밀 쪽지: 내 역할 몫만 보임 (화면·기록·내보내기 모두) */
-const visible=(log,role)=>log.filter(e=>e.t!=='secret'||(role!=null&&e.role===role));
+/* 시스템 창 본문: '- '로 시작하는 줄은 목록, **글자**는 강조 */
+function sysBody(text){
+  const em=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b class="em">$1</b>');
+  const out=[];let list=null;
+  text.split('\n').forEach(l=>{const m=/^\s*[-·•]\s+(.*)$/.exec(l);
+    if(m){if(!list){list=[];out.push(list)}list.push(m[1])}
+    else{list=null;if(l.trim())out.push(l)}});
+  return`<div class="sb">${out.map(x=>Array.isArray(x)?`<ul>${x.map(i=>`<li>${em(i)}</li>`).join('')}</ul>`:`<p>${em(x)}</p>`).join('')}</div>`;
+}
+/* 비밀 쪽지 · 역할 지정 시스템 창: 내 역할 몫만 보임 (화면·기록·내보내기 모두) */
+const visible=(log,role)=>log.filter(e=>!(e.t==='secret'||(e.t==='system'&&e.role!=null))||(role!=null&&e.role===role));
+/* 지나간 순서대로 기록 항목 만들기 (단서 · 비밀 쪽지 · 시스템 창) */
+const eventLogs=w=>w.events.map(v=>v.k==='clue'?{t:'clue',id:uid(),name:v.name.slice(0,30),text:(v.text||'').slice(0,2000)}
+  :v.k==='secret'?{t:'secret',id:uid(),role:v.role,text:v.text.slice(0,2000)}
+  :{t:'system',id:uid(),title:v.title.slice(0,30),body:v.body.slice(0,2000),...(v.role===0||v.role===1?{role:v.role}:{})});
 /* 방 상태 바꾸기: 한 번의 거래 안에서 방 상태와 기록을 같이 씀 */
 const FRESH={A:false,B:false},NONE={A:null,B:null};
 /* 한 거래에서 쓴 기록은 시각이 같아서, 문서 이름 순서로 차례를 지킴 */
@@ -781,8 +810,7 @@ const sceneLog=sc=>({t:'scene',id:uid(),node:sc.id,name:sc.name.slice(0,40),goal
 /* 다음 멈춤 노드까지 지나가며 단서·갈림을 처리 */
 function moveTo(rd,ptr,extra,roles){
   const ps=scen(rd.src),w=YullEditor.walk(ps.nodes,ptr,[...(rd.state.clues||[]),...(extra||[])]),rl=roles||rd.state.roles||{...NONE};
-  const logs=[...w.gained.map(g=>({t:'clue',id:uid(),name:g.name.slice(0,30),text:(g.text||'').slice(0,2000)})),
-    ...w.secrets.map(x=>({t:'secret',id:uid(),role:x.role,text:x.text.slice(0,2000)}))];
+  const logs=eventLogs(w);
   if(w.end){logs.push({t:'sys',id:uid(),text:(w.endName?t('end_named',{엔딩:w.endName}):t('end_sys')).slice(0,200)});return{state:{...rd.state,ready:{...FRESH},ended:true,clues:w.clues.slice(0,60),roles:rl},logs}}
   const sc=ps.scenes.find(x=>x.id===w.stop);logs.push(sceneLog(sc));
   return{state:{scene:sc.id,ready:{...FRESH},check:null,ended:false,clues:w.clues.slice(0,60),pick:{...NONE},duel:{...NONE},roles:rl},logs};
@@ -922,7 +950,7 @@ async function createRoom(){
   try{
     let code=newRoomCode();for(let k=0;k<4&&await FBAPI.codeInfo(code);k++)code=newRoomCode();
     const first=ps.scenes.find(x=>x.id===w0.stop);
-    const logs=gate?[]:[...w0.gained.map(g=>({t:'clue',id:uid(),name:g.name.slice(0,30),text:(g.text||'').slice(0,2000)})),sceneLog(first)];
+    const logs=gate?[]:[...eventLogs(w0),sceneLog(first)];
     const id=await FBAPI.createRoom({code,title:ps.title.slice(0,60),src:sc.src,sid:sc.id,graph:YullEditor.graph(ps),player:pl,state:{scene:gate?'^':first.id,ready:{...FRESH},check:null,ended:false,clues:gate?[]:w0.clues.slice(0,60),pick:{...NONE},duel:{...NONE},roles:{...NONE}}},seqIds(logs));
     openRoom(id);
   }catch(e){toast(errText(e))}
@@ -1133,6 +1161,7 @@ function plain(s,ooc){
     else if(e.t==='duel')L.push(`* ${t(e.win?'log_duel':'log_duel_tie',{A:(s.players&&s.players.A&&s.players.A.name)||'A',B:(s.players&&s.players.B&&s.players.B.name)||'B',a:e.a,b:e.b})}`,'');
     else if(e.t==='clue')L.push(`[${t('clue_label')}] ${e.name}`,...(e.text?[e.text]:[]),'');
     else if(e.t==='secret')L.push(`[${t('secret_label')}]`,e.text,'');
+    else if(e.t==='system')L.push(`[${t('sys_label')}${e.title?' · '+e.title:''}]`,...(e.body||'').split('\n').map(l=>l.replace(/\*\*(.+?)\*\*/g,'$1')),'');
     else if(e.t==='dice')L.push(e.target!=null?t('txt_judge',{이름:e.name,숫자:e.total,목표:e.target,결과:t(e.ok?'success':'fail')}):t('txt_dice',{이름:e.name,숫자:e.total}),...(e.text?[e.text]:[]),'');
     else if(e.t==='msg'){L.push(`${e.name}`);segs(e.text).forEach(g=>L.push(g.k==='act'?`  (${g.text})`:`  ${g.text}`));L.push('')}
   });
