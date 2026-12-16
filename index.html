@@ -58,7 +58,8 @@ nav > button[aria-selected=true],#menuBtn.on{color:var(--ink);border-bottom:3px 
 #menuList button{border:0;background:transparent;text-align:start;width:100%;border-radius:8px}
 #menuList button:hover,#menuList button:focus-visible{background:var(--feed)}
 #menuList button[aria-current=page]{color:var(--hot);font-weight:600}
-.narr{max-width:560px;margin:2px auto;padding:2px 12px;text-align:center;color:var(--mute);font-family:'Gowun Batang',serif;font-size:14.5px;line-height:1.75;animation:narrin .6s ease-out both}
+.narr{max-width:560px;margin:2px auto;padding:2px 12px;text-align:center;color:var(--mute);font-family:'Gowun Batang',serif;font-size:14.5px;line-height:1.75}
+.narr.in{animation:narrin .6s ease-out var(--d,0ms) both}
 .narr .em{color:var(--hot)}
 @keyframes narrin{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.narr{animation:none}}
@@ -794,7 +795,11 @@ function entry(e,live){
   if(e.t==='scene')return`<div class="card scene"><div class="ic">${LANTERN}</div><div class="tx"><span class="lab">${tH(e.opts?'choice_label':'scene_label')}</span><h3>${NT(e.name)}</h3><div class="goal rich">${YullEditor.rich(e.goal,esc)}</div>${e.opts?`<ol class="feed-opts">${e.opts.map(o=>`<li>${NT(o)}</li>`).join('')}</ol>`:''}</div>${CR}</div>`;
   if(e.t==='sys')return`<p class="sys">${esc(e.text)}</p>`;
   if(e.t==='system')return sysCard(e,live);
-  if(e.t==='narr')return`<div class="narr rich">${YullEditor.rich(e.text||'',esc)}</div>`;
+  if(e.t==='narr'){
+    /* 새로 도착한 문구만 한 번 떠오름 · 화면을 다시 그려도 이어서 (처음 불러온 기록은 그대로) */
+    let cls='';
+    const t0=live?NARRT.get(e.id):0,el=Date.now()-(t0||0);if(t0&&el<600)cls=` in" style="--d:-${el}ms`;
+    return`<div class="narr rich${cls}">${YullEditor.rich(e.text||'',esc)}</div>`}
   if(e.t==='secret')return`<div class="card clue secret"><div class="ic">${LANTERN}</div><div class="tx"><span class="lab">${tH('secret_label')}</span><div class="goal rich">${YullEditor.rich(e.text,esc)}</div></div></div>`;
   if(e.t==='pick')return`<p class="sys">${tH('log_pick',{선택:NT(e.label)})}</p>`;
   if(e.t==='duel'){const pa=(ROOM&&ROOM.players)||{},na=(pa.A&&pa.A.name)||'A',nb=(pa.B&&pa.B.name)||'B';return`<p class="sys">${tH(e.win?'log_duel':'log_duel_tie',{A:esc(na),B:esc(nb),a:Number(e.a),b:Number(e.b)})}</p>`}
@@ -953,7 +958,7 @@ async function toggleReady(w){
   readyBusy=false;
 }
 /* 미션 역할 나누기: 동전은 미션마다 한 번 · 던진 사람 브라우저가 결과를 정함 */
-const COINANIM=new Map(),COIN_MS=1100;
+const COINANIM=new Map(),COIN_MS=1100,NARRT=new Map();
 async function flipCoin(){
   const s=curS();if(!s||s.ended||!speaker||readyBusy||s.cast)return;
   const sc=sceneOf(s);if(!sc||!sc.parts)return;
@@ -1090,6 +1095,7 @@ function openRoom(id){
   });
   unLog=api.watchLog(id,list=>{
     list.forEach(e=>{if(seenLog.has(e.id))return;seenLog.add(e.id);
+      if(e.t==='narr'&&logLoaded&&!reduce())NARRT.set(e.id,Date.now());
       if(logLoaded&&e.t==='dice'&&e.by!==ME.uid&&!anim.has(e.id)&&!reduce()&&Date.now()-e.at<6000)anim.set(e.id,{start:Date.now(),dur:ROLL_MS});
       if(logLoaded&&e.t==='duel'&&Date.now()-e.at<20000)showDuel(e);
       if(logLoaded&&e.t==='coin'&&!COINANIM.has(e.id)&&!reduce()&&Date.now()-e.at<6000){COINANIM.set(e.id,Date.now());setTimeout(()=>{if($('#play').classList.contains('on')){renderFeed();renderStage()}},COIN_MS+50)}});
