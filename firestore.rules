@@ -1,0 +1,89 @@
+rules_version = '2';
+// 역극 테이블 · Firestore 접근 규칙 (2-1: 계정, 초대 코드, 캐릭터 프로필)
+// Firebase 콘솔 → Firestore Database → 규칙 탭에 전체를 붙여넣고 게시.
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function adminDoc() { return /databases/$(db)/documents/config/admin; }
+    function isAdmin() { return signedIn() && exists(adminDoc()) && get(adminDoc()).data.uid == request.auth.uid; }
+    function isMember() { return signedIn() && exists(/databases/$(db)/documents/users/$(request.auth.uid)); }
+
+    // 관리자 지정: 맨 처음 한 번만 만들 수 있고, 이후로는 바꿀 수 없음
+    match /config/admin {
+      allow get: if true;
+      allow list: if false;
+      allow create: if signedIn()
+        && !exists(adminDoc())
+        && request.resource.data.keys().hasOnly(['uid', 'at'])
+        && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // 초대 코드: 관리자만 만들고 보고 지움. 가입하는 사람은 자기 가입과 동시에 '사용됨'으로만 바꿀 수 있음
+    match /invites/{code} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && code.matches('^[A-Z0-9]{8}$')
+        && request.resource.data.keys().hasOnly(['createdAt', 'usedBy', 'usedAt', 'note'])
+        && request.resource.data.usedBy == null
+        && request.resource.data.note is string && request.resource.data.note.size() <= 40;
+      allow delete: if isAdmin() && resource.data.usedBy == null;
+      allow update: if signedIn()
+        && resource.data.usedBy == null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy', 'usedAt'])
+        && request.resource.data.usedBy == request.auth.uid
+        && getAfter(/databases/$(db)/documents/users/$(request.auth.uid)).data.invite == code;
+    }
+
+    // 아이디 중복 확인용. 하나씩 확인만 가능하고 목록은 볼 수 없음
+    match /usernames/{name} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid
+        && getAfter(/databases/$(db)/documents/users/$(request.auth.uid)).data.id == name;
+      allow update, delete: if false;
+    }
+
+    match /users/{uid} {
+      allow get: if signedIn();
+      allow list: if isAdmin();
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['id', 'createdAt', 'invite'])
+        && request.resource.data.id is string
+        && request.resource.data.id.matches('^[a-z0-9_]{3,16}$')
+        && getAfter(/databases/$(db)/documents/usernames/$(request.resource.data.id)).data.uid == uid
+        && (
+          (request.resource.data.invite == 'admin'
+            && !exists(adminDoc())
+            && getAfter(adminDoc()).data.uid == uid)
+          ||
+          (request.resource.data.invite != 'admin'
+            && exists(/databases/$(db)/documents/invites/$(request.resource.data.invite))
+            && get(/databases/$(db)/documents/invites/$(request.resource.data.invite)).data.usedBy == null
+            && getAfter(/databases/$(db)/documents/invites/$(request.resource.data.invite)).data.usedBy == uid)
+        );
+      allow update, delete: if false;
+
+      // 캐릭터 프로필: 계정마다 p0 ~ p9, 최대 10개. 본인만 쓰고, 가입한 사람은 읽을 수 있음(방에서 상대 얼굴 표시용)
+      match /profiles/{pid} {
+        function validProfile() {
+          let d = request.resource.data;
+          return pid.matches('^p[0-9]$')
+            && d.keys().hasOnly(['name', 'nick', 'color', 'img', 'updatedAt'])
+            && d.name is string && d.name.size() > 0 && d.name.size() <= 20
+            && d.nick is string && d.nick.size() <= 8
+            && d.color is string && d.color.size() <= 9
+            && d.img is string && d.img.size() <= 80000;
+        }
+        allow read: if isMember();
+        allow create, update: if request.auth.uid == uid && isMember() && validProfile();
+        allow delete: if request.auth.uid == uid;
+      }
+    }
+
+    // 그 밖의 모든 곳은 막힘 (방, 세션, 시나리오는 2-2에서 추가)
+  }
+}

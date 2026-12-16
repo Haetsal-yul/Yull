@@ -68,9 +68,11 @@ nav > button[aria-selected=true],#menuBtn.on{color:var(--ink);border-bottom:3px 
       <button id="menuBtn" aria-haspopup="true" aria-expanded="false" aria-controls="menuList"><span id="menuLabel"></span><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <div id="menuList" role="menu" hidden>
         <button role="menuitem" data-v="chars" data-t="nav_chars"></button>
-        <button role="menuitem" data-v="write" data-t="nav_write"></button>
+        <button role="menuitem" data-v="write" data-t="nav_write" hidden></button>
         <button role="menuitem" data-v="log" data-t="nav_log"></button>
         <button role="menuitem" data-v="look" data-t="nav_look"></button>
+        <button role="menuitem" data-v="acct" data-t="nav_acct"></button>
+        <button role="menuitem" data-v="admin" data-t="nav_admin" hidden></button>
       </div>
     </div>
     <div class="helpwrap">
@@ -279,6 +281,7 @@ label.f{display:grid;gap:4px;font-size:13px;color:var(--mute)}
     <h3><span data-t="chars_title"></span> <span class="small" id="pcount"></span></h3>
     <div class="plist" id="plist"></div>
     <button id="pnew" data-t="char_new"></button>
+    <button id="pimport" hidden></button>
     <p class="small" style="margin:0" data-t="dev_chars"></p>
   </div>
   <div class="panel">
@@ -348,6 +351,77 @@ label.f{display:grid;gap:4px;font-size:13px;color:var(--mute)}
 .skinpick .card h3{font-size:19px}
 .fonts{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
 </style>
+<style>
+body.locked>header,body.locked .view,body.locked .fab,body.locked #ooc{display:none!important}
+#gate{display:none;min-height:100vh;align-items:center;justify-content:center;padding:32px 16px}
+body.locked #gate{display:flex}
+.gatebox{width:min(400px,100%);display:grid;gap:16px}
+.gatebox h1{margin:0;font:700 40px/1.05 "Gowun Batang",serif}
+.gtabs{display:flex;gap:14px}
+.gtabs button{background:transparent;border:0;border-bottom:2px solid var(--line);border-radius:0;padding:0 4px;color:var(--mute)}
+.gtabs button[aria-pressed=true]{color:var(--ink);border-bottom:3px solid var(--ink);font-weight:600}
+.gtabs[hidden]{display:none}
+#gateForm{display:grid;gap:12px}
+#gateForm [hidden]{display:none}
+.badge{display:inline-block;font-size:13px;padding:2px 10px;border-radius:999px;background:var(--hot);color:var(--on);font-weight:600;vertical-align:middle}
+.inv{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.inv code{font:700 20px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em}
+.inv .meta{flex:1;min-width:140px;font-size:13px;color:var(--mute)}
+.inv.used{opacity:.6}
+</style>
+<section id="gate" aria-live="polite">
+  <div class="gatebox">
+    <h1 data-t="app_title"></h1>
+    <p id="gateMsg" class="small" style="margin:0"></p>
+    <div class="gtabs" id="gateTabs"><button data-g="in" aria-pressed="true" data-t="g_signin"></button><button data-g="up" aria-pressed="false" data-t="g_signup"></button></div>
+    <form id="gateForm" novalidate>
+      <label class="f"><span data-t="g_id"></span><input id="gId" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="16"></label>
+      <label class="f"><span data-t="g_pw"></span><input id="gPw" type="password" autocomplete="current-password" maxlength="64"></label>
+      <label class="f" id="gPw2Row" hidden><span data-t="g_pw2"></span><input id="gPw2" type="password" autocomplete="new-password" maxlength="64"></label>
+      <label class="f" id="gInvRow" hidden><span data-t="g_invite"></span><input id="gInv" autocapitalize="characters" spellcheck="false" maxlength="8"></label>
+      <p id="gErr" class="err" role="alert"></p>
+      <button class="primary" id="gSubmit" type="submit"></button>
+    </form>
+    <p class="small" id="gNote" style="margin:0"></p>
+  </div>
+</section>
+
+<section id="acct" class="view"><div class="wrap two">
+  <div class="panel">
+    <h3><span data-t="acct_title"></span> <span id="acctBadge" class="badge" hidden data-t="acct_admin"></span></h3>
+    <p style="margin:0"><span class="small" data-t="g_id"></span><br><b id="acctId" style="font-size:20px"></b></p>
+    <p class="small" style="margin:0" data-t="acct_note"></p>
+    <div class="row"><button id="logout" data-t="acct_logout"></button></div>
+  </div>
+  <div class="panel">
+    <h3 data-t="pw_title"></h3>
+    <form id="pwForm" novalidate style="display:grid;gap:10px">
+      <input type="text" autocomplete="username" id="pwUser" hidden>
+      <label class="f"><span data-t="pw_old"></span><input id="pwOld" type="password" autocomplete="current-password" maxlength="64"></label>
+      <label class="f"><span data-t="pw_new"></span><input id="pwNew" type="password" autocomplete="new-password" maxlength="64"></label>
+      <label class="f"><span data-t="g_pw2"></span><input id="pwNew2" type="password" autocomplete="new-password" maxlength="64"></label>
+      <p id="pwErr" class="err" role="alert"></p>
+      <div class="row"><button class="primary" type="submit" data-t="pw_save"></button></div>
+    </form>
+  </div>
+</div></section>
+
+<section id="admin" class="view"><div class="wrap two">
+  <div class="panel">
+    <h3 data-t="inv_title"></h3>
+    <p class="small" style="margin:0" data-t="inv_note"></p>
+    <form id="invForm" class="row" novalidate style="flex-wrap:nowrap">
+      <input id="invNote" maxlength="40" data-tp="inv_memo">
+      <button class="primary" type="submit" data-t="inv_make" style="flex:none"></button>
+    </form>
+    <div id="invList" style="display:grid;gap:8px"></div>
+  </div>
+  <div class="panel">
+    <h3 data-t="adm_help_title"></h3>
+    <p class="small" style="margin:0;white-space:pre-line" data-t="adm_help"></p>
+  </div>
+</div></section>
+
 <section id="look" class="view"><div class="wrap two">
   <div class="panel">
     <h3 data-t="look_site"></h3>
@@ -778,6 +852,8 @@ function renderChars(){
   $('#pcount').textContent=t('chars_count',{개수:S.profiles.length});
   $('#plist').innerHTML=S.profiles.map(p=>`<button class="pitem" data-pid="${esc(p.id)}" aria-pressed="${edit.id===p.id}">${av(p.id,p.name,p.color)}<span>${esc(p.name)}</span></button>`).join('');
   $('#pnew').disabled=S.profiles.length>=10;
+  const canImport=ME&&!S.profiles.length&&LOCAL_PROFILES.length;$('#pimport').hidden=!canImport;
+  if(canImport)$('#pimport').textContent=t('char_import',{개수:Math.min(10,LOCAL_PROFILES.length)});
   $('#ftitle').textContent=t(edit.id?'char_edit':'char_new_title');
   $('#face').innerHTML=edit.img?`<img class="av lg" src="${esc(edit.img)}" alt="">`:`<span class="av lg" style="background:${col(edit.color)}" aria-hidden="true">${esc([...(edit.name||'?')][0])}</span>`;
   if(document.activeElement!==$('#pname'))$('#pname').value=edit.name;
@@ -865,7 +941,90 @@ function show(v){
   $('#menuLabel').textContent=t(v==='play'?'nav_menu':'nav_'+v);
   $('#menuBtn').classList.toggle('on',v!=='play');setMenu(false);
   document.documentElement.style.setProperty('--dh',(v==='play'?$('#drawer').offsetHeight:0)+'px');
-  ({play:renderPlay,chars:renderChars,write:renderWrite,log:renderLog,look:renderLook})[v]();
+  ({play:renderPlay,chars:renderChars,write:renderWrite,log:renderLog,look:renderLook,acct:renderAcct,admin:renderAdmin})[v]();
+}
+
+/* ===== 계정 ===== */
+let ME=null,LOCAL_PROFILES=[],INVITES=[],gateMode='in',signingUp=false,unwatchProf=null,unwatchInv=null;
+const freePid=()=>{for(let i=0;i<10;i++){if(!S.profiles.some(p=>p.id==='p'+i))return'p'+i}return null};
+function errText(e){
+  const c=(e&&e.code)||'';
+  if(c==='auth/email-already-in-use')return t('g_err_taken');
+  if(['auth/invalid-credential','auth/wrong-password','auth/user-not-found','auth/invalid-email','auth/invalid-login-credentials'].includes(c))return t('g_err_login');
+  if(c==='auth/weak-password')return t('g_err_weak');
+  if(c==='auth/too-many-requests')return t('g_err_many');
+  if(c==='auth/network-request-failed'||c==='unavailable')return t('g_err_net');
+  if(c==='permission-denied'||c==='not-found')return t('g_err_perm');
+  return t('g_err_other',{코드:c||String(e&&e.message||e)});
+}
+function lock(on){document.body.classList.toggle('locked',on)}
+function setGate(mode,msg){
+  gateMode=mode;
+  const up=mode==='up'||mode==='admin';
+  $('#gateTabs').hidden=mode==='admin'||mode==='loading'||mode==='error';
+  $('#gateForm').hidden=mode==='loading'||mode==='error';
+  document.querySelectorAll('#gateTabs [data-g]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===(up?'up':'in')));
+  $('#gPw2Row').hidden=!up;$('#gInvRow').hidden=mode!=='up';
+  $('#gPw').autocomplete=up?'new-password':'current-password';
+  $('#gSubmit').textContent=t(mode==='admin'?'g_make_admin':up?'g_signup':'g_signin');
+  $('#gateMsg').textContent=msg||(mode==='admin'?t('g_first'):mode==='loading'?t('g_loading'):'');
+  $('#gNote').textContent=mode==='admin'||mode==='up'?t('g_note_up'):mode==='in'?t('g_note_in'):'';
+  $('#gErr').textContent='';
+}
+async function onUser(u){
+  if(signingUp)return;
+  if(unwatchProf){unwatchProf();unwatchProf=null}if(unwatchInv){unwatchInv();unwatchInv=null}
+  if(!u){
+    if(document.body.classList.contains('locked')&&gateMode!=='loading'&&gateMode!=='error')return;
+    ME=null;lock(true);setGate('loading');
+    try{setGate(await FBAPI.adminExists()?'in':'admin')}catch(e){setGate('in')}
+    return}
+  try{
+    const info=await FBAPI.getUser(u.uid);
+    if(!info){await FBAPI.signOut();setGate('in',t('g_err_half'));return}
+    ME={uid:u.uid,id:info.id,admin:await FBAPI.isAdmin(u.uid)};
+  }catch(e){setGate('error',errText(e));return}
+  $('#menuList [data-v=write]').hidden=!ME.admin;$('#menuList [data-v=admin]').hidden=!ME.admin;
+  unwatchProf=FBAPI.watchProfiles(ME.uid,list=>{
+    S.profiles=list.sort((a,b)=>a.id.localeCompare(b.id)).map(p=>({id:p.id,name:p.name,nick:p.nick||'',color:p.color,img:p.img||''}));
+    ['A','B'].forEach((w,i)=>{if(!prof(S.slots[w]))S.slots[w]=(S.profiles[i]||S.profiles[0]||{}).id});
+    if(edit&&edit.id&&!prof(edit.id))edit=null;
+    const on=document.querySelector('.view.on');if(on)show(on.id);
+  });
+  if(ME.admin)unwatchInv=FBAPI.watchInvites(list=>{INVITES=list;if($('#admin').classList.contains('on'))renderAdmin()});
+  lock(false);show('play');
+}
+async function gateSubmit(){
+  const id=$('#gId').value.trim().toLowerCase(),pw=$('#gPw').value,up=gateMode==='up'||gateMode==='admin',err=$('#gErr');
+  err.textContent='';
+  if(!/^[a-z0-9_]{3,16}$/.test(id)){err.textContent=t('g_err_id');return}
+  if(pw.length<6){err.textContent=t('g_err_weak');return}
+  if(up&&pw!==$('#gPw2').value){err.textContent=t('g_err_pw2');return}
+  const inv=gateMode==='admin'?'admin':$('#gInv').value.trim().toUpperCase();
+  if(gateMode==='up'&&!/^[A-Z0-9]{8}$/.test(inv)){err.textContent=t('g_err_invfmt');return}
+  $('#gSubmit').disabled=true;
+  try{
+    if(!up)await FBAPI.signIn(id,pw);
+    else{
+      if(await FBAPI.idTaken(id)){err.textContent=t('g_err_taken');$('#gSubmit').disabled=false;return}
+      signingUp=true;
+      try{const uid=await FBAPI.signUp(id,pw,inv);signingUp=false;await onUser({uid})}
+      finally{signingUp=false}
+    }
+  }catch(e){err.textContent=errText(e)}
+  $('#gSubmit').disabled=false;
+}
+function renderAcct(){
+  if(!ME)return;$('#acctId').textContent=ME.id;$('#acctBadge').hidden=!ME.admin;$('#pwUser').value=ME.id;$('#pwErr').textContent='';
+}
+const newCode=()=>{const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r=new Uint32Array(8);crypto.getRandomValues(r);return[...r].map(x=>A[x%A.length]).join('')};
+let invDelArm=null;
+async function renderAdmin(){
+  if(!ME||!ME.admin)return;
+  const box=$('#invList');
+  if(!INVITES.length){box.innerHTML=`<p class="small">${tH('inv_empty')}</p>`;return}
+  box.innerHTML=INVITES.map(v=>`<div class="inv${v.usedBy?' used':''}"><code>${esc(v.code)}</code><span class="meta">${v.note?esc(v.note)+' · ':''}${v.usedBy?tH('inv_used',{아이디:`<span data-uid="${esc(v.usedBy)}"></span>`,날짜:v.usedAt?day(v.usedAt):''}):tH('inv_open',{날짜:v.createdAt?day(v.createdAt):''})}</span>${v.usedBy?'':`<button data-copy="${esc(v.code)}">${tH('copy_code')}</button><button data-delinv="${esc(v.code)}">${tH(invDelArm===v.code?'del_confirm':'del')}</button>`}</div>`).join('');
+  box.querySelectorAll('[data-uid]').forEach(async el=>{try{el.textContent=await FBAPI.userId(el.dataset.uid)||'?'}catch(e){el.textContent='?'}});
 }
 
 /* events */
@@ -911,19 +1070,47 @@ $('#pnick').addEventListener('input',e=>{edit.nick=e.target.value});
 $('#pcol').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b){edit.color=b.dataset.c;renderChars()}});
 $('#pimg').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{edit.img=await toAvatar(f);renderChars()}catch(err){toast(t('toast_photo'))}});
 $('#pimgdel').addEventListener('click',()=>{edit.img='';renderChars()});
-$('#psave').addEventListener('click',()=>{
+$('#psave').addEventListener('click',async()=>{
   const name=edit.name.trim();if(!name){toast(t('toast_name'));return}
-  if(edit.id){const p=prof(edit.id);Object.assign(p,{name,nick:(edit.nick||'').trim(),color:edit.color,img:edit.img})}
-  else{if(S.profiles.length>=10){toast(t('toast_max'));return}const p={id:uid(),name,nick:(edit.nick||'').trim(),color:edit.color,img:edit.img};S.profiles.push(p);edit={...p}}
-  save();renderChars();toast(t('toast_saved'));
+  const data={name,nick:(edit.nick||'').trim(),color:edit.color,img:edit.img||''};
+  if(!ME){toast(t('g_err_net'));return}
+  const pid=edit.id||freePid();if(!pid){toast(t('toast_max'));return}
+  $('#psave').disabled=true;
+  try{await FBAPI.saveProfile(ME.uid,pid,data);edit={...data,id:pid};toast(t('toast_saved'))}
+  catch(e){toast(errText(e))}
+  $('#psave').disabled=false;renderChars();
 });
-$('#pdel').addEventListener('click',()=>{
-  if(!edit.id)return;if(S.profiles.length<=2){toast(t('toast_min'));return}
+$('#pdel').addEventListener('click',async()=>{
+  if(!edit.id||!ME)return;if(S.profiles.length<=1){toast(t('toast_min'));return}
   if(!delP){delP=true;renderChars();return}
-  S.profiles=S.profiles.filter(p=>p.id!==edit.id);['A','B'].forEach(w=>{if(!prof(S.slots[w]))S.slots[w]=S.profiles[w==='A'?0:1].id});
-  delP=false;edit=null;save();renderChars();
+  delP=false;
+  try{await FBAPI.deleteProfile(ME.uid,edit.id);edit=null}catch(e){toast(errText(e))}
+  renderChars();
+});
+$('#pimport').addEventListener('click',async()=>{
+  if(!ME)return;const list=LOCAL_PROFILES.slice(0,10);$('#pimport').disabled=true;
+  try{for(let i=0;i<list.length;i++){const p=list[i];await FBAPI.saveProfile(ME.uid,'p'+i,{name:String(p.name||'').slice(0,20)||'?',nick:String(p.nick||'').slice(0,8),color:p.color||COLORS[i%6],img:p.img||''})}LOCAL_PROFILES=[];toast(t('toast_saved'))}
+  catch(e){toast(errText(e))}
+  $('#pimport').disabled=false;renderChars();
 });
 
+$('#gateTabs').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(b)setGate(b.dataset.g)});
+$('#gateForm').addEventListener('submit',e=>{e.preventDefault();gateSubmit()});
+$('#logout').addEventListener('click',()=>FBAPI.signOut());
+$('#pwForm').addEventListener('submit',async e=>{
+  e.preventDefault();const o=$('#pwOld').value,n=$('#pwNew').value,err=$('#pwErr');err.textContent='';
+  if(n.length<6){err.textContent=t('g_err_weak');return}if(n!==$('#pwNew2').value){err.textContent=t('g_err_pw2');return}
+  try{await FBAPI.changePassword(ME.id,o,n);['#pwOld','#pwNew','#pwNew2'].forEach(s=>$(s).value='');toast(t('pw_done'))}catch(x){err.textContent=errText(x)}
+});
+$('#invForm').addEventListener('submit',async e=>{
+  e.preventDefault();if(!ME||!ME.admin)return;
+  try{await FBAPI.createInvite(newCode(),$('#invNote').value.trim().slice(0,40));$('#invNote').value=''}catch(x){toast(errText(x))}
+});
+$('#invList').addEventListener('click',async e=>{
+  const c=e.target.closest('[data-copy]'),d=e.target.closest('[data-delinv]');
+  if(c){try{await navigator.clipboard.writeText(c.dataset.copy);toast(t('toast_copied'))}catch(x){toast(c.dataset.copy)}}
+  if(d){const code=d.dataset.delinv;if(invDelArm!==code){invDelArm=code;renderAdmin();return}invDelArm=null;try{await FBAPI.deleteInvite(code)}catch(x){toast(errText(x))}}
+});
 $('#src').addEventListener('input',()=>{S.src=$('#src').value;save();renderWrite()});
 $('#start').addEventListener('click',()=>{const sc=parse($('#src').value);if(sc.errors.length){toast(t('toast_fix'));return}newSession($('#src').value);save();show('play')});
 
@@ -952,11 +1139,15 @@ const themeWatch=new MutationObserver(()=>{if(V.site==='auto')applyLook()});them
 applyText();
 $('#menuLabel').textContent=t('nav_menu');
 if(!S||!S.sessions)S=migrate()||fresh();
+LOCAL_PROFILES=(S.profiles||[]).filter(p=>p&&p.name);S.profiles=[];
 $('#src').value=S.src;
 applyLook();
-renderPlay();
+lock(true);setGate('loading');
+const fbStart=()=>{if(!window.FBAPI)return;if(FBAPI.error){setGate('error',t('g_err_load',{내용:FBAPI.error}));return}FBAPI.onAuth(onUser)};
+if(window.FBAPI)fbStart();else window.addEventListener('fb-ready',fbStart,{once:true});
 (async()=>{idb=await idbOpen();const all=await idbReq('readonly',st=>st.getAll());if(Array.isArray(all))LIB=all;renderStage();applySound()})();
 }
 </script>
+<script type="module" src="fb.js"></script>
 </body>
 </html>

@@ -8,7 +8,7 @@
 const TEXT={
   /* 상단 */
   app_title:'역극 테이블',
-  nav_play:'플레이', nav_menu:'메뉴', nav_chars:'캐릭터', nav_write:'시나리오', nav_log:'기록', nav_look:'내 화면',
+  nav_play:'플레이', nav_menu:'메뉴', nav_chars:'캐릭터', nav_write:'시나리오', nav_log:'기록', nav_look:'내 화면', nav_acct:'계정', nav_admin:'관리자',
 
   /* 플레이 · 장면 카드 */
   scene_label:'',
@@ -66,7 +66,7 @@ const TEXT={
   save:'저장', del:'삭제', del_confirm:'한 번 더 누르면 삭제',
   photo_note:'사진은 가운데 기준 정사각형으로 잘라 160px로 축소 후 저장 · 장당 약 10KB',
   toast_saved:'저장 완료', toast_name:'이름 입력 필요', toast_max:'캐릭터는 최대 10개',
-  toast_min:'두 사람 몫으로 캐릭터 최소 2개 필요', toast_photo:'읽을 수 없는 사진 · 다른 사진 선택 필요',
+  toast_min:'캐릭터 최소 1개 필요', toast_photo:'읽을 수 없는 사진 · 다른 사진 선택 필요',
 
   /* 시나리오 */
   write_help:'시나리오 · 메모장처럼 쓰면 오른쪽에 장면 흐름 정리 · 수정 내용은 새 세션부터 적용',
@@ -106,8 +106,34 @@ const TEXT={
   preview_text:'(손전등을 들어 선반 위를 비춘다.) 여기 상자 하나 있어요. 좀 잡아줄래요?',
 
   /* 개발 중 안내 · 완성 버전에서 지울 문구 */
-  dev_chars:'프로토타입 · 완성 버전은 계정마다 최대 10개, 세션 입장 시 하나 선택 · 지금은 한 기기에서 두 사람이 같은 목록 사용',
+  char_import:'이 기기의 캐릭터 {개수}개 가져오기',
+  dev_chars:'계정에 저장 · 최대 10개 · 방에 들어갈 때 하나 선택 · 지금은 한 기기에서 두 사람 역할을 번갈아 시험',
   font_note:'임시 글꼴 목록 · 무료 폰트 선정 후 교체 예정',
+
+  /* 로그인 · 가입 */
+  g_signin:'로그인', g_signup:'가입', g_make_admin:'관리자 계정 만들기',
+  g_id:'아이디', g_pw:'비밀번호', g_pw2:'비밀번호 확인', g_invite:'초대 코드',
+  g_first:'첫 실행 · 지금 만드는 계정이 관리자 계정 · 관리자는 처음 한 번만 만들 수 있음',
+  g_loading:'연결 중…',
+  g_note_in:'비밀번호 찾기 없음 · 잊어버리면 관리자에게 새 초대 코드 요청',
+  g_note_up:'아이디: 영문 소문자, 숫자, _ 3~16자 · 비밀번호: 6자 이상 · 이메일 없음, 비밀번호 찾기 없음',
+  g_err_id:'아이디는 영문 소문자, 숫자, _ 3~16자', g_err_weak:'비밀번호는 6자 이상', g_err_pw2:'비밀번호 확인이 다름',
+  g_err_invfmt:'초대 코드는 8자리', g_err_taken:'이미 있는 아이디', g_err_login:'아이디 또는 비밀번호 확인 필요',
+  g_err_many:'시도가 너무 많음 · 잠시 후 다시', g_err_net:'연결 실패 · 인터넷 연결 확인',
+  g_err_perm:'권한 없음 · 초대 코드가 틀렸거나 이미 사용됨', g_err_other:'오류 · {코드}',
+  g_err_half:'가입이 끝나지 않은 계정 · 관리자에게 문의', g_err_load:'서버 연결 실패 · {내용}',
+
+  /* 계정 */
+  acct_title:'계정', acct_admin:'관리자', acct_logout:'로그아웃',
+  acct_note:'비밀번호를 잊으면 찾을 방법 없음 · 관리자가 새 초대 코드를 주면 새 계정으로 가입 (캐릭터와 기록은 옮겨지지 않음)',
+  pw_title:'비밀번호 바꾸기', pw_old:'지금 비밀번호', pw_new:'새 비밀번호', pw_save:'바꾸기', pw_done:'비밀번호 변경 완료',
+
+  /* 관리자 */
+  inv_title:'초대 코드', inv_note:'코드 1개로 1명만 가입 · 가입에 쓰인 코드는 다시 못 씀',
+  inv_memo:'메모 (누구에게 줄지 등)', inv_make:'코드 만들기', inv_empty:'만든 코드 없음',
+  inv_open:'미사용 · {날짜} 생성', inv_used:'사용됨 · {아이디} · {날짜}', copy_code:'복사',
+  adm_help_title:'관리자 안내',
+  adm_help:'시나리오 메뉴는 관리자에게만 보임\n계정 삭제·정지는 Firebase 콘솔 → Authentication에서\n계정을 지운 뒤 같은 아이디를 다시 쓰려면 Firestore의 usernames에서 그 아이디 문서도 지우기',
 
   /* 소리 (배경음 · 환경음) */
   snd_title:'소리', snd_on:'소리 켜기', snd_off:'소리 끄기',
