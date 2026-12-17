@@ -68,6 +68,8 @@
     const v = ICONS[k] || ICONS.lantern;
     return `<svg class="lantern ico" width="40" height="52" viewBox="0 0 40 52" aria-hidden="true"><g class="s" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${v[1]}</g><g fill="#ff7a6b">${v[2]}</g></svg>`;
   }
+  const LOOKS = ['rail', 'chap', 'card'];
+  const okLook = v => (LOOKS.includes(v) ? v : 'rail');
   const posIn = p => (p && typeof p === 'object' ? { rev: p.rev !== false } : null);
   const waitSec = v => { const x = Math.round(Number(v)); return x >= 1 && x <= 5 ? x : 2; };
   const okIcon = k => (k === 'none' || ICONS[k] ? k : '');
@@ -270,7 +272,7 @@
         scenes.push({ id, kind: 'choice', name, goal: n.goal || '', next: '', check: null, ok: null, no: null, opts: o.map((x, i) => ({ label: (x.label || '').trim(), next: linked(n, 'opt' + i) })) });
       } else {
         if (!linked(n, 'next')) add(id, t('ed_w_open', { 장면: nm(n) }), false);
-        scenes.push({ id, kind: n.t === 'mission' ? 'mission' : 'scene', name, goal: n.goal || '', body: n.t === 'mission' ? (n.body || '') : '', parts: n.t === 'mission' && Array.isArray(n.parts) ? n.parts.map(x => String(x || '').trim()) : null, next: linked(n, 'next'), check: null, ok: null, no: null });
+        scenes.push({ id, kind: n.t === 'mission' ? 'mission' : 'scene', name, goal: n.goal || '', story: n.t === 'scene' ? (n.story || '') : '', look: n.t === 'scene' ? okLook(n.look) : '', body: n.t === 'mission' ? (n.body || '') : '', parts: n.t === 'mission' && Array.isArray(n.parts) ? n.parts.map(x => String(x || '').trim()) : null, next: linked(n, 'next'), check: null, ok: null, no: null });
       }
     });
     const starts = ids.filter(id => N[id].t === 'start');
@@ -551,7 +553,7 @@ ${RICH_CSS}
       const inPin = hasIn(n) ? `<span class="ed-in" style="color:${c}"></span>` : '';
       let head = `<div class="ed-h" style="background:linear-gradient(90deg, color-mix(in srgb, ${c} 22%, transparent), transparent)"><span class="ed-dot" style="background:${c}"></span><b>${esc(n.t === 'memo' ? t('ed_t_memo') : nameOf(id))}</b>${mark}</div>`;
       let body = '';
-      if (n.t === 'scene') body = `<div class="ed-b">${esc(plain(n.goal))}</div>`;
+      if (n.t === 'scene') body = `<div class="ed-b">${(n.story || '').trim() ? esc(plain(n.story)) : esc(plain(n.goal))}</div>`;
       else if (n.t === 'check') body = `<div class="ed-b" style="-webkit-line-clamp:2">${tH('ed_check_line', { 목표: Number(n.target) || '?' })}${n.goal ? ' · ' + esc(plain(n.goal)) : ''}</div>${row('okNext', tH('success'))}${row('noNext', tH('fail'), 'var(--mute)')}<div style="height:6px"></div>`;
       else if (n.t === 'choice') body = `<div class="ed-b" style="-webkit-line-clamp:2">${esc(plain(n.goal))}</div>${(n.opts || []).map((o, i) => row('opt' + i, esc(o.label || t('ed_opt_n', { 번호: i + 1 })))).join('')}<div style="height:6px"></div>`;
       else if (n.t === 'clue') body = `<div class="ed-b">${n.text ? esc(plain(n.text)) : tH('ed_clue_body')}</div>`;
@@ -656,7 +658,14 @@ ${data.pos ? `<label class="line" style="color:var(--ink)"><input type="checkbox
       if (n.t === 'start') h += `<p class="mute" style="margin:0">${tH('ed_start_tip')}</p>${linkLine(t('ed_l_next'), id, 'next')}`;
       if (n.t === 'scene' || n.t === 'check' || n.t === 'choice' || n.t === 'mission') h += `<label>${tH(n.t === 'mission' ? 'ed_f_mission_name' : 'ed_f_name')}<input class="big" data-f="name" maxlength="40" value="${esc(n.name || '')}"></label>`;
       if (n.t === 'check') { const tg = Number(n.target) || 0; h += `<label>${tH('ed_f_target')}<span class="line"><span>d20</span><input class="num" type="number" min="1" max="20" data-f="target" value="${esc(String(n.target ?? ''))}"><span class="mute" data-prob>${tg >= 1 && tg <= 20 ? tH('ed_prob', { 목표: tg, 확률: Math.round((21 - tg) * 5) }) : ''}</span></span></label>`; }
-      if (n.t === 'scene' || n.t === 'check' || n.t === 'choice') h += richField(tH(n.t === 'choice' ? 'ed_f_ask' : 'ed_f_goal'), 'data-f="goal"', n.goal, 5);
+      if (n.t === 'scene') {
+        const lk = okLook(n.look);
+        h += `<label>${tH('ed_f_look')}<select data-f="look">${LOOKS.map(k => `<option value="${k}"${k === lk ? ' selected' : ''}>${tH('ed_look_' + k)}</option>`).join('')}</select></label>`;
+        h += richField(tH('ed_f_story'), 'data-f="story"', n.story, 8);
+        h += richField(tH('ed_f_goal'), 'data-f="goal"', n.goal, 2);
+        h += `<p class="mute" style="margin:0">${tH('ed_story_tip')}</p>`;
+      }
+      if (n.t === 'check' || n.t === 'choice') h += richField(tH(n.t === 'choice' ? 'ed_f_ask' : 'ed_f_goal'), 'data-f="goal"', n.goal, 5);
       if (n.t === 'scene') h += linkLine(t('ed_l_next'), id, 'next');
       if (n.t === 'check') h += `${richField(`<span style="color:${c}">${tH('ed_f_ok')}</span>`, 'data-f="okText"', n.okText, 3)}${linkLine(t('success'), id, 'okNext')}${richField(tH('ed_f_no'), 'data-f="noText"', n.noText, 3)}${linkLine(t('fail'), id, 'noNext')}`;
       if (n.t === 'choice') {

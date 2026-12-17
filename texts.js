@@ -309,4 +309,9 @@ const TEXT={
   pos_diff:'서로 다르게 고름 · 잡담으로 상의해서 맞추기', pos_agreed:'포지션 합의 완료', role_done:'역할 정해짐',
   posc_set:'포지션 · {공} 공 · {수} 수', posc_revset:'포지션 · 리버시블', posc_rev:'이번 장면 · {공} 공 · {수} 수', posc_flip:'포지션이 바뀜 · {공} 공 · {수} 수',
   pos_now:'포지션 · {공} 공 · {수} 수', pos_now_rev:'포지션 · 리버시블 · 지금은 {공} 공 · {수} 수',
+  /* ===== 장면 모양 · 접기 · 서랍 내리기 ===== */
+  ed_f_look:'보이는 모양', ed_look_rail:'여백 세로선', ed_look_chap:'장 표제', ed_look_card:'카드 (예전 모양)',
+  ed_f_story:'본문', ed_story_tip:'본문은 이야기 글 (줄마다 첫 칸 들여쓰기 · 빈 줄로 문단 사이 띄우기) · 지향점은 짧은 목표 한 줄로 쓰면 하단 서랍에는 제목과 지향점만 보임 · 본문을 비우면 지향점이 본문 자리에 나옴',
+  goal_tag:'지향점', fold_open:'이어 읽기', fold_close:'접기',
+  drawer_min:'서랍 내리기 · 입력창만 보기', drawer_up:'서랍 올리기',
 };
