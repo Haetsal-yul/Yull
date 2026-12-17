@@ -63,6 +63,8 @@ nav > button[aria-selected=true],#menuBtn.on{color:var(--ink);border-bottom:3px 
 .narr .em{color:var(--hot)}
 @keyframes narrin{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.narr{animation:none}}
+.posl .pd{width:14px;height:14px;border-radius:50%;flex:none;border:2px solid var(--p2);background:linear-gradient(90deg,var(--p2) 50%,transparent 50%)}
+.glab{margin:2px 0 6px;font-size:12px;color:var(--mute);letter-spacing:.02em}
 .coinlog{display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;color:var(--mute);padding:2px 0}
 .coinlog .cn{width:16px;height:16px;border-radius:50%;background:var(--p3);box-shadow:inset 0 0 0 3px color-mix(in srgb,var(--p3) 60%,#000);flex:none}
 .coinlog.spin .cn{animation:coinspin 1.1s cubic-bezier(.2,.7,.3,1) var(--d) both}
@@ -687,7 +689,7 @@ function saveV(){try{localStorage.setItem(VKEY,JSON.stringify(V))}catch(e){}}
 /* ===== 방 상태 ===== */
 let ROOM=null,ROOMLOG=[],ROOMOOC=[],MYROOMS=[],SCENARIOS=[],PROFS=new Map(),seenLog=new Set(),logLoaded=false;
 let unRoom=null,unLog=null,unOoc=null,unMyRooms=null,unScen=null;
-const curS=()=>ROOM?{id:ROOM.id,title:ROOM.title,src:ROOM.src,started:ROOM.createdAt,scene:ROOM.state.scene,ready:ROOM.state.ready||{A:false,B:false},check:ROOM.state.check,ended:ROOM.state.ended,clues:ROOM.state.clues||[],pick:ROOM.state.pick||{A:null,B:null},duel:ROOM.state.duel||{A:null,B:null},roles:ROOM.state.roles||{A:null,B:null},cast:ROOM.state.cast||null,myRole:speaker&&ROOM.state.roles?ROOM.state.roles[speaker]:null,log:ROOMLOG,ooc:ROOMOOC,sound:ROOM.sound||{},players:ROOM.players,code:ROOM.code}:null;
+const curS=()=>ROOM?{id:ROOM.id,title:ROOM.title,src:ROOM.src,started:ROOM.createdAt,scene:ROOM.state.scene,ready:ROOM.state.ready||{A:false,B:false},check:ROOM.state.check,ended:ROOM.state.ended,clues:ROOM.state.clues||[],pick:ROOM.state.pick||{A:null,B:null},duel:ROOM.state.duel||{A:null,B:null},roles:ROOM.state.roles||{A:null,B:null},cast:ROOM.state.cast||null,pos:ROOM.state.pos||null,myRole:speaker&&ROOM.state.roles?ROOM.state.roles[speaker]:null,log:ROOMLOG,ooc:ROOMOOC,sound:ROOM.sound||{},players:ROOM.players,code:ROOM.code}:null;
 /* 시나리오 읽기: 노드 형식이면 편집기 해석, 예전 글 형식이면 장면 이름을 id로 사용 */
 const SCEN=new Map();
 function scen(src){
@@ -797,6 +799,8 @@ function entry(e,live){
     if(live&&ROOM){const s=curS(),sc=s&&sceneOf(s),ml=s&&missionLog(s);
       if(sc&&sc.parts&&ml&&ml.id===e.id&&!s.cast&&!s.ended)coin=`<div class="mcoin"><button class="cut" data-coin${!speaker?' disabled':''}>${tH('coin_btn',{가:esc(sc.parts[0]),나:esc(sc.parts[1])})}</button><small>${tH('coin_tip')}</small></div>`}
     return`<div class="syswin mission">${CORNERS}${sysHead(e,e.name,'mission_label')}${e.goal?`<div class="mgoal rich">${YullEditor.rich(e.goal,esc)}</div>`:''}${sysBody(e.mission||'')}${coin}</div>`}
+  if(e.t==='posc'){const pl=(NAMEVIEW||(ROOM&&ROOM.players))||{};
+    return`<div class="coinlog posl"><span class="pd" aria-hidden="true"></span><span class="ct">${tH(e.why==='revset'?'posc_revset':'posc_'+(e.why==='flip'?'flip':e.why==='rev'?'rev':'set'),posNames(e.g,pl))}</span></div>`}
   if(e.t==='coin'){const st=COINANIM.get(e.id),el=st?Date.now()-st:1e9,spin=live&&el<COIN_MS;
     return`<div class="coinlog${spin?' spin':''}" style="--d:-${Math.min(el,COIN_MS)}ms"><span class="cn" aria-hidden="true"></span><span class="ct">${tH('coin_result',coinNames(e))}</span></div>`}
   if(e.t==='done')return`<p class="sys">${tH('log_done',{미션:NT(e.label)})}</p>`;
@@ -903,7 +907,9 @@ YullEditor.setNames(()=>{
   let pl,me;
   if(NAMEVIEW){pl=NAMEVIEW;me=ROOM&&ROOM.local&&speaker&&ROOM.players===pl?speaker:(ME&&pl.A&&pl.A.uid===ME.uid?'A':'B')}
   else{if(!ROOM||!speaker)return null;pl=ROOM.players||{};me=speaker}
-  const pk=w=>{const p=pl[w];return p?{nick:p.nick||'',name:p.name||''}:null};return{me:pk(me),you:pk(me==='A'?'B':'A')}});
+  const pk=w=>{const p=pl[w];return p?{nick:p.nick||'',name:p.name||''}:null};
+  const gong=!NAMEVIEW&&ROOM&&ROOM.state&&ROOM.state.pos?ROOM.state.pos.g:null;
+  return{me:pk(me),you:pk(me==='A'?'B':'A'),A:pk('A'),B:pk('B'),gong}});
 const withNames=(pl,fn)=>{const o=NAMEVIEW;NAMEVIEW=pl||null;try{return fn()}finally{NAMEVIEW=o}};
 const NT=t0=>esc(YullEditor.fill(t0||''));
 const R=t0=>`<div class="rich">${YullEditor.rich(t0||'',esc)}</div>`;
@@ -917,6 +923,7 @@ const eventLogs=w=>w.events.map(v=>v.k==='clue'?{t:'clue',id:uid(),name:v.name.s
   :v.k==='secret'?{t:'secret',id:uid(),role:v.role,text:v.text.slice(0,2000),...icOf(v)}
   :v.k==='narr'?{t:'narr',id:uid(),text:v.text.slice(0,1000)}
   :v.k==='tap'?{t:'tap',id:uid(),label:(v.label||'').slice(0,20)}
+  :v.k==='flip'?{t:'flip'}
   :v.k==='wait'?{t:'wait',id:uid(),sec:Math.min(5,Math.max(1,Math.round(v.sec)||2))}
   :{t:'system',id:uid(),title:v.pages[0].title.slice(0,30),body:v.pages[0].body.slice(0,2000),
      ...(v.pages.length>1?{pages:v.pages.map(p=>({title:p.title.slice(0,30),body:p.body.slice(0,2000)}))}:{}),
@@ -927,28 +934,55 @@ const FRESH={A:false,B:false},NONE={A:null,B:null};
 const seqIds=logs=>{if(logs.length<2)return logs;const base=Date.now().toString(36),r=Math.random().toString(36).slice(2,6);return logs.map((e,i)=>e.t==='dice'?e:{...e,id:base+String(i).padStart(2,'0')+r})};
 async function act(fn){try{return await RAPI().step(ROOM.id,rd=>{const res=fn(rd);if(res)res.logs=seqIds(res.logs||[]);return res})}catch(e){toast(errText(e));return null}}
 const sceneLog=sc=>({t:'scene',id:uid(),node:sc.id,...(sc.icon?{icon:sc.icon}:{}),name:sc.name.slice(0,40),goal:sc.goal.slice(0,4000),...(sc.kind==='choice'?{opts:sc.opts.map(o=>o.label.slice(0,60))}:{}),...(sc.kind==='mission'?{mission:(sc.body||'').slice(0,2000)}:{})});
-/* 다음 멈춤 노드까지 지나가며 단서·갈림을 처리 */
-function moveTo(rd,ptr,extra,roles){
-  const ps=scen(rd.src),w=YullEditor.walk(ps.nodes,ptr,[...(rd.state.clues||[]),...(extra||[])]),rl=roles||rd.state.roles||{...NONE};
-  const logs=eventLogs(w);
-  if(w.end){logs.push({t:'sys',id:uid(),text:(w.endName?t('end_named',{엔딩:w.endName}):t('end_sys')).slice(0,200)});return{state:{...rd.state,ready:{...FRESH},ended:true,clues:w.clues.slice(0,60),roles:rl},logs}}
-  const sc=ps.scenes.find(x=>x.id===w.stop);logs.push(sceneLog(sc));
-  return{state:{scene:sc.id,ready:{...FRESH},check:null,ended:false,clues:w.clues.slice(0,60),pick:{...NONE},duel:{...NONE},roles:rl,cast:null},logs};
+/* 포지션(공수): 글의 [공]·[수]를 그 순간의 자리([#A]/[#B])로 바꿔 기록에 박음 → 나중에 뒤집혀도 지난 기록은 그대로
+   리버시블이면 이번 이동에서 [공]·[수]가 나올 때 동전으로 정하고 한 줄 남김 · 뒤집기 노드는 지나는 순간 자리를 바꿈 */
+const POS_RE=/\[\s*(공|수)(\s*이름)?\s*\]/g,POS_HAS=/\[\s*(공|수)(\s*이름)?\s*\]/;
+const POS_SKIP=new Set(['t','id','node','role','icon','who','win','g','why']);
+function posMap(e,fn){if(Array.isArray(e))return e.map(x=>typeof x==='string'?fn(x):x&&typeof x==='object'?posMap(x,fn):x);
+  const o={};for(const k in e){const v=e[k];o[k]=POS_SKIP.has(k)?v:typeof v==='string'?fn(v):v&&typeof v==='object'?posMap(v,fn):v}return o}
+function posify(logs,pos){
+  if(!pos)return{logs:logs.filter(e=>e.t!=='flip'),pos:null};
+  let g=pos.g,used=false;const out=[];
+  logs.forEach(e=>posMap(e,v=>{if(POS_HAS.test(v))used=true;return v}));
+  let coin=null;if(pos.r){g=Math.random()<.5?'A':'B';if(used)coin={t:'posc',id:uid(),g,why:'rev'}}
+  logs.forEach(e=>{if(coin&&e.t!=='posc'){out.push(coin);coin=null}
+    if(e.t==='flip'){g=other(g);out.push({t:'posc',id:uid(),g,why:'flip'});return}
+    out.push(posMap(e,v=>v.replace(POS_RE,(m,w,f)=>`[#${w==='공'?g:other(g)}${f?' 이름':''}]`)))});
+  if(coin)out.push(coin);
+  return{logs:out,pos:{g,r:!!pos.r}};
 }
-/* 역할 고르기: 둘 다 서로 다른 역할을 고르는 순간 잠기고 첫 장면 시작 */
-async function pickRole(i){
+/* 다음 멈춤 노드까지 지나가며 단서·갈림을 처리 */
+function moveTo(rd,ptr,extra,roles,pos0,pre){
+  const ps=scen(rd.src),w=YullEditor.walk(ps.nodes,ptr,[...(rd.state.clues||[]),...(extra||[])]),rl=roles||rd.state.roles||{...NONE};
+  const raw=[...(pre||[]),...eventLogs(w)];let sc=null;
+  if(w.end)raw.push({t:'sys',id:uid(),text:(w.endName?t('end_named',{엔딩:w.endName}):t('end_sys')).slice(0,200)});
+  else{sc=ps.scenes.find(x=>x.id===w.stop);raw.push(sceneLog(sc))}
+  const pz=posify(raw,pos0!==undefined?pos0:(rd.state.pos||null)),logs=pz.logs;
+  if(w.end)return{state:{...rd.state,ready:{...FRESH},ended:true,clues:w.clues.slice(0,60),roles:rl,pos:pz.pos},logs};
+  return{state:{scene:sc.id,ready:{...FRESH},check:null,ended:false,clues:w.clues.slice(0,60),pick:{...NONE},duel:{...NONE},roles:rl,cast:null,pos:pz.pos},logs};
+}
+/* 시작 관문: 역할(서로 다르게) · 포지션(둘이 같게) — 시나리오가 쓰는 것만, 다 정해지는 순간 첫 장면 시작 */
+const gateInfo=ps=>({ro:ps.roles.length===2,po:!!ps.pos,pr:!!(ps.pos&&ps.pos.rev)});
+const gateDone=(gi,rl,pk)=>(!gi.ro||(rl.A!=null&&rl.B!=null&&rl.A!==rl.B))&&(!gi.po||(pk.A!=null&&pk.A===pk.B));
+async function gateStep(mut){
   const s=curS();if(!s||s.ended||!speaker||readyBusy)return;
-  if(s.roles[other(speaker)]===i){toast(t('role_taken'));return}
   readyBusy=true;
   await act(rd=>{
-    const st=rd.state,me=speaker,you=other(me),rl=st.roles||{...NONE};
-    if(st.scene!=='^'||st.ended||!rd.players.B)return null;
-    const val=rl[me]===i?null:i;if(val!==null&&rl[you]===val)return null;
-    if(val!==null&&rl[you]!=null)return moveTo(rd,scen(rd.src).startPtr,[],{...rl,[me]:val});
-    return{state:{...st,roles:{...rl,[me]:val}},logs:[]};
+    const st=rd.state;if(st.scene!=='^'||st.ended||!rd.players.B)return null;
+    const ps=scen(rd.src),gi=gateInfo(ps),r=mut(st.roles||{...NONE},st.pick||{...NONE});if(!r)return null;
+    if(gateDone(gi,r.rl,r.pk)){
+      const p=r.pk.A,pos0=gi.po?{g:p==='R'?'A':p,r:p==='R'}:null;
+      return moveTo(rd,ps.startPtr,[],gi.ro?r.rl:{...NONE},pos0,gi.po?[{t:'posc',id:uid(),g:pos0.g,why:p==='R'?'revset':'set'}]:[]);
+    }
+    return{state:{...st,roles:r.rl,pick:r.pk},logs:[]};
   });
   readyBusy=false;
 }
+function pickRole(i){
+  const s=curS();if(s&&s.roles[other(speaker)]===i){toast(t('role_taken'));return}
+  gateStep((rl,pk)=>{const me=speaker,you=other(me),val=rl[me]===i?null:i;if(val!==null&&rl[you]===val)return null;return{rl:{...rl,[me]:val},pk}});
+}
+function pickPos(v){gateStep((rl,pk)=>({rl,pk:{...pk,[speaker]:pk[speaker]===v?null:v}}))}
 async function rollCheck(){
   const s=curS();if(!s||s.ended||s.check||!speaker)return;const sc=sceneOf(s);if(!sc||!sc.check)return;
   if(s.duel&&s.duel[speaker]!=null)return;
@@ -1078,9 +1112,9 @@ let LSPK='A';
 /* 첫 장면까지 지나가며 방의 시작 상태와 첫 기록을 만듦 (진짜 방 · 시험 방 공용) */
 function roomStart(ps){
   const w0=YullEditor.walk(ps.nodes,ps.startPtr,[]);if(w0.end)return null;
-  const gate=ps.roles.length===2,first=ps.scenes.find(x=>x.id===w0.stop);
+  const gate=ps.roles.length===2||!!ps.pos,first=ps.scenes.find(x=>x.id===w0.stop);
   return{logs:seqIds(gate?[]:[...eventLogs(w0),sceneLog(first)]),
-    state:{scene:gate?'^':first.id,ready:{...FRESH},check:null,ended:false,clues:gate?[]:w0.clues.slice(0,60),pick:{...NONE},duel:{...NONE},roles:{...NONE},cast:null}};
+    state:{scene:gate?'^':first.id,ready:{...FRESH},check:null,ended:false,clues:gate?[]:w0.clues.slice(0,60),pick:{...NONE},duel:{...NONE},roles:{...NONE},cast:null,pos:null}};
 }
 function startTest(src,pidA,pidB){
   const ps=scen(src);
@@ -1180,7 +1214,7 @@ let drawerOpen=false;
 function renderStage(){
   const s=curS(),el=$('#stage');
   if(!s){el.innerHTML='';return}
-  const gateOn=s.scene==='^',sc=gateOn?{name:t('role_stage'),goal:t('role_goal')}:(sceneOf(s)||{name:s.scene,goal:''}),idx=Math.max(1,s.log.filter(e=>e.t==='scene').length),rolling=s.check&&anim.has(s.check.id),gr=ROOM.graph&&ROOM.graph[s.scene],isQ=sc.kind==='choice',isM=sc.kind==='mission',mL=isM?missionLog(s):null,mHide=!!(mL&&!MREV.has(mL.id));
+  const gateOn=s.scene==='^',sc=gateOn?{name:t(gateName(s)),goal:t(gateGoal(s))}:(sceneOf(s)||{name:s.scene,goal:''}),idx=Math.max(1,s.log.filter(e=>e.t==='scene').length),rolling=s.check&&anim.has(s.check.id),gr=ROOM.graph&&ROOM.graph[s.scene],isQ=sc.kind==='choice',isM=sc.kind==='mission',mL=isM?missionLog(s):null,mHide=!!(mL&&!MREV.has(mL.id));
   const coinWait=isM&&sc.parts&&(!s.cast||[...COINANIM].some(([id,t0])=>Date.now()-t0<COIN_MS));
   const wait=(sc.check&&(!s.check||rolling))||!s.players||!s.players.B||mHide||coinWait;
   const rb=w=>{const p=slotP(w),nm=esc(slotNick(w)),st=tH(s.ready[w]?(isM?'mis_on':'ready_on'):(isM?'mis_off':'ready_off'));
@@ -1191,7 +1225,7 @@ function renderStage(){
   if(s.ended)act='';
   else if(legacy())act=`<span class="small">${tH('room_legacy')}</span>`;
   else if(!s.players||!s.players.B)act=`<div class="waitcode"><small>${tH('wait_label')}</small><code>${esc(s.code)}</code><button data-copycode="${esc(s.code)}">${tH('copy_code')}</button></div>`;
-  else if(gateOn)act=rolesHTML(s);
+  else if(gateOn)act=gateHTML(s);
   else if(isQ)act=choiceHTML(s,sc);
   else if(sc.check&&!s.check){const mine=s.duel&&s.duel[speaker]!=null;
     act=mine?`<button class="cut" disabled>${tH('roll_check_wait')}</button>`:`<button id="rollchk" class="hot cut">${tH('roll_check_btn',{이름:esc(slotNick(speaker))})}</button>`}
@@ -1209,6 +1243,7 @@ function renderStage(){
   <div class="more" id="stageMore"${drawerOpen?'':' hidden'}>
     ${mHide?'':`<div class="goal rich">${YullEditor.rich(sc.goal,esc)}</div>`}
     <div class="snds">${soundRows(s)}<p class="small" style="margin:0">${tH('snd_hint')}</p></div>
+    ${s.pos&&!gateOn?`<p class="small" style="margin:0">${tH(s.pos.r?'pos_now_rev':'pos_now',posNames(s.pos.g,s.players))}</p>`:''}
     ${sc.check?`<p class="hint">${tH('check_rule',{목표:`<b>${sc.check.target}</b>`})}</p>${!s.check&&s.duel?`<p class="hint">${['A','B'].map(w=>tH('check_side',{이름:esc(slotNick(w)),숫자:s.duel[w]!=null?Number(s.duel[w]):t('check_none')})).join(' · ')}</p>`:''}${res}`:''}
     <p class="hint">${tH(s.ended?'hint_ended':gateOn?'role_hint':isQ?'hint_choice':mHide?'hint_mission_open':isM&&sc.parts&&!s.cast?'hint_coin':isM&&!wait?'hint_mission':wait?'hint_wait':(gr&&gr.k==='s'&&gr.to.length===1&&gr.to[0]==='')?'hint_last':'hint_next')}</p>
     ${isM&&sc.body&&!mHide?`<div class="syswin mission sm">${CORNERS}${sysHead({},sc.name,'mission_label')}${sysBody(sc.body)}${sc.parts&&s.cast?`<p class="small" style="margin:8px 0 0">${tH('coin_result',coinNames({win:s.cast,p0:sc.parts[0],p1:sc.parts[1]}))}</p>`:''}</div>`:''}
@@ -1220,16 +1255,31 @@ function renderStage(){
   $('#handle').setAttribute('aria-expanded',drawerOpen);
 }
 function setDrawer(open){drawerOpen=open;renderStage()}
+const gateName=s=>{const g=gateInfo(scen(s.src));return g.ro&&g.po?'gate_stage':g.po?'pos_stage':'role_stage'};
+const gateGoal=s=>{const g=gateInfo(scen(s.src));return g.ro&&g.po?'gate_goal':g.po?'pos_goal':'role_goal'};
 function roleNames(s){const r=scen(s.src).roles;return r.length===2?r:null}
 function roleLine(s){
   const rn=roleNames(s);if(!rn||s.roles.A==null||s.roles.B==null)return'';
   return`<p class="small" style="margin:0">${tH('role_line',{A:esc(slotNick('A')),역할A:esc(rn[s.roles.A]),B:esc(slotNick('B')),역할B:esc(rn[s.roles.B])})}</p>`;
 }
+function gateHTML(s){
+  const gi=gateInfo(scen(s.src));
+  return(gi.ro?`${gi.po?`<p class="glab">${tH('gate_roles')}</p>`:''}${rolesHTML(s)}`:'')+(gi.po?`${gi.ro?`<p class="glab">${tH('gate_pos')}</p>`:''}${posHTML(s,gi.pr)}`:'');
+}
+function posHTML(s,pr){
+  const me=speaker,you=other(me),pk=s.pick||NONE,who=w=>{const p=slotP(w);return av(p&&p.id,w,'',' sm')};
+  const nA=esc(slotNick('A')),nB=esc(slotNick('B'));
+  const opts=[['A',tH('pos_opt',{공:nA,수:nB})],['B',tH('pos_opt',{공:nB,수:nA})],...(pr?[['R',tH('pos_rev')]]:[])].map(([v,l])=>`<button class="opt${pk[me]===v?' on':''}" data-pos-pick="${v}" aria-pressed="${pk[me]===v}"><span class="ol">${l}</span><span class="ow">${pk.A===v?who('A'):''}${pk.B===v?who('B'):''}</span></button>`).join('');
+  const note=!s.players||!s.players.B?tH('role_wait_join'):pk[me]==null?(pk[you]!=null?tH('pos_peer',{이름:esc(slotNick(you))}):tH('pos_pick')):pk[you]==null?tH('pos_wait'):pk[me]!==pk[you]?tH('pos_diff'):tH('pos_agreed');
+  return`<div class="choice"><div class="opts">${opts}</div><div class="cnote"><small>${note}</small></div></div>`;
+}
+/* 포지션 줄: 지금 누가 공·수인지 */
+function posNames(g,pl){const nm=w=>(pl&&pl[w]&&((pl[w].nick||'').trim()||pl[w].name))||w;return{공:esc(nm(g)),수:esc(nm(other(g)))}}
 function rolesHTML(s){
   const rn=roleNames(s)||[],me=speaker,you=other(me),rl=s.roles;
   const who=w=>{const p=slotP(w);return av(p&&p.id,w,'',' sm')};
   const opts=rn.map((r,i)=>`<button class="opt${rl[me]===i?' on':''}" data-role-pick="${i}" aria-pressed="${rl[me]===i}"${rl[you]===i?' disabled':''}><span class="ol">${esc(r)}</span><span class="ow">${rl.A===i?who('A'):''}${rl.B===i?who('B'):''}</span></button>`).join('');
-  const note=!s.players||!s.players.B?tH('role_wait_join'):rl[me]!=null?tH('role_wait'):rl[you]!=null?tH('role_peer',{이름:esc(slotNick(you))}):tH('role_pick');
+  const note=!s.players||!s.players.B?tH('role_wait_join'):rl.A!=null&&rl.B!=null?tH('role_done'):rl[me]!=null?tH('role_wait'):rl[you]!=null?tH('role_peer',{이름:esc(slotNick(you))}):tH('role_pick');
   return`<div class="choice"><div class="opts">${opts}</div><div class="cnote"><small>${note}</small></div></div>`;
 }
 function choiceHTML(s,sc){
@@ -1259,7 +1309,7 @@ function showDuel(e){
 function renderFeed(){
   const s=curS(),f=$('#feed');if(!s){f.innerHTML='';return}
   const se=document.scrollingElement,atEnd=se.scrollHeight-se.scrollTop-innerHeight<120;
-  f.innerHTML=(s.scene==='^'?`<div class="card scene"><div class="ic">${LANTERN}</div><div class="tx"><span class="lab">${tH('role_stage')}</span><h3>${esc(s.title)}</h3><p class="goal">${tH('role_goal')}</p></div></div>`:'')+tapCut(visible(s.log,s.myRole)).map(e=>entry(e,true)).join('');
+  f.innerHTML=(s.scene==='^'?`<div class="card scene"><div class="ic">${LANTERN}</div><div class="tx"><span class="lab">${tH(gateName(s))}</span><h3>${esc(s.title)}</h3><p class="goal">${tH(gateGoal(s))}</p></div></div>`:'')+tapCut(visible(s.log,s.myRole)).map(e=>entry(e,true)).join('');
   startAnims(f);
   if(atEnd||f.dataset.id!==s.id)requestAnimationFrame(()=>se.scrollTop=se.scrollHeight);f.dataset.id=s.id;
 }
@@ -1372,6 +1422,7 @@ function plain0(s,ooc){
     else if(e.t==='tap'||e.t==='wait'){}
     else if(e.t==='system')sysPagesOf(e).forEach(p=>L.push(`[${t('sys_label')}${p.title?' · '+F(p.title):''}]`,P(p.body),''));
     else if(e.t==='done')L.push(`* ${t('log_done',{미션:F(e.label)})}`,'');
+    else if(e.t==='posc')L.push(`* ${t(e.why==='revset'?'posc_revset':'posc_'+(e.why==='flip'?'flip':e.why==='rev'?'rev':'set'),(()=>{const pl=s.players||{},nm=w=>(pl[w]&&((pl[w].nick||'').trim()||pl[w].name))||w;return{공:nm(e.g),수:nm(other(e.g))}})())}`,'');
     else if(e.t==='coin'){const pl=s.players||{},nm=w=>(pl[w]&&(pl[w].nick||pl[w].name))||w,o=e.win==='A'?'B':'A';L.push(`* ${t('coin_result',{이름1:nm(e.win),역할1:e.p0,이름2:nm(o),역할2:e.p1})}`,'')}
     else if(e.t==='dice')L.push(e.wait?t('txt_judge_wait',{이름:e.name,숫자:e.total,목표:e.target}):e.target!=null?t(e.best!=null?'txt_judge_best':'txt_judge',{이름:e.name,숫자:e.total,목표:e.target,높은:e.best,결과:t(e.ok?'success':'fail')}):t('txt_dice',{이름:e.name,숫자:e.total}),...(e.text?[P(e.text)]:[]),'');
     else if(e.t==='msg'){L.push(`${e.name}`);segs(e.text).forEach(g=>L.push(g.k==='act'?`  (${g.text})`:`  ${g.text}`));L.push('')}
@@ -1545,6 +1596,7 @@ $('#menuList').addEventListener('keydown',e=>{const it=[...$('#menuList').queryS
 $('#stage').addEventListener('click',e=>{const r=e.target.closest('[data-ready]');if(r)toggleReady(r.dataset.ready);if(e.target.closest('#rollchk'))rollCheck();
   const o=e.target.closest('[data-opt]');if(o&&!o.disabled)pickOpt(+o.dataset.opt);if(e.target.closest('#duelBtn'))duelRoll();
   const rp=e.target.closest('[data-role-pick]');if(rp&&!rp.disabled)pickRole(+rp.dataset.rolePick);
+  const pp=e.target.closest('[data-pos-pick]');if(pp&&!pp.disabled)pickPos(pp.dataset.posPick);
   const ls=e.target.closest('[data-lspk]');if(ls)setLocalSpeaker(ls.dataset.lspk);if(e.target.closest('#testEnd'))endTest()});
 $('#duelPop').addEventListener('click',e=>{if(e.target.closest('#duelOk')||e.target===$('#duelPop')){clearTimeout(duelT);$('#duelPop').hidden=true}});
 $('#lbCreate').addEventListener('click',createRoom);

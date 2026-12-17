@@ -1,5 +1,5 @@
 rules_version = '2';
-// 역극 테이블 · Firestore 접근 규칙 (4-9: 계정, 초대 코드, 캐릭터, 시나리오, 방, 도배 방지)
+// 역극 테이블 · Firestore 접근 규칙 (4-10: 계정, 초대 코드, 캐릭터, 시나리오, 방, 도배 방지)
 // Firebase 콘솔 → Firestore Database → 규칙 탭에 전체를 붙여넣고 게시.
 service cloud.firestore {
   match /databases/{db}/documents {
@@ -153,8 +153,23 @@ service cloud.firestore {
       // 미션 역할 나누기(동전): null = 아직, 'A' = A가 첫 번째 역할, 'B' = B가 첫 번째 역할
       function castOf(s) { return s.get('cast', null); }
       function needCoin(g) { return g.get('p', 0) == 1; }
+      // 포지션(공수): null = 안 씀 · {g: 지금 공인 자리 'A'|'B', r: 리버시블}
+      //   시작 관문에서 둘이 같은 걸 골라야 정해지고(pick 칸을 잠시 씀), 그 뒤로는 장면이 바뀔 때만 g가 바뀔 수 있음(동전·뒤집기)
+      function posOf(s) { return s.get('pos', null); }
+      function posShape(s) {
+        return posOf(s) == null || (posOf(s) is map && posOf(s).keys().hasOnly(['g', 'r'])
+          && (posOf(s).g == 'A' || posOf(s).g == 'B') && posOf(s).r is bool);
+      }
+      function gRo(g) { return g.get('ro', 1) == 1; }
+      function gPo(g) { return g.get('po', 0) == 1; }
+      function gateDone(g, s) {
+        return (!gRo(g) || (rolesOf(s).A != null && rolesOf(s).B != null))
+          && (!gPo(g) || (s.pick.A != null && s.pick.A == s.pick.B));
+      }
+      function okPosPick(g, v) { return v == null || v == 'A' || v == 'B' || (v == 'R' && g.get('pr', 0) == 1); }
       function stateShape(s) {
-        return s.keys().hasOnly(['scene', 'ready', 'check', 'ended', 'clues', 'pick', 'duel', 'roles', 'cast'])
+        return s.keys().hasOnly(['scene', 'ready', 'check', 'ended', 'clues', 'pick', 'duel', 'roles', 'cast', 'pos'])
+          && posShape(s)
           && (castOf(s) == null || castOf(s) == 'A' || castOf(s) == 'B')
           && rolesOf(s).keys().hasOnly(['A', 'B'])
           && s.clues is list && s.clues.size() <= 60
@@ -168,15 +183,20 @@ service cloud.firestore {
       // 머무는 동안 바뀌는 것
       function stayOk(g, s0, s1, me, you) {
         return stays(s0, s1) && (
-          // 0) 역할 고르기: 내 역할만, 상대와 같은 역할 불가 (둘 다 고르는 순간은 이동으로)
-          (g.k == 'r' && s1.ready == s0.ready && s1.check == s0.check && s1.pick == s0.pick && s1.duel == s0.duel
-            && rolesOf(s1)[you] == rolesOf(s0)[you]
-            && (rolesOf(s1)[me] == null || okRole(rolesOf(s1)[me]))
-            && !(rolesOf(s1)[me] != null && rolesOf(s1)[me] == rolesOf(s0)[you])
-            && !(rolesOf(s1).A != null && rolesOf(s1).B != null)
-            && castOf(s1) == castOf(s0))
+          // 0) 시작 관문: 내 역할(상대와 다르게)·내 포지션 선택만 바꾸기 (다 정해지는 순간은 이동으로)
+          (g.k == 'r' && s1.ready == s0.ready && s1.check == s0.check && s1.duel == s0.duel
+            && castOf(s1) == castOf(s0) && posOf(s1) == posOf(s0)
+            && (gRo(g)
+                ? (rolesOf(s1)[you] == rolesOf(s0)[you]
+                    && (rolesOf(s1)[me] == null || okRole(rolesOf(s1)[me]))
+                    && !(rolesOf(s1)[me] != null && rolesOf(s1)[me] == rolesOf(s0)[you]))
+                : rolesOf(s1) == rolesOf(s0))
+            && (gPo(g)
+                ? (s1.pick[you] == s0.pick[you] && okPosPick(g, s1.pick[me]))
+                : s1.pick == s0.pick)
+            && !gateDone(g, s1))
           ||
-          (g.k != 'r' && rolesOf(s1) == rolesOf(s0) && ((castOf(s1) == castOf(s0) && (
+          (g.k != 'r' && rolesOf(s1) == rolesOf(s0) && posOf(s1) == posOf(s0) && ((castOf(s1) == castOf(s0) && (
           // 1) 내 준비 완료만 켜고 끄기 (둘 다 켜지는 순간은 이동으로)
           (g.k != 'q' && s1.check == s0.check && s1.pick == s0.pick && s1.duel == s0.duel
             && s1.ready[me] is bool && s1.ready[you] == s0.ready[you]
@@ -218,7 +238,7 @@ service cloud.firestore {
       // 다음 장면으로 갈 수 있는 때
       function canMove(g, s0, me, you) {
         return g.k == 'r'
-          ? (rolesOf(s0)[you] != null && rolesOf(s0)[me] == null)
+          ? ((!gRo(g) || rolesOf(s0)[you] != null) && (!gPo(g) || s0.pick[you] != null))
           : g.k == 'q'
           ? (s0.pick[you] != null
               && ((s0.duel == {'A': null, 'B': null})
@@ -233,11 +253,21 @@ service cloud.firestore {
       // 역할: 잠그는 순간(역할 고르기 → 첫 장면)에만 바뀌고, 그 뒤로는 그대로
       function rolesMove(g, s0, s1, me, you) {
         return g.k == 'r'
-          ? (rolesOf(s1)[you] == rolesOf(s0)[you] && okRole(rolesOf(s1)[me]) && rolesOf(s1)[me] != rolesOf(s0)[you])
+          ? (gRo(g)
+              ? (rolesOf(s1)[you] == rolesOf(s0)[you] && okRole(rolesOf(s1)[me]) && rolesOf(s1)[me] != rolesOf(s0)[you])
+              : rolesOf(s1) == rolesOf(s0))
           : rolesOf(s1) == rolesOf(s0);
       }
+      // 포지션: 관문을 나설 때 상대가 고른 것(= 합의한 것)대로 · 그 뒤로는 리버시블 여부는 그대로, 자리만 바뀔 수 있음
+      function posMove(g, s0, s1, you) {
+        return g.k == 'r'
+          ? (gPo(g)
+              ? (posOf(s1) != null && okPosPick(g, s0.pick[you]) && s0.pick[you] != null && posOf(s1).r == (s0.pick[you] == 'R'))
+              : posOf(s1) == null)
+          : (posOf(s0) == null ? posOf(s1) == null : (posOf(s1) != null && posOf(s1).r == posOf(s0).r));
+      }
       function moveOk(r, g, s0, s1, me, you) {
-        return canMove(g, s0, me, you) && s1.clues.hasAll(s0.clues) && rolesMove(g, s0, s1, me, you) && (
+        return canMove(g, s0, me, you) && s1.clues.hasAll(s0.clues) && rolesMove(g, s0, s1, me, you) && posMove(g, s0, s1, you) && (
           (s1.ended == false && s1.scene != '' && s1.scene in targets(g, s0, you) && s1.scene in r.graph
             && s1.ready == {'A': false, 'B': false} && s1.check == null
             && s1.pick == {'A': null, 'B': null} && s1.duel == {'A': null, 'B': null}
@@ -279,6 +309,7 @@ service cloud.firestore {
         && request.resource.data.state.pick == {'A': null, 'B': null} && request.resource.data.state.duel == {'A': null, 'B': null}
         && rolesOf(request.resource.data.state) == {'A': null, 'B': null}
         && castOf(request.resource.data.state) == null
+        && posOf(request.resource.data.state) == null
         && request.resource.data.sound == {'music': null, 'amb': null}
         && request.resource.data.hidden == []
         && request.resource.data.createdAt == request.time;
@@ -423,6 +454,16 @@ service cloud.firestore {
               && fits(d().text, 1000)
               && (!exists(roomPath())
                   || get(roomPath()).data.state.scene != after().state.scene
+                  || (after().state.ended == true && get(roomPath()).data.state.ended == false)))
+            ||
+            // 포지션 줄: 관문을 나설 때·리버시블 동전·뒤집기 — 장면이 바뀌거나 끝나는 거래 안에서만
+            (d().t == 'posc'
+              && d().keys().hasOnly(['t', 'id', 'g', 'why', 'by', 'at'])
+              && (d().g == 'A' || d().g == 'B')
+              && d().why in ['set', 'revset', 'rev', 'flip']
+              && exists(roomPath())
+              && after().state.get('pos', null) != null
+              && (get(roomPath()).data.state.scene != after().state.scene
                   || (after().state.ended == true && get(roomPath()).data.state.ended == false)))
             ||
             // 잠시 멈춤: 1~5초 · 연결 문구와 같은 때에만
