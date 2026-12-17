@@ -44,6 +44,7 @@
     [/__(.+?)__/g, '<b>$1</b>'],
     [/(^|[^:])\/\/(.+?)\/\//g, '$1<i>$2</i>'],
     [/\(\((.+?)\)\)/g, '<span class="dim">$1</span>'],
+    [/%%(.+?)%%/g, '<span class="hw">$1</span>'],
   ];
   /* ---------------------------------------------------------------- 카드 아이콘 (20개 · '' = 등불 기본 · 'none' = 비움) */
   const ICONS = {
@@ -203,26 +204,27 @@
       let l = raw, ct = false;
       if (/^\s*::\s?/.test(l)) { ct = true; l = l.replace(/^\s*::\s?/, ''); }
       if (/^\s*-{3,}\s*$/.test(l)) { list = null; out.push('<hr>'); return; }
-      const m = /^\s*[-·•]\s+(.*)$/.exec(l), n = /^\s*\d+[.)]\s+(.*)$/.exec(l);
+      const m = /^\s*[-·•]\s+(.*)$/.exec(l), n = /^\s*(\d+)[.)]\s+(.*)$/.exec(l);
       if (m || n) {
         const kind = m ? 'ul' : 'ol';
-        if (!list || list.kind !== kind || list.ct !== ct) { list = { kind, ct, items: [] }; out.push(list); }
-        list.items.push(inl((m || n)[1])); return;
+        if (!list || list.kind !== kind || list.ct !== ct) { list = { kind, ct, items: [], start: n ? Math.min(9999, +n[1]) : 1 }; out.push(list); }
+        list.items.push(inl(m ? m[1] : n[2])); return;
       }
       list = null;
       out.push(l.trim() ? `<p${ct ? ' class="ct"' : ''}>${inl(l)}</p>` : '<p class="gap"></p>');
     });
     while (out.length && out[out.length - 1] === '<p class="gap"></p>') out.pop();
     while (out.length && out[0] === '<p class="gap"></p>') out.shift();
-    return out.map(x => typeof x === 'string' ? x : `<${x.kind}${x.ct ? ' class="ct"' : ''}>${x.items.map(i => `<li>${i}</li>`).join('')}</${x.kind}>`).join('');
+    return out.map(x => typeof x === 'string' ? x : `<${x.kind}${x.ct ? ' class="ct"' : ''}${x.kind === 'ol' && x.start !== 1 ? ` start="${x.start}"` : ''}>${x.items.map(i => `<li>${i}</li>`).join('')}</${x.kind}>`).join('');
   }
   /* 서식 표시를 뺀 글 (내보내기 txt · 편집기 노드 미리보기) */
   function plain(text) {
-    return fill(text).replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1').replace(/(^|[^:])\/\/(.+?)\/\//g, '$1$2').replace(/\(\((.+?)\)\)/g, '$1').replace(/^\s*::\s?/gm, '');
+    return fill(text).replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1').replace(/(^|[^:])\/\/(.+?)\/\//g, '$1$2').replace(/\(\((.+?)\)\)/g, '$1').replace(/%%(.+?)%%/g, '$1').replace(/^\s*::\s?/gm, '');
   }
   const RICH_CSS = `.rich p{margin:0}.rich p.gap{height:.6em}.rich p.ct,.rich ul.ct,.rich ol.ct{text-align:center;list-style-position:inside;padding-left:0}
 .rich ul,.rich ol{margin:2px 0;padding-left:20px}.rich hr{border:0;border-top:1px solid currentColor;opacity:.3;margin:10px 0}
 .rich .em{color:var(--hot);font-weight:700}.rich .dim{color:var(--mute)}
+.rich .hw{font-family:'NostalgicKimtang',var(--fs,'Gowun Batang'),serif;font-size:1.08em;font-weight:400;letter-spacing:0}
 .rich .tok{display:inline-block;padding:0 6px;margin:0 1px;border-radius:6px;border:1px dashed currentColor;font-size:.88em;line-height:1.35;opacity:.85}`;
 
   /* 시스템 창의 장 목록 (예전 형식: title/body 한 장) */
@@ -675,7 +677,7 @@ ${RICH_CSS}
       return n.name || t('ed_t_' + n.t); };
     const muteKey = k => k === 'noNext' || k === 'no';
     /* 서식바 + 글 칸 + 미리보기 */
-    const RT = [['b', '<b>B</b>', 'ed_rt_b'], ['i', '<i>I</i>', 'ed_rt_i'], ['em', '<span style="color:var(--hot);font-weight:700">A</span>', 'ed_rt_em'], ['dim', '<span style="color:var(--mute)">A</span>', 'ed_rt_dim'], ['|'],
+    const RT = [['b', '<b>B</b>', 'ed_rt_b'], ['i', '<i>I</i>', 'ed_rt_i'], ['em', '<span style="color:var(--hot);font-weight:700">A</span>', 'ed_rt_em'], ['dim', '<span style="color:var(--mute)">A</span>', 'ed_rt_dim'], ['hw', '<span style="font-family:NostalgicKimtang,serif;font-size:15px">손</span>', 'ed_rt_hw'], ['|'],
       ['ul', '•', 'ed_rt_ul'], ['ol', '1.', 'ed_rt_ol'], ['ct', '≡', 'ed_rt_ct'], ['hr', '―', 'ed_rt_hr'], ['|'], ['you', '상대', 'ed_rt_you'], ['me', '나', 'ed_rt_me'], ['gong', '공', 'ed_rt_gong'], ['su', '수', 'ed_rt_su']];
     const richField = (label, attrs, value, rows) => `<div class="rf"><span>${label}</span><div class="rtb" role="toolbar" aria-label="${tH('ed_rt_bar')}">${RT.map(b => b[0] === '|' ? '<span class="sep"></span>' : `<button type="button" data-rt="${b[0]}" title="${tH(b[2])}" aria-label="${tH(b[2])}">${b[1]}</button>`).join('')}</div><textarea data-rich ${attrs} rows="${rows || 4}">${esc(value || '')}</textarea><span class="ed-pvl">${tH('ed_rt_preview')}</span><div class="ed-pv rich" data-empty="${tH('ed_rt_empty')}">${rich(value, esc)}</div></div>`;
     const vList = () => varDefs(data), vDef = vid => vList().find(x => x.id === vid);
@@ -1144,7 +1146,7 @@ ${Array.isArray(n.parts) ? `<div class="optrow">${[0, 1].map(i => `<input data-p
 
     /* 오른쪽 칸 */
     /* 서식바: 고른 글자를 감싸거나, 고른 줄 앞에 표시를 붙였다 뗐다 */
-    const WRAP = { b: ['__', '__'], i: ['//', '//'], em: ['**', '**'], dim: ['((', '))'] };
+    const WRAP = { b: ['__', '__'], i: ['//', '//'], em: ['**', '**'], dim: ['((', '))'], hw: ['%%', '%%'] };
     function applyRt(ta, kind) {
       const v = ta.value, a = ta.selectionStart, z = ta.selectionEnd;
       let nv, na, nz;
