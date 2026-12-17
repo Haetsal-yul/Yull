@@ -1,5 +1,5 @@
 rules_version = '2';
-// 역극 테이블 · Firestore 접근 규칙 (4-17: 계정, 초대 코드, 캐릭터, 시나리오, 방, 도배 방지)
+// 역극 테이블 · Firestore 접근 규칙 (4-20: 계정, 초대 코드, 캐릭터, 시나리오, 방, 도배 방지)
 // Firebase 콘솔 → Firestore Database → 규칙 탭에 전체를 붙여넣고 게시.
 service cloud.firestore {
   match /databases/{db}/documents {
@@ -172,12 +172,30 @@ service cloud.firestore {
       // 변수: {변수 id: 숫자 또는 참/거짓} 최대 20개 (계산이 맞는지는 판정·주사위처럼 앱이 맡음)
       function varsOf(s) { return s.get('vars', {}); }
       // 판정 굴림 주체: 0 둘 다 · 1 먼저 한 명 · 2 역할 1만 · 3 역할 2만 (역할을 안 정한 방이면 누구나)
+      //                4 동전 · 5 번갈아 = 도착할 때 정한 사람(cast)만
       function chkW(g) { return g.get('w', 0); }
       function rollerOk(g, s, me) {
-        return chkW(g) == 1 || rolesOf(s).A == null || rolesOf(s).B == null || rolesOf(s)[me] == chkW(g) - 2;
+        return chkW(g) >= 4 ? castOf(s) == me
+          : (chkW(g) == 1 || rolesOf(s).A == null || rolesOf(s).B == null || rolesOf(s)[me] == chkW(g) - 2);
+      }
+      // 번갈아 굴리기: 마지막으로 번갈아 판정을 굴린 사람
+      function altOf(s) { return s.get('alt', null); }
+      // 도착한 장면의 cast: 동전·번갈아 판정이면 굴릴 사람(번갈아는 직전과 반대) · 그 밖은 비움
+      function castOk(gr, s) {
+        let g2 = gr[s.scene];
+        return (g2.k == 'c' && g2.get('w', 0) >= 4)
+          ? ((castOf(s) == 'A' || castOf(s) == 'B') && (g2.get('w', 0) != 5 || altOf(s) == null || castOf(s) != altOf(s)))
+          : castOf(s) == null;
+      }
+      // 구간 판정: 연결표에 bd(구간 목록 [{a, z, to}])가 있으면 판정 결과에 구간 번호(band) · 나온 숫자가 그 구간 안이어야 함
+      function bandOk(g, c) {
+        return !('bd' in g)
+          ? !('band' in c)
+          : (c.band is int && c.band >= 0 && c.band < g.bd.size() && c.total >= g.bd[c.band].a && c.total <= g.bd[c.band].z);
       }
       function stateShape(s) {
-        return s.keys().hasOnly(['scene', 'ready', 'check', 'ended', 'clues', 'pick', 'duel', 'roles', 'cast', 'pos', 'tries', 'vars'])
+        return s.keys().hasOnly(['scene', 'ready', 'check', 'ended', 'clues', 'pick', 'duel', 'roles', 'cast', 'pos', 'tries', 'vars', 'alt'])
+          && (altOf(s) == null || altOf(s) == 'A' || altOf(s) == 'B')
           && varsOf(s) is map && varsOf(s).size() <= 20
           && posShape(s)
           && triesOf(s) is int && triesOf(s) >= 0 && triesOf(s) <= 50
@@ -232,15 +250,15 @@ service cloud.firestore {
           (g.k == 'c' && chkW(g) == 0 && s0.check == null && s1.ready == s0.ready && s1.pick == s0.pick
             && s0.duel[me] == null && rolled(s1.duel[me]) && s1.duel[you] == s0.duel[you]
             && ((s0.duel[you] == null && s1.check == null)
-                || (rolled(s0.duel[you]) && s1.check.keys().hasOnly(['id', 'total', 'ok']) && fits(s1.check.id, 40)
+                || (rolled(s0.duel[you]) && s1.check.keys().hasOnly(['id', 'total', 'ok', 'band']) && fits(s1.check.id, 40)
                     && s1.check.total == (s1.duel[me] > s0.duel[you] ? s1.duel[me] : s0.duel[you])
-                    && s1.check.ok == (s1.check.total >= g.c))))
+                    && s1.check.ok == (s1.check.total >= g.c) && bandOk(g, s1.check))))
           ||
           // 2-1) 판정 (한 명만): 정해진 사람이 한 번 굴리면 바로 판정 확정
           (g.k == 'c' && chkW(g) != 0 && rollerOk(g, s0, me) && s0.check == null && s1.ready == s0.ready && s1.pick == s0.pick
             && s0.duel == {'A': null, 'B': null} && rolled(s1.duel[me]) && s1.duel[you] == null
-            && s1.check.keys().hasOnly(['id', 'total', 'ok']) && fits(s1.check.id, 40)
-            && s1.check.total == s1.duel[me] && s1.check.ok == (s1.check.total >= g.c))
+            && s1.check.keys().hasOnly(['id', 'total', 'ok', 'band']) && fits(s1.check.id, 40)
+            && s1.check.total == s1.duel[me] && s1.check.ok == (s1.check.total >= g.c) && bandOk(g, s1.check))
           ||
           // 3) 선택지: 내 선택만 바꾸기 (주사위 도중엔 불가, 같은 걸 고르는 순간은 이동으로)
           (g.k == 'q' && s1.ready == s0.ready && s1.check == s0.check
@@ -287,7 +305,7 @@ service cloud.firestore {
           : g.k == 'k' ? (g.f > 0 && triesOf(s0) + 1 >= g.f ? g.ok.concat(g.no) : g.ok)
           : g.k == 'q'
           ? (s0.duel[you] != null ? g.opt[string(s0.pick.A)].concat(g.opt[string(s0.pick.B)]) : g.opt[string(s0.pick[you])])
-          : (g.k == 's' ? g.to : (s0.check.ok ? g.ok : g.no));
+          : (g.k == 's' ? g.to : ('bd' in g ? g.bd[s0.check.band].to : (s0.check.ok ? g.ok : g.no)));
       }
       // 역할: 잠그는 순간(역할 고르기 → 첫 장면)에만 바뀌고, 그 뒤로는 그대로
       function rolesMove(g, s0, s1, me, you) {
@@ -310,7 +328,7 @@ service cloud.firestore {
           (s1.ended == false && s1.scene != '' && s1.scene in targets(g, s0, you) && s1.scene in r.graph
             && s1.ready == {'A': false, 'B': false} && s1.check == null
             && s1.pick == {'A': null, 'B': null} && s1.duel == {'A': null, 'B': null}
-            && castOf(s1) == null && triesOf(s1) == 0)
+            && castOk(r.graph, s1) && triesOf(s1) == 0)
           ||
           (s1.ended == true && '' in targets(g, s0, you) && s1.scene == s0.scene
             && s1.ready == {'A': false, 'B': false})
@@ -324,6 +342,8 @@ service cloud.firestore {
         let you = me == 'A' ? 'B' : 'A';
         let g = r.graph[s0.scene];
         return s0.ended == false && r.players.B != null && (me == 'A' || me == 'B') && stateShape(s1)
+          && (altOf(s1) == altOf(s0)
+              || (g.k == 'c' && chkW(g) == 5 && s0.check == null && s1.check != null && altOf(s1) == me))
           && (stayOk(g, s0, s1, me, you) || moveOk(r, g, s0, s1, me, you));
       }
 
@@ -347,7 +367,8 @@ service cloud.firestore {
         && request.resource.data.state.check == null && request.resource.data.state.ended == false
         && request.resource.data.state.pick == {'A': null, 'B': null} && request.resource.data.state.duel == {'A': null, 'B': null}
         && rolesOf(request.resource.data.state) == {'A': null, 'B': null}
-        && castOf(request.resource.data.state) == null
+        && castOk(request.resource.data.graph, request.resource.data.state)
+        && altOf(request.resource.data.state) == null
         && posOf(request.resource.data.state) == null
         && triesOf(request.resource.data.state) == 0
         && request.resource.data.sound == {'music': null, 'amb': null}
@@ -430,7 +451,8 @@ service cloud.firestore {
             // 판정 주사위: 같은 거래에서 방에 적힌 내 숫자와 같아야 함
             //   wait = 먼저 굴린 쪽(상대 기다림) · 나중 굴린 쪽은 best(높은 쪽)와 결과가 방의 판정과 같아야 함
             (d().t == 'dice' && ('target' in d())
-              && d().keys().hasOnly(['t', 'id', 'who', 'name', 'total', 'target', 'ok', 'text', 'best', 'wait', 'one', 'by', 'at'])
+              && d().keys().hasOnly(['t', 'id', 'who', 'name', 'total', 'target', 'ok', 'text', 'best', 'wait', 'one', 'band', 'bl', 'by', 'at'])
+              && fits(d().get('bl', ''), 24)
               && d().get('one', true) == true
               && speakerOk() && rolled(d().total)
               && get(roomPath()).data.state.check == null
@@ -439,7 +461,8 @@ service cloud.firestore {
               && fits(d().text, 4000)
               && ((d().get('wait', false) == true && !('best' in d()) && after().state.check == null)
                   || (!('wait' in d()) && after().state.check.id == eid
-                      && d().best == after().state.check.total && d().ok == after().state.check.ok)))
+                      && d().best == after().state.check.total && d().ok == after().state.check.ok
+                      && d().get('band', -1) == after().state.check.get('band', -1))))
             ||
             // 장면 시작: 방을 만들 때, 또는 장면이 바뀌는 거래 안에서만
             (d().t == 'scene'
@@ -546,6 +569,25 @@ service cloud.firestore {
               && after().state.get('pos', null) != null
               && (get(roomPath()).data.state.scene != after().state.scene
                   || (after().state.ended == true && get(roomPath()).data.state.ended == false)))
+            ||
+            // 소품: 장면이 바뀌는 거래 안에서만 (방을 만들 때 포함) · 한쪽만 보는 소품은 역할이 정해진 방에서만
+            (d().t == 'prop'
+              && d().keys().hasOnly(['t', 'id', 'kind', 'f', 'label', 'role', 'by', 'at'])
+              && d().kind in ['memo', 'crumple', 'note', 'letter', 'doc', 'msg', 'lock']
+              && d().f is map && d().f.keys().hasOnly(['body', 'date', 'to', 'from', 'seal', 'title', 'org', 'stamp', 'name', 'time', 'batt', 'lines', 'inp', 'clock', 'notes', 'bg'])
+              && (!('label' in d()) || fits(d().label, 30))
+              && (!('role' in d()) || ((d().role == 0 || d().role == 1)
+                  && after().state.roles.A != null && after().state.roles.B != null))
+              && (!exists(roomPath())
+                  || get(roomPath()).data.state.scene != after().state.scene
+                  || (after().state.ended == true && get(roomPath()).data.state.ended == false)))
+            ||
+            // 동전·번갈아 판정: 굴릴 사람을 정한 한 줄 · 방을 만들 때 또는 장면이 바뀌는 거래 안에서만, 방에 적힌 cast와 같아야 함
+            (d().t == 'rpick'
+              && d().keys().hasOnly(['t', 'id', 'g', 'why', 'by', 'at'])
+              && (d().g == 'A' || d().g == 'B') && d().why in ['coin', 'alt']
+              && after().state.get('cast', null) == d().g
+              && (!exists(roomPath()) || get(roomPath()).data.state.scene != after().state.scene))
             ||
             // 오프닝: 시작 관문을 나서는 거래 안에서만
             (d().t == 'open'
