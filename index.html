@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>율 테이블</title>
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
+<meta name="theme-color" content="#4B2447">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Nanum+Myeongjo:wght@400;700&family=Hahmlet:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;500;600&family=Nanum+Pen+Script&display=swap" rel="stylesheet">
@@ -45,6 +50,12 @@ input:focus,textarea:focus,select:focus{outline:none;border-color:var(--mute)}
 header{background:var(--head);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:18}
 header .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding-block:12px}
 header h1{margin:0;font:700 26px/1.05 "Gowun Batang",serif}
+/* 로고 마크: 밝은 테마는 원래 색, 어두운 테마는 밝은 자주 */
+.brand{display:flex;align-items:center;gap:8px;min-width:0}
+.brand .bmark{width:26px;height:26px;flex:none;fill:#4B2447}
+[data-site=plum] .brand .bmark,[data-site=olive] .brand .bmark,[data-site=cocoa] .brand .bmark{fill:#D9B8D3}
+[data-site=film] .brand .bmark{fill:var(--ink)}
+.gatebox .brand{justify-content:center}.gatebox .brand .bmark{width:38px;height:38px}
 nav{display:flex;gap:6px;flex-wrap:wrap}
 select{border-radius:10px}
 /* 버튼 모양 규칙: 이동 = 밑줄 · 게임 행동 = 깎은 모서리(.cut) · 대화와 상태 = 알약(기본) */
@@ -250,7 +261,7 @@ nav > button[aria-selected=true],#menuBtn.on{color:var(--ink);border-bottom:3px 
 #toast{position:fixed;left:50%;bottom:calc(var(--dh,0px) + 84px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:30;max-width:90vw;display:none}
 </style>
 <header><div class="wrap">
-  <h1 data-t="app_title"></h1>
+  <div class="brand"><svg class="bmark" viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="3" width="10" height="19" rx="5"/><rect x="17" y="10" width="10" height="19" rx="5"/></svg><h1 data-t="app_title"></h1></div>
   <nav>
     <button data-v="play" aria-selected="true" data-t="nav_play"></button>
     <div class="menu">
@@ -616,7 +627,7 @@ body.locked #gate{display:flex}
 </style>
 <section id="gate" aria-live="polite">
   <div class="gatebox">
-    <h1 data-t="app_title"></h1>
+    <div class="brand"><svg class="bmark" viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="3" width="10" height="19" rx="5"/><rect x="17" y="10" width="10" height="19" rx="5"/></svg><h1 data-t="app_title"></h1></div>
     <p id="gateMsg" class="small" style="margin:0"></p>
     <div class="gtabs" id="gateTabs"><button data-g="in" aria-pressed="true" data-t="g_signin"></button><button data-g="up" aria-pressed="false" data-t="g_signup"></button></div>
     <form id="gateForm" novalidate>
