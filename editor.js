@@ -106,6 +106,14 @@
   const lockOk = (lk, mode, v) => !!lk && Array.isArray(lk.ah) && lk.ah.includes(lockHash(lockKey(mode, v)));
   const posIn = p => (p && typeof p === 'object' ? { rev: p.rev !== false } : null);
   const waitSec = v => { const x = Math.round(Number(v)); return x >= 1 && x <= 5 ? x : 2; };
+  /* 엔딩 연출: 종류 배지 · 본문 · 아이콘 (이름만 있으면 예전처럼 한 줄) */
+  const END_KINDS = ['', 'true', 'happy', 'normal', 'bad', 'custom'];
+  const endKind = n => (END_KINDS.includes(n.kind) ? n.kind : '');
+  function endInfo(n) {
+    const k = endKind(n), body = (n.body || '').trim();
+    if (!k && !body && !n.icon) return null;
+    return { kind: k === 'custom' ? 'c:' + String(n.kindText || '').trim().slice(0, 12) : k, body: n.body || '', icon: n.icon || '' };
+  }
   const okIcon = k => (k === 'none' || ICONS[k] ? k : '');
   const iconName = k => (k === 'none' ? '' : (ICONS[k] || ICONS.lantern)[0]);
   /* ---------------------------------------------------------------- 이름 자리
@@ -232,7 +240,7 @@
     for (let i = 0; i < 80; i++) {
       const n = N[id];
       if (!n || n.t === 'start' || n.t === 'memo') return { end: true, endName: '', gained, secrets, events, clues: [...have] };
-      if (n.t === 'end') return { end: true, endName: (n.name || '').trim(), gained, secrets, events, clues: [...have] };
+      if (n.t === 'end') return { end: true, endName: (n.name || '').trim(), endInfo: endInfo(n), gained, secrets, events, clues: [...have] };
       if (STOP.has(n.t)) return { end: false, stop: id, gained, secrets, events, clues: [...have] };
       if (n.t === 'narr') { const tx = (n.text || '').trim(); if (tx) events.push({ k: 'narr', text: tx }); id = n.next; continue; }
       if (n.t === 'tap') { events.push({ k: 'tap', label: (n.label || '').trim() }); id = n.next; continue; }
@@ -614,7 +622,7 @@ ${RICH_CSS}
       else if (n.t === 'secret') { const rl = roleNames(); body = `<div class="ed-b" style="-webkit-line-clamp:4">${[0, 1].map(r => (n['text' + r] || '').trim() ? `<b style="color:var(--ink)">${esc(rl[r])}</b> ${esc(plain(n['text' + r]))}` : '').filter(Boolean).join('<br>') || tH('ed_secret_body')}</div>`; }
       else if (n.t === 'system') { const rl = roleNames(), who = n.to === 0 || n.to === 1 ? rl[n.to] : t('ed_sys_both'), pg = sysPages(n); body = `<div class="ed-b" style="-webkit-line-clamp:4"><span style="color:var(--ink)">${esc(who)}${pg.length > 1 ? ' · ' + tH('ed_sys_pages', { 수: pg.length }) : ''}</span> · ${esc(plain(pg[0].body)) || tH('ed_sys_body')}</div>`; }
       else if (n.t === 'mission') body = `<div class="ed-b" style="-webkit-line-clamp:4">${Array.isArray(n.parts) ? `<span style="color:var(--ink)">${tH('ed_parts_line', { 가: esc(n.parts[0] || '?'), 나: esc(n.parts[1] || '?') })}</span> · ` : ''}${esc(plain(n.body)) || tH('ed_mission_body')}</div>`;
-      else if (n.t === 'end') body = `<div class="ed-b">${tH(n.name ? 'ed_end_note' : 'ed_end_default')}</div>`;
+      else if (n.t === 'end') { const k = endKind(n); body = `<div class="ed-b">${k ? `<b style="color:var(--hot)">${esc(k === 'custom' ? (n.kindText || '').trim() || '?' : k.toUpperCase())}</b> · ` : ''}${(n.body || '').trim() ? esc(plain(n.body)) : tH(n.name ? 'ed_end_note' : 'ed_end_default')}</div>`; }
       else if (n.t === 'memo') body = `<div class="ed-b">${esc(n.text || '')}</div>`;
       if (n.t === 'start' || n.t === 'scene' || n.t === 'mission' || n.t === 'clue' || n.t === 'secret' || n.t === 'system' || n.t === 'narr' || n.t === 'wait' || n.t === 'flip' || n.t === 'tap') head = head.replace(/<\/div>$/, `${out('next')}</div>`);
       const sp = isPicked(id);
@@ -774,10 +782,17 @@ ${Array.isArray(n.parts) ? `<div class="optrow">${[0, 1].map(i => `<input data-p
         h += [0, 1].map(r => richField(tH('ed_f_secret_to', { 역할: esc(rl[r]) }), `data-f="text${r}"`, n['text' + r], 4)).join('');
         h += `${linkLine(t('ed_l_next'), id, 'next')}<p class="mute" style="margin:0">${tH('ed_secret_tip')}</p>`;
       }
-      if (n.t === 'end') h += `<label>${tH('ed_f_end')}<input class="big" data-f="name" maxlength="30" value="${esc(n.name || '')}"></label><p class="mute" style="margin:0">${tH('ed_end_tip')}</p>`;
+      if (n.t === 'end') {
+        const k = endKind(n);
+        h += `<label>${tH('ed_f_end')}<input class="big" data-f="name" maxlength="30" value="${esc(n.name || '')}"></label>`;
+        h += `<label>${tH('ed_f_end_kind')}<select data-f="kind">${END_KINDS.map(x => `<option value="${x}"${x === k ? ' selected' : ''}>${tH('ed_end_kind_' + (x || 'none'))}</option>`).join('')}</select></label>`;
+        if (k === 'custom') h += `<label>${tH('ed_f_end_kindtext')}<input data-f="kindText" maxlength="12" value="${esc(n.kindText || '')}"></label>`;
+        h += richField(tH('ed_f_end_body'), 'data-f="body"', n.body, 6);
+        h += `<p class="mute" style="margin:0">${tH('ed_end_tip')} · ${tH('ed_end_tip2')}</p>`;
+      }
       if (n.t === 'memo') h += `<label>${tH('ed_f_memo')}<textarea data-f="text" rows="8">${esc(n.text || '')}</textarea></label><p class="mute" style="margin:0">${tH('ed_memo_tip')}</p>`;
-      if (['scene', 'check', 'choice', 'clue', 'secret', 'lock'].includes(n.t)) {
-        const cur = n.icon === 'none' || ICONS[n.icon] ? n.icon : (n.t === 'lock' ? 'lock' : 'lantern');
+      if (['scene', 'check', 'choice', 'clue', 'secret', 'lock', 'end'].includes(n.t)) {
+        const cur = n.icon === 'none' || ICONS[n.icon] ? n.icon : (n.t === 'lock' ? 'lock' : n.t === 'end' ? 'none' : 'lantern');
         h += `<div class="ed-lab">${tH('ed_f_icon')}<span class="mute" style="font-weight:400"> · ${esc(cur === 'none' ? t('ed_icon_none') : iconName(cur))}</span></div><div class="ed-icons" role="radiogroup" aria-label="${tH('ed_f_icon')}">`
           + ['none', ...ICON_KEYS].map(k => `<button type="button" data-icon="${k}" role="radio" aria-checked="${cur === k}" title="${esc(k === 'none' ? t('ed_icon_none') : iconName(k))}" aria-label="${esc(k === 'none' ? t('ed_icon_none') : iconName(k))}">${k === 'none' ? '<span class="nil"></span>' : icon(k)}</button>`).join('') + `</div>`;
       }
@@ -1039,7 +1054,7 @@ ${Array.isArray(n.parts) ? `<div class="optrow">${[0, 1].map(i => `<input data-p
     ins.addEventListener('click', e => {
       const ib = e.target.closest('[data-icon]');
       if (ib && sel && sel.type === 'node' && N()[sel.id]) {
-        snap(); const n = N()[sel.id], k = ib.dataset.icon; if (k === (n.t === 'lock' ? 'lock' : 'lantern')) delete n.icon; else n.icon = k;
+        snap(); const n = N()[sel.id], k = ib.dataset.icon; if (k === (n.t === 'lock' ? 'lock' : n.t === 'end' ? 'none' : 'lantern')) delete n.icon; else n.icon = k;
         changed(true); renderIns(); rerenderNode(sel.id); renderWires();
         const nb = ins.querySelector(`[data-icon="${k}"]`); if (nb) nb.focus(); return;
       }
@@ -1115,6 +1130,7 @@ ${Array.isArray(n.parts) ? `<div class="optrow">${[0, 1].map(i => `<input data-p
       if (f === 'sec') v = waitSec(v);
       if (f === 'dw' || f === 'hintAt' || f === 'failAt') { v = Math.max(0, Math.min(f === 'dw' ? 8 : 20, Math.round(Number(v)) || 0)); }
       if ((f === 'dw' || f === 'dset' || f === 'ds') && N()[sel.id].t === 'lock') { N()[sel.id].ah = []; }
+      if (f === 'kind' && N()[sel.id].t === 'end') { N()[sel.id].kind = v; check = compile(data, t); rerenderNode(sel.id); renderWires(); renderState(); clearTimeout(draftT); draftT = setTimeout(() => changed(false), 400); renderIns(); return; }
       if ((f === 'hintAt' || f === 'failAt' || f === 'dset') && N()[sel.id].t === 'lock') { N()[sel.id][f] = v; check = compile(data, t); rerenderNode(sel.id); renderWires(); renderState(); clearTimeout(draftT); draftT = setTimeout(() => changed(false), 400); renderIns(); return; }
       n[f] = v; check = compile(data, t); rerenderNode(sel.id); renderWires(); renderState();
       const iw = ins.querySelector('.iss-wrap'); if (iw) iw.innerHTML = nodeIssues(sel.id);

@@ -339,4 +339,9 @@ const TEXT={
   lock_ph:'정답 입력', lock_submit:'제출', lock_open:'열기', dial_up:'이전 글자', dial_dn:'다음 글자',
   ord_empty:'아래 조각을 순서대로 누르기', ord_reset:'다시 고르기',
   try_ok:'{이름} · 「{답}」 · 열렸다!', try_no:'{이름} · 「{답}」 · 틀림', try_no_n:'{이름} · 「{답}」 · 틀림 ({번호}/{최대})', try_fail:'{이름} · 「{답}」 · 기회를 다 썼다',
+  /* ===== 엔딩 연출 ===== */
+  ed_f_end_kind:'엔딩 종류', ed_end_kind_none:'없음', ed_end_kind_true:'TRUE', ed_end_kind_happy:'HAPPY', ed_end_kind_normal:'NORMAL', ed_end_kind_bad:'BAD', ed_end_kind_custom:'직접 쓰기',
+  ed_f_end_kindtext:'종류 글 (12자까지)', ed_f_end_body:'엔딩 본문',
+  ed_end_tip2:'종류·본문·아이콘 중 하나라도 있으면 엔딩 화면으로 크게 보임 · 비우면 예전처럼 한 줄',
+  end_label:'ENDING', end_fin:'— 끝 —', end_fin_txt:'끝', end_default:'엔딩',
 };

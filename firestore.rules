@@ -1,5 +1,5 @@
 rules_version = '2';
-// 역극 테이블 · Firestore 접근 규칙 (4-12: 계정, 초대 코드, 캐릭터, 시나리오, 방, 도배 방지)
+// 역극 테이블 · Firestore 접근 규칙 (4-13: 계정, 초대 코드, 캐릭터, 시나리오, 방, 도배 방지)
 // Firebase 콘솔 → Firestore Database → 규칙 탭에 전체를 붙여넣고 게시.
 service cloud.firestore {
   match /databases/{db}/documents {
@@ -471,6 +471,14 @@ service cloud.firestore {
               && (!exists(roomPath())
                   || get(roomPath()).data.state.scene != after().state.scene
                   || (after().state.ended == true && get(roomPath()).data.state.ended == false)))
+            ||
+            // 엔딩 연출: 이야기가 끝나는 거래 안에서만
+            (d().t == 'end'
+              && d().keys().hasOnly(['t', 'id', 'name', 'kind', 'body', 'icon', 'by', 'at'])
+              && fits(d().name, 60) && fits(d().kind, 14) && fits(d().body, 3000)
+              && (!('icon' in d()) || fits(d().icon, 12))
+              && exists(roomPath())
+              && after().state.ended == true && get(roomPath()).data.state.ended == false)
             ||
             // 잠긴 문 시도: 틀린 횟수가 하나 느는 거래, 또는 맞혀서(기회를 다 써서) 장면이 바뀌는 거래 안에서만
             (d().t == 'try'
