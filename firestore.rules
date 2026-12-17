@@ -1,5 +1,5 @@
 rules_version = '2';
-// 역극 테이블 · Firestore 접근 규칙 (4-11: 계정, 초대 코드, 캐릭터, 시나리오, 방, 도배 방지)
+// 역극 테이블 · Firestore 접근 규칙 (4-12: 계정, 초대 코드, 캐릭터, 시나리오, 방, 도배 방지)
 // Firebase 콘솔 → Firestore Database → 규칙 탭에 전체를 붙여넣고 게시.
 service cloud.firestore {
   match /databases/{db}/documents {
@@ -166,10 +166,13 @@ service cloud.firestore {
         return (!gRo(g) || (rolesOf(s).A != null && rolesOf(s).B != null))
           && (!gPo(g) || (s.pick.A != null && s.pick.A == s.pick.B));
       }
+      // 잠긴 문: 틀린 횟수 (장면이 바뀌면 0)
+      function triesOf(s) { return s.get('tries', 0); }
       function okPosPick(g, v) { return v == null || v == 'A' || v == 'B' || (v == 'R' && g.get('pr', 0) == 1); }
       function stateShape(s) {
         return s.keys().hasOnly(['scene', 'ready', 'check', 'ended', 'clues', 'pick', 'duel', 'roles', 'cast', 'pos'])
           && posShape(s)
+          && triesOf(s) is int && triesOf(s) >= 0 && triesOf(s) <= 50
           && (castOf(s) == null || castOf(s) == 'A' || castOf(s) == 'B')
           && rolesOf(s).keys().hasOnly(['A', 'B'])
           && s.clues is list && s.clues.size() <= 60
@@ -196,7 +199,7 @@ service cloud.firestore {
                 : s1.pick == s0.pick)
             && !gateDone(g, s1))
           ||
-          (g.k != 'r' && rolesOf(s1) == rolesOf(s0) && posOf(s1) == posOf(s0) && ((castOf(s1) == castOf(s0) && (
+          (g.k != 'r' && rolesOf(s1) == rolesOf(s0) && posOf(s1) == posOf(s0) && ((castOf(s1) == castOf(s0) && triesOf(s1) == triesOf(s0) && (
           // 1) 내 준비 완료만 켜고 끄기 (둘 다 켜지는 순간은 이동으로)
           (g.k != 'q' && s1.check == s0.check && s1.pick == s0.pick && s1.duel == s0.duel
             && s1.ready[me] is bool && s1.ready[you] == s0.ready[you]
@@ -232,13 +235,20 @@ service cloud.firestore {
           ||
           // 6) 미션 역할 나누기: 동전은 미션마다 한 번
           (needCoin(g) && castOf(s0) == null && (castOf(s1) == 'A' || castOf(s1) == 'B')
-            && s1.ready == s0.ready && s1.check == s0.check && s1.pick == s0.pick && s1.duel == s0.duel)
+            && s1.ready == s0.ready && s1.check == s0.check && s1.pick == s0.pick && s1.duel == s0.duel && triesOf(s1) == triesOf(s0))
+          ||
+          // 7) 잠긴 문: 틀릴 때마다 한 번씩 셈 (맞히거나 기회를 다 쓰는 순간은 이동으로)
+          (g.k == 'k' && castOf(s1) == castOf(s0)
+            && s1.ready == s0.ready && s1.check == s0.check && s1.pick == s0.pick && s1.duel == s0.duel
+            && triesOf(s1) == triesOf(s0) + 1 && (g.f == 0 || triesOf(s1) < g.f))
         )));
       }
       // 다음 장면으로 갈 수 있는 때
       function canMove(g, s0, me, you) {
         return g.k == 'r'
           ? ((!gRo(g) || rolesOf(s0)[you] != null) && (!gPo(g) || s0.pick[you] != null))
+          : g.k == 'k'
+          ? true
           : g.k == 'q'
           ? (s0.pick[you] != null
               && ((s0.duel == {'A': null, 'B': null})
@@ -246,7 +256,9 @@ service cloud.firestore {
           : (s0.ready[you] == true && s0.ready[me] == false && (g.c == 0 || s0.check != null) && (!needCoin(g) || castOf(s0) != null));
       }
       function targets(g, s0, you) {
-        return g.k == 'r' ? g.to : g.k == 'q'
+        return g.k == 'r' ? g.to
+          : g.k == 'k' ? (g.f > 0 && triesOf(s0) + 1 >= g.f ? g.ok.concat(g.no) : g.ok)
+          : g.k == 'q'
           ? (s0.duel[you] != null ? g.opt[string(s0.pick.A)].concat(g.opt[string(s0.pick.B)]) : g.opt[string(s0.pick[you])])
           : (g.k == 's' ? g.to : (s0.check.ok ? g.ok : g.no));
       }
@@ -271,7 +283,7 @@ service cloud.firestore {
           (s1.ended == false && s1.scene != '' && s1.scene in targets(g, s0, you) && s1.scene in r.graph
             && s1.ready == {'A': false, 'B': false} && s1.check == null
             && s1.pick == {'A': null, 'B': null} && s1.duel == {'A': null, 'B': null}
-            && castOf(s1) == null)
+            && castOf(s1) == null && triesOf(s1) == 0)
           ||
           (s1.ended == true && '' in targets(g, s0, you) && s1.scene == s0.scene
             && s1.ready == {'A': false, 'B': false})
@@ -310,6 +322,7 @@ service cloud.firestore {
         && rolesOf(request.resource.data.state) == {'A': null, 'B': null}
         && castOf(request.resource.data.state) == null
         && posOf(request.resource.data.state) == null
+        && triesOf(request.resource.data.state) == 0
         && request.resource.data.sound == {'music': null, 'amb': null}
         && request.resource.data.hidden == []
         && request.resource.data.createdAt == request.time;
@@ -402,7 +415,8 @@ service cloud.firestore {
             ||
             // 장면 시작: 방을 만들 때, 또는 장면이 바뀌는 거래 안에서만
             (d().t == 'scene'
-              && d().keys().hasOnly(['t', 'id', 'node', 'name', 'goal', 'opts', 'mission', 'icon', 'look', 'story', 'by', 'at'])
+              && d().keys().hasOnly(['t', 'id', 'node', 'name', 'goal', 'opts', 'mission', 'icon', 'look', 'story', 'lock', 'by', 'at'])
+              && (!('lock' in d()) || d().lock is map)
               && (!('look' in d()) || d().look in ['rail', 'chap'])
               && (!('story' in d()) || fits(d().story, 6000))
               && (!('icon' in d()) || fits(d().icon, 12))
@@ -455,6 +469,16 @@ service cloud.firestore {
               && d().keys().hasOnly(['t', 'id', 'text', 'by', 'at'])
               && fits(d().text, 1000)
               && (!exists(roomPath())
+                  || get(roomPath()).data.state.scene != after().state.scene
+                  || (after().state.ended == true && get(roomPath()).data.state.ended == false)))
+            ||
+            // 잠긴 문 시도: 틀린 횟수가 하나 느는 거래, 또는 맞혀서(기회를 다 써서) 장면이 바뀌는 거래 안에서만
+            (d().t == 'try'
+              && d().keys().hasOnly(['t', 'id', 'who', 'name', 'g', 'ok', 'n', 'f', 'hint', 'fail', 'by', 'at'])
+              && speakerOk() && fits(d().g, 60) && d().ok is bool && d().n is int
+              && (!('hint' in d()) || fits(d().hint, 1000))
+              && exists(roomPath())
+              && (after().state.get('tries', 0) == get(roomPath()).data.state.get('tries', 0) + 1
                   || get(roomPath()).data.state.scene != after().state.scene
                   || (after().state.ended == true && get(roomPath()).data.state.ended == false)))
             ||
