@@ -15,18 +15,22 @@
    - secret: text0(역할 1에게), text1(역할 2에게), next   ※ 역할 분담이 켜진 시나리오에서만
    - system: pages:[{title, body}] (1~10장 · 예전 형식 title/body도 읽음), to('both' | 0 | 1), next
              본문 문법: '- '로 시작하는 줄은 목록, **글자**는 강조
-   시나리오 설정: roles:[역할 1 이름, 역할 2 이름] (없으면 역할 분담 없음)
+   - setv:   ops:[{v(변수 id), op('add'|'sub'|'set'|'on'|'off'|'tog'), n}] (1~6줄), next
+   - ifv:    v(변수 id), cases:[{op('ge'|'le'|'eq'|'rng'|'on'|'off'), a, b, next}] (1~5), els(그 밖)
+   check 노드: who('both' 둘 다 · 높은 값 | 'first' 먼저 굴린 한 명 | 'r0'·'r1' 그 역할만)
+   시나리오 설정: vars:[{id, name, kind('num'|'flag'), init}] (최대 20 · 글에 {이름}을 쓰면 그 순간의 값)
+              roles:[역할 1 이름, 역할 2 이름] (없으면 역할 분담 없음)
               pos:{rev:bool} (있으면 포지션(공수) 사용 · rev = 리버시블 허용) · 글에 [공]·[수] · flip 노드 = 포지션 뒤집기
    그 밖
    - start: next · end: name(엔딩 이름) · memo: text                          */
 (function () {
   'use strict';
-  const TYPES = ['start', 'scene', 'check', 'choice', 'mission', 'clue', 'clueIf', 'random', 'secret', 'system', 'narr', 'notice', 'tap', 'wait', 'flip', 'lock', 'end', 'memo'];
-  const COLOR = { start: 'var(--p2)', scene: 'var(--p1)', check: 'var(--p0)', choice: 'var(--p5)', mission: 'var(--p4)', clue: 'var(--p4)', clueIf: 'var(--p4)', random: 'var(--p3)', secret: 'var(--p2)', system: 'var(--p4)', narr: 'var(--ink)', tap: 'var(--hot)', wait: 'var(--mute)', flip: 'var(--p2)', notice: 'var(--p4)', lock: 'var(--p5)', end: 'var(--p3)', memo: 'var(--mute)' };
-  const WIDTH = { start: 120, scene: 200, check: 210, choice: 220, mission: 210, clue: 180, clueIf: 190, random: 170, secret: 200, system: 210, narr: 200, tap: 160, wait: 150, flip: 160, notice: 220, lock: 230, end: 180, memo: 210 };
+  const TYPES = ['start', 'scene', 'check', 'choice', 'mission', 'clue', 'clueIf', 'random', 'secret', 'system', 'narr', 'notice', 'tap', 'wait', 'flip', 'lock', 'setv', 'ifv', 'end', 'memo'];
+  const COLOR = { start: 'var(--p2)', scene: 'var(--p1)', check: 'var(--p0)', choice: 'var(--p5)', mission: 'var(--p4)', clue: 'var(--p4)', clueIf: 'var(--p4)', random: 'var(--p3)', secret: 'var(--p2)', system: 'var(--p4)', narr: 'var(--ink)', tap: 'var(--hot)', wait: 'var(--mute)', flip: 'var(--p2)', notice: 'var(--p4)', lock: 'var(--p5)', setv: 'var(--p1)', ifv: 'var(--p1)', end: 'var(--p3)', memo: 'var(--mute)' };
+  const WIDTH = { start: 120, scene: 200, check: 210, choice: 220, mission: 210, clue: 180, clueIf: 190, random: 170, secret: 200, system: 210, narr: 200, tap: 160, wait: 150, flip: 160, notice: 220, lock: 230, setv: 190, ifv: 200, end: 180, memo: 210 };
   const FUTURE = [];
   const nid = () => 'n' + Math.random().toString(36).slice(2, 9);
-  const STOP = new Set(['scene', 'check', 'choice', 'mission', 'lock']), PASS = new Set(['clue', 'clueIf', 'random', 'secret', 'system', 'narr', 'notice', 'tap', 'wait', 'flip']);
+  const STOP = new Set(['scene', 'check', 'choice', 'mission', 'lock']), PASS = new Set(['clue', 'clueIf', 'random', 'secret', 'system', 'narr', 'notice', 'tap', 'wait', 'flip', 'setv', 'ifv']);
   const isStop = n => !!n && STOP.has(n.t);
   const hasIn = n => !!n && n.t !== 'start' && n.t !== 'memo';
   const isScene = isStop;
@@ -122,6 +126,41 @@
     return { ids: out, ptr: id || '' };
   }
   const okIcon = k => (k === 'none' || ICONS[k] ? k : '');
+  /* 변수: 숫자(-99~99) 또는 켜짐/꺼짐 · 노드는 id로 가리키고, 글에는 {이름} */
+  const VMAX = 20, clampV = x => Math.max(-99, Math.min(99, Math.round(Number(x)) || 0));
+  function varDefs(d) {
+    const out = [], seen = new Set();
+    (Array.isArray(d && d.vars) ? d.vars : []).slice(0, VMAX).forEach(v => {
+      if (!v || typeof v.id !== 'string' || !/^v[a-z0-9]{1,12}$/.test(v.id) || seen.has(v.id)) return; seen.add(v.id);
+      const kind = v.kind === 'flag' ? 'flag' : 'num';
+      out.push({ id: v.id, name: String(v.name || '').trim().slice(0, 12), kind, init: kind === 'flag' ? v.init === true : clampV(v.init) });
+    });
+    return out;
+  }
+  function varVals(defs, vals) {
+    const o = {}; (defs || []).forEach(d => { const x = vals && vals[d.id]; o[d.id] = d.kind === 'flag' ? (typeof x === 'boolean' ? x : d.init) : (Number.isInteger(x) ? clampV(x) : d.init); }); return o;
+  }
+  const VAR_TOK = /\{([^{}\n]{1,12})\}/g;
+  let VAR_ON = '켜짐', VAR_OFF = '꺼짐';
+  function fillVars(s, defs, vals) {
+    if (typeof s !== 'string' || !defs || !defs.length || s.indexOf('{') < 0) return s;
+    return s.replace(VAR_TOK, (m, nm) => { const d = defs.find(x => x.name === nm.trim()); if (!d) return m; const v = vals ? vals[d.id] : d.init; return d.kind === 'flag' ? (v ? VAR_ON : VAR_OFF) : String(v); });
+  }
+  function varTest(c, d, v) {
+    if (!c || !d) return false;
+    if (d.kind === 'flag') return c.op === 'off' ? !v : c.op === 'on' ? !!v : false;
+    const a = clampV(c.a), b = clampV(c.b);
+    return c.op === 'ge' ? v >= a : c.op === 'le' ? v <= a : c.op === 'eq' ? v === a : c.op === 'rng' ? v >= Math.min(a, b) && v <= Math.max(a, b) : false;
+  }
+  function varApply(o, d, vals) {
+    if (!o || !d) return;
+    if (d.kind === 'flag') { if (o.op === 'on') vals[d.id] = true; else if (o.op === 'off') vals[d.id] = false; else if (o.op === 'tog') vals[d.id] = !vals[d.id]; return; }
+    const n = clampV(o.n), c = vals[d.id];
+    vals[d.id] = clampV(o.op === 'sub' ? c - n : o.op === 'set' ? n : c + n);
+  }
+  const NUM_OPS = ['add', 'sub', 'set'], FLAG_OPS = ['on', 'off', 'tog'], NUM_IF = ['le', 'ge', 'eq', 'rng'], FLAG_IF = ['on', 'off'];
+  const newVid = () => 'v' + Math.random().toString(36).slice(2, 8);
+  const CHECK_WHO = ['both', 'first', 'r0', 'r1'], okWho = w => (CHECK_WHO.includes(w) ? w : 'both');
   const iconName = k => (k === 'none' ? '' : (ICONS[k] || ICONS.lantern)[0]);
   /* ---------------------------------------------------------------- 이름 자리
      [상대] · [상대 이름] · [나] · [내 이름]  → 보는 사람 기준으로 캐릭터 이름 (애칭 / 전체 이름)
@@ -192,7 +231,8 @@
   /* 노드의 출구(연결점) */
   function outKeys(n) {
     switch (n.t) {
-      case 'start': case 'scene': case 'mission': case 'clue': case 'secret': case 'notice': case 'system': case 'narr': case 'tap': case 'wait': case 'flip': return ['next'];
+      case 'start': case 'scene': case 'mission': case 'clue': case 'secret': case 'notice': case 'system': case 'narr': case 'tap': case 'wait': case 'flip': case 'setv': return ['next'];
+      case 'ifv': return [...(n.cases || []).map((_, i) => 'cs' + i), 'els'];
       case 'check': return ['okNext', 'noNext'];
       case 'lock': return Number(n.failAt) > 0 ? ['okNext', 'noNext'] : ['okNext'];
       case 'clueIf': return ['yes', 'no'];
@@ -204,11 +244,13 @@
   function getOut(n, k) {
     if (n.t === 'choice' && k.startsWith('opt')) return ((n.opts || [])[+k.slice(3)] || {}).next || '';
     if (n.t === 'random' && k.startsWith('rnd')) return (n.outs || [])[+k.slice(3)] || '';
+    if (n.t === 'ifv' && k.startsWith('cs')) return ((n.cases || [])[+k.slice(2)] || {}).next || '';
     return n[k] || '';
   }
   function setOut(n, k, v) {
     if (n.t === 'choice' && k.startsWith('opt')) { const o = (n.opts || [])[+k.slice(3)]; if (o) o.next = v || ''; return; }
     if (n.t === 'random' && k.startsWith('rnd')) { if (n.outs) n.outs[+k.slice(3)] = v || ''; return; }
+    if (n.t === 'ifv' && k.startsWith('cs')) { const o = (n.cases || [])[+k.slice(2)]; if (o) o.next = v || ''; return; }
     n[k] = v || '';
   }
 
@@ -240,27 +282,31 @@
   }
 
   /* 실제로 지나가기: 단서를 모으고, 갈림을 정하고, 다음 멈춤 노드(또는 끝)에 도착 */
-  function walk(N, ptr, clues, rnd) {
+  function walk(N, ptr, clues, rnd, V) {
     const have = new Set(clues || []), gained = [], secrets = [], events = [];
+    const defs = (V && V.defs) || [], vals = varVals(defs, V && V.vals), fv = s => fillVars(s, defs, vals), dOf = id => defs.find(x => x.id === id);
+    const R = o => ({ ...o, gained, secrets, events, clues: [...have], vars: { ...vals } });
     rnd = rnd || Math.random;
     let id = ptr;
     for (let i = 0; i < 80; i++) {
       const n = N[id];
-      if (!n || n.t === 'start' || n.t === 'memo') return { end: true, endName: '', gained, secrets, events, clues: [...have] };
-      if (n.t === 'end') return { end: true, endName: (n.name || '').trim(), endInfo: endInfo(n), gained, secrets, events, clues: [...have] };
-      if (STOP.has(n.t)) return { end: false, stop: id, gained, secrets, events, clues: [...have] };
-      if (n.t === 'narr') { const tx = (n.text || '').trim(); if (tx) events.push({ k: 'narr', text: tx }); id = n.next; continue; }
-      if (n.t === 'notice') { events.push({ k: 'notice', title: (n.title || '').trim(), body: n.body || '', rd: n.roleDesc ? [n.r0 || '', n.r1 || ''] : null, tags: noticeTags(n) }); id = n.next; continue; }
+      if (!n || n.t === 'start' || n.t === 'memo') return R({ end: true, endName: '' });
+      if (n.t === 'end') { const ei = endInfo(n); return R({ end: true, endName: (n.name || '').trim(), endInfo: ei ? { ...ei, body: fv(ei.body) } : ei }); }
+      if (STOP.has(n.t)) return R({ end: false, stop: id });
+      if (n.t === 'setv') { (n.ops || []).slice(0, 6).forEach(o => varApply(o, dOf(o && o.v), vals)); id = n.next; continue; }
+      if (n.t === 'ifv') { const d = dOf(n.v), hit = d ? (n.cases || []).find(c => varTest(c, d, vals[d.id])) : null; id = hit ? hit.next : n.els; continue; }
+      if (n.t === 'narr') { const tx = fv((n.text || '').trim()); if (tx) events.push({ k: 'narr', text: tx }); id = n.next; continue; }
+      if (n.t === 'notice') { events.push({ k: 'notice', title: fv((n.title || '').trim()), body: fv(n.body || ''), rd: n.roleDesc ? [fv(n.r0 || ''), fv(n.r1 || '')] : null, tags: noticeTags(n) }); id = n.next; continue; }
       if (n.t === 'tap') { events.push({ k: 'tap', label: (n.label || '').trim() }); id = n.next; continue; }
       if (n.t === 'wait') { events.push({ k: 'wait', sec: waitSec(n.sec) }); id = n.next; continue; }
       if (n.t === 'flip') { events.push({ k: 'flip' }); id = n.next; continue; }
-      if (n.t === 'secret') { [0, 1].forEach(r => { const tx = (n['text' + r] || '').trim(); if (tx) { secrets.push({ role: r, text: tx }); events.push({ k: 'secret', role: r, text: tx, icon: okIcon(n.icon) }); } }); id = n.next; continue; }
-      if (n.t === 'system') { const pg = sysPages(n).map(x => ({ title: (x.title || '').trim(), body: (x.body || '').trim() })).filter(x => x.title || x.body).slice(0, 10); if (pg.length) events.push({ k: 'system', pages: pg, role: n.to === 0 || n.to === 1 ? n.to : null }); id = n.next; continue; }
-      if (n.t === 'clue') { const nm = (n.name || '').trim(); if (nm && !have.has(nm)) { have.add(nm); gained.push({ name: nm, text: n.text || '' }); events.push({ k: 'clue', name: nm, text: n.text || '', icon: okIcon(n.icon) }); } id = n.next; }
+      if (n.t === 'secret') { [0, 1].forEach(r => { const tx = fv((n['text' + r] || '').trim()); if (tx) { secrets.push({ role: r, text: tx }); events.push({ k: 'secret', role: r, text: tx, icon: okIcon(n.icon) }); } }); id = n.next; continue; }
+      if (n.t === 'system') { const pg = sysPages(n).map(x => ({ title: fv((x.title || '').trim()), body: fv((x.body || '').trim()) })).filter(x => x.title || x.body).slice(0, 10); if (pg.length) events.push({ k: 'system', pages: pg, role: n.to === 0 || n.to === 1 ? n.to : null }); id = n.next; continue; }
+      if (n.t === 'clue') { const nm = (n.name || '').trim(); if (nm && !have.has(nm)) { have.add(nm); gained.push({ name: nm, text: fv(n.text || '') }); events.push({ k: 'clue', name: nm, text: fv(n.text || ''), icon: okIcon(n.icon) }); } id = n.next; }
       else if (n.t === 'clueIf') id = have.has(n.clue) ? n.yes : n.no;
       else if (n.t === 'random') { const o = (n.outs || []).filter(Boolean); id = o.length ? o[Math.floor(rnd() * o.length)] : ''; }
     }
-    return { end: true, endName: '', gained, secrets, events, clues: [...have] };
+    return R({ end: true, endName: '' });
   }
 
   /* 서버 규칙용 장면 연결표 */
@@ -270,7 +316,7 @@
     ps.scenes.forEach(s => {
       const n = N[s.id];
       if (n.t === 'scene' || n.t === 'mission') g[s.id] = { k: 's', c: 0, to: reach(N, n.next), ...(n.t === 'mission' && Array.isArray(n.parts) && n.parts.length === 2 ? { p: 1 } : {}) };
-      else if (n.t === 'check') g[s.id] = { k: 'c', c: s.check.target, ok: reach(N, n.okNext), no: reach(N, n.noNext) };
+      else if (n.t === 'check') { const w = { both: 0, first: 1, r0: 2, r1: 3 }[s.check.who] || 0; g[s.id] = { k: 'c', c: s.check.target, ok: reach(N, n.okNext), no: reach(N, n.noNext), ...(w ? { w } : {}) }; }
       else if (n.t === 'lock') { const f = Math.max(0, Math.round(Number(n.failAt)) || 0); g[s.id] = { k: 'k', c: 0, ok: reach(N, n.okNext), no: f ? reach(N, n.noNext) : [], f }; }
       else { const opt = {}; (n.opts || []).forEach((o, i) => { opt[String(i)] = reach(N, o.next); }); g[s.id] = { k: 'q', c: 0, n: (n.opts || []).length, opt }; }
     });
@@ -288,12 +334,32 @@
     const pos = d && d.pos && typeof d.pos === 'object' ? { rev: d.pos.rev !== false } : null;
     const POS_TOK = /\[\s*(공|수)(\s*이름)?\s*\]/;
     const usesPos = n => Object.keys(n).some(k => { const v = n[k]; return typeof v === 'string' ? POS_TOK.test(v) : Array.isArray(v) ? v.some(x => typeof x === 'string' ? POS_TOK.test(x) : x && typeof x === 'object' && Object.values(x).some(y => typeof y === 'string' && POS_TOK.test(y))) : false; });
+    const vars = varDefs(d), vOf = vid => vars.find(x => x.id === vid);
+    VAR_ON = t('var_on'); VAR_OFF = t('var_off');
+    vars.forEach((v, i) => { if (!v.name) add('', t('ed_e_var_name', { 번호: i + 1 }), true); else if (vars.findIndex(x => x.name === v.name) !== i) add('', t('ed_e_var_same', { 이름: v.name }), true); });
+    /* 글에 쓴 {이름} 중 변수 목록에 없는 것 (오타 잡기) */
+    const unknownTok = n => { const bad = new Set(); const scan = v => { if (typeof v === 'string') { let m; VAR_TOK.lastIndex = 0; while ((m = VAR_TOK.exec(v))) if (!vars.some(x => x.name === m[1].trim())) bad.add(m[1].trim()); } else if (Array.isArray(v)) v.forEach(scan); else if (v && typeof v === 'object') Object.values(v).forEach(scan); }; Object.keys(n).forEach(k => { if (k !== 'x' && k !== 'y' && k !== 'ah') scan(n[k]); }); return [...bad]; };
     if (roles.length && (roles.length !== 2 || !roles[0] || !roles[1])) add('', t('ed_e_roles'), true);
     else if (roles.length && roles[0] === roles[1]) add('', t('ed_e_roles_same'), true);
     ids.forEach(id => {
       const n = N[id];
       if (n.t === 'end') ends[id] = (n.name || '').trim();
-      if (n.t === 'clue') { if (!(n.name || '').trim()) add(id, t('ed_e_clue'), true); if (!linked(n, 'next')) add(id, t('ed_w_pass_open', { 노드: t('ed_t_clue') }), false); }
+      if (n.t !== 'memo') { const bt = unknownTok(n); if (bt.length) add(id, t('ed_w_var_tok', { 이름: bt.slice(0, 3).map(x => '{' + x + '}').join(' ') }), false); }
+      if (n.t === 'setv') {
+        const ops = n.ops || [];
+        if (!ops.length) add(id, t('ed_e_setv_empty'), true);
+        else if (ops.some(o => !vOf(o && o.v))) add(id, t('ed_e_var_pick'), true);
+        else if (ops.some(o => !(vOf(o.v).kind === 'flag' ? FLAG_OPS : NUM_OPS).includes(o.op))) add(id, t('ed_e_var_op'), true);
+        if (!linked(n, 'next')) add(id, t('ed_w_pass_open', { 노드: t('ed_t_setv') }), false);
+      }
+      if (n.t === 'ifv') {
+        const dv = vOf(n.v);
+        if (!dv) add(id, t('ed_e_var_pick'), true);
+        else if (!(n.cases || []).length) add(id, t('ed_e_ifv_empty'), true);
+        else if ((n.cases || []).some(c => !(dv.kind === 'flag' ? FLAG_IF : NUM_IF).includes(c && c.op))) add(id, t('ed_e_var_op'), true);
+        else if (dv.kind === 'flag' && n.cases.length > 1) add(id, t('ed_w_flag_cases'), false);
+        if (outKeys(n).some(k => !linked(n, k))) add(id, t('ed_w_pass_open', { 노드: t('ed_t_ifv') }), false);
+      }      if (n.t === 'clue') { if (!(n.name || '').trim()) add(id, t('ed_e_clue'), true); if (!linked(n, 'next')) add(id, t('ed_w_pass_open', { 노드: t('ed_t_clue') }), false); }
       if (n.t === 'clueIf') { if (!n.clue) add(id, t('ed_e_clueif'), true); if (!linked(n, 'yes') || !linked(n, 'no')) add(id, t('ed_w_pass_open', { 노드: t('ed_t_clueIf') }), false); }
       if (!pos && n.t !== 'memo' && usesPos(n)) add(id, t('ed_w_pos_off'), false);
       if (n.t === 'flip') { if (!pos) add(id, t('ed_w_flip_off'), false); if (!linked(n, 'next')) add(id, t('ed_w_pass_open', { 노드: t('ed_t_flip') }), false); }
@@ -327,7 +393,9 @@
         const tg = Number(n.target);
         if (!(Number.isInteger(tg) && tg >= 1 && tg <= 20)) add(id, t('ed_e_target', { 장면: nm(n) }), true);
         if (!linked(n, 'okNext') || !linked(n, 'noNext')) add(id, t('ed_w_open', { 장면: nm(n) }), false);
-        scenes.push({ id, kind: 'check', name, goal: n.goal || '', next: '', check: { target: tg }, ok: { text: n.okText || '', next: linked(n, 'okNext') }, no: { text: n.noText || '', next: linked(n, 'noNext') } });
+        let who = okWho(n.who);
+        if ((who === 'r0' || who === 'r1') && roles.length !== 2) { add(id, t('ed_w_who_roles', { 장면: nm(n) }), false); who = 'first'; }
+        scenes.push({ id, kind: 'check', name, goal: n.goal || '', next: '', check: { target: tg, who }, ok: { text: n.okText || '', next: linked(n, 'okNext') }, no: { text: n.noText || '', next: linked(n, 'noNext') } });
       } else if (n.t === 'choice') {
         const o = n.opts || [];
         if (o.length < 2 || o.length > 4) add(id, t('ed_e_opts', { 장면: nm(n) }), true);
@@ -366,7 +434,7 @@
       while (q.length) { const id = q.shift(), n = N[id]; if (!n || seen.has(id)) continue; seen.add(id); outKeys(n).forEach(k => q.push(getOut(n, k))); }
       ids.forEach(id => { const n = N[id]; if ((isStop(n) || PASS.has(n.t)) && !seen.has(id)) add(id, t('ed_w_unreach', { 장면: isStop(n) ? nm(n) : t('ed_t_' + n.t) }), false); });
     }
-    return { title: ((d && d.title) || '').trim() || t('untitled'), roles, pos, nodes: N, scenes, first, startPtr, ends, errors: errList.map(e => e.msg), errList, warnList, issues };
+    return { title: ((d && d.title) || '').trim() || t('untitled'), roles, pos, vars, nodes: N, scenes, first, startPtr, ends, errors: errList.map(e => e.msg), errList, warnList, issues };
   }
 
   /* 자동 배치: 시작에서 몇 걸음 떨어졌는지로 열을 정함 */
@@ -498,6 +566,7 @@
 .ed-ins .pgbox .acts button{min-height:26px;width:28px;padding:0}
 .ed-ins .optrow input{flex:1;font-size:14px}
 .ed-ins .optrow button{min-height:30px;width:30px;padding:0;flex:none}
+.ed-ins .vro select{flex:1 1 0;min-width:0;width:auto}.ed-ins .vro input:not(.num){flex:1.4 1 0;min-width:0;width:auto}.ed-ins .vro input.num{flex:0 0 64px;width:64px;min-width:0}
 .ed-ins .line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--ink)}
 .ed-ins .mute{color:var(--mute);font-size:12px;line-height:1.6}
 .ed-ins .iss{display:grid;gap:6px}
@@ -562,8 +631,8 @@ ${RICH_CSS}
     let hist = [], fut = [], fieldSnapped = false, delArm = false, draftT = null, quick = null, check = compile(data, t);
 
     /* -------- 상태 */
-    const json = () => JSON.stringify({ title: data.title, roles: data.roles || [], ...(data.pos ? { pos: data.pos } : {}), nodes: data.nodes });
-    const pack = () => ({ v: 1, title: data.title, ...((data.roles || []).length ? { roles: data.roles } : {}), ...(data.pos ? { pos: data.pos } : {}), nodes: data.nodes });
+    const json = () => JSON.stringify({ title: data.title, roles: data.roles || [], ...(data.pos ? { pos: data.pos } : {}), ...((data.vars || []).length ? { vars: data.vars } : {}), nodes: data.nodes });
+    const pack = () => ({ v: 1, title: data.title, ...((data.roles || []).length ? { roles: data.roles } : {}), ...(data.pos ? { pos: data.pos } : {}), ...((data.vars || []).length ? { vars: data.vars } : {}), nodes: data.nodes });
     const dirty = () => json() !== saved;
     const N = () => data.nodes;
     function snap() { hist.push(JSON.stringify(data)); if (hist.length > 120) hist.shift(); fut = []; }
@@ -600,7 +669,8 @@ ${RICH_CSS}
     const nameOf = id => { const n = N()[id]; if (!n) return ''; if (n.t === 'end') return n.name ? t('ed_end_named', { 엔딩: n.name }) : t('ed_t_end');
       if (n.t === 'clue') return n.name ? t('ed_clue_head', { 단서: n.name }) : t('ed_t_clue');
       if (n.t === 'system') { const f = sysPages(n)[0]; return f.title ? t('ed_sys_head', { 제목: f.title }) : t('ed_t_system'); }
-      if (n.t === 'clueIf' || n.t === 'random' || n.t === 'secret') return t('ed_t_' + n.t);
+      if (n.t === 'clueIf' || n.t === 'random' || n.t === 'secret' || n.t === 'setv') return t('ed_t_' + n.t);
+      if (n.t === 'ifv') { const d = vDef(n.v); return d && d.name ? t('ed_ifv_head', { 변수: d.name }) : t('ed_t_ifv'); }
       if (n.t === 'mission') return n.name ? t('ed_mission_head', { 이름: n.name }) : t('ed_t_mission');
       return n.name || t('ed_t_' + n.t); };
     const muteKey = k => k === 'noNext' || k === 'no';
@@ -608,7 +678,12 @@ ${RICH_CSS}
     const RT = [['b', '<b>B</b>', 'ed_rt_b'], ['i', '<i>I</i>', 'ed_rt_i'], ['em', '<span style="color:var(--hot);font-weight:700">A</span>', 'ed_rt_em'], ['dim', '<span style="color:var(--mute)">A</span>', 'ed_rt_dim'], ['|'],
       ['ul', '•', 'ed_rt_ul'], ['ol', '1.', 'ed_rt_ol'], ['ct', '≡', 'ed_rt_ct'], ['hr', '―', 'ed_rt_hr'], ['|'], ['you', '상대', 'ed_rt_you'], ['me', '나', 'ed_rt_me'], ['gong', '공', 'ed_rt_gong'], ['su', '수', 'ed_rt_su']];
     const richField = (label, attrs, value, rows) => `<div class="rf"><span>${label}</span><div class="rtb" role="toolbar" aria-label="${tH('ed_rt_bar')}">${RT.map(b => b[0] === '|' ? '<span class="sep"></span>' : `<button type="button" data-rt="${b[0]}" title="${tH(b[2])}" aria-label="${tH(b[2])}">${b[1]}</button>`).join('')}</div><textarea data-rich ${attrs} rows="${rows || 4}">${esc(value || '')}</textarea><span class="ed-pvl">${tH('ed_rt_preview')}</span><div class="ed-pv rich" data-empty="${tH('ed_rt_empty')}">${rich(value, esc)}</div></div>`;
+    const vList = () => varDefs(data), vDef = vid => vList().find(x => x.id === vid);
+    const opLabel = (o, d) => d ? (d.kind === 'flag' ? t('ed_vop_' + o.op, { 변수: d.name || '?' }) : t('ed_vop_' + o.op, { 변수: d.name || '?', 값: clampV(o.n) })) : t('ed_var_none');
+    const caseLabel = (c, d) => !d ? '?' : d.kind === 'flag' ? t('ed_vif_' + c.op) : c.op === 'rng' ? t('ed_vif_rng', { 가: Math.min(clampV(c.a), clampV(c.b)), 나: Math.max(clampV(c.a), clampV(c.b)) }) : t('ed_vif_' + c.op, { 값: clampV(c.a) });
+    const elsLabel = (n, d) => d && d.kind === 'flag' && (n.cases || []).length === 1 ? t((n.cases[0].op === 'off' ? 'ed_vif_on' : 'ed_vif_off')) : t('ed_vif_els');
     const roleNames = () => { const r = data.roles || []; return [r[0] || t('ed_role_n', { 번호: 1 }), r[1] || t('ed_role_n', { 번호: 2 })]; };
+    const whoLabel = w => { w = okWho(w); return w === 'r0' || w === 'r1' ? t('ed_who_role', { 역할: roleNames()[+w[1]] }) : t('ed_who_' + w); };
     function nodeHTML(id) {
       const n = N()[id], c = COLOR[n.t], iss = check.issues[id] || [], bad = iss.some(x => x.err);
       const mark = iss.length ? `<span class="${bad ? 'bad' : 'warn'}" title="${esc(iss.map(x => x.msg).join('\n'))}">!</span>` : '';
@@ -619,11 +694,13 @@ ${RICH_CSS}
       let body = '';
       if (n.t === 'scene') body = `<div class="ed-b">${(n.story || '').trim() ? esc(plain(n.story)) : esc(plain(n.goal))}</div>`;
       else if (n.t === 'lock') { const md = ['text', 'dial', 'order'].includes(n.mode) ? n.mode : 'text'; body = `<div class="ed-b" style="-webkit-line-clamp:2">${tH('ed_lock_mode_' + md)}${Array.isArray(n.ah) && n.ah.length ? '' : ' · ' + tH('ed_lock_noans')}${n.goal ? ' · ' + esc(plain(n.goal)) : ''}</div>${row('okNext', tH('ed_lock_open'))}${Number(n.failAt) > 0 ? row('noNext', tH('fail'), 'var(--mute)') : ''}<div style="height:6px"></div>`; }
-      else if (n.t === 'check') body = `<div class="ed-b" style="-webkit-line-clamp:2">${tH('ed_check_line', { 목표: Number(n.target) || '?' })}${n.goal ? ' · ' + esc(plain(n.goal)) : ''}</div>${row('okNext', tH('success'))}${row('noNext', tH('fail'), 'var(--mute)')}<div style="height:6px"></div>`;
+      else if (n.t === 'check') body = `<div class="ed-b" style="-webkit-line-clamp:2">${tH('ed_check_line', { 목표: Number(n.target) || '?' })}${okWho(n.who) !== 'both' ? ' · ' + esc(whoLabel(n.who)) : ''}${n.goal ? ' · ' + esc(plain(n.goal)) : ''}</div>${row('okNext', tH('success'))}${row('noNext', tH('fail'), 'var(--mute)')}<div style="height:6px"></div>`;
       else if (n.t === 'choice') body = `<div class="ed-b" style="-webkit-line-clamp:2">${esc(plain(n.goal))}</div>${(n.opts || []).map((o, i) => row('opt' + i, esc(o.label || t('ed_opt_n', { 번호: i + 1 })))).join('')}<div style="height:6px"></div>`;
       else if (n.t === 'clue') body = `<div class="ed-b">${n.text ? esc(plain(n.text)) : tH('ed_clue_body')}</div>`;
       else if (n.t === 'clueIf') body = `<div class="ed-b" style="-webkit-line-clamp:2">${n.clue ? esc(clueLabel(N(), n.clue, t)) : tH('ed_clueif_pick')}</div>${row('yes', tH('ed_yes'))}${row('no', tH('ed_no'), 'var(--mute)')}<div style="height:6px"></div>`;
       else if (n.t === 'random') body = `<div class="ed-b">${tH('ed_random_body', { 수: (n.outs || []).length })}</div>${(n.outs || []).map((_, i) => row('rnd' + i, tH('ed_rnd_n', { 번호: i + 1 }))).join('')}<div style="height:6px"></div>`;
+      else if (n.t === 'setv') body = `<div class="ed-b" style="-webkit-line-clamp:6">${(n.ops || []).length ? (n.ops || []).map(o => esc(opLabel(o, vDef(o.v)))).join('<br>') : tH('ed_setv_body')}</div>`;
+      else if (n.t === 'ifv') { const d = vDef(n.v); body = `${d ? '' : `<div class="ed-b">${tH('ed_var_pick')}</div>`}${(n.cases || []).map((c, i) => row('cs' + i, esc(caseLabel(c, d)))).join('')}${row('els', esc(elsLabel(n, d)), 'var(--mute)')}<div style="height:6px"></div>`; }
       else if (n.t === 'notice') body = `<div class="ed-b" style="-webkit-line-clamp:3"><b>${esc((n.title || '').trim() || t('ed_notice_untitled'))}</b>${(n.body || '').trim() ? ' · ' + esc(plain(n.body)) : ''}</div>`;
       else if (n.t === 'flip') body = `<div class="ed-b">${tH('ed_flip_line')}</div>`;
       else if (n.t === 'wait') body = `<div class="ed-b">${tH('ed_wait_line', { 초: waitSec(n.sec) })}</div>`;
@@ -634,7 +711,7 @@ ${RICH_CSS}
       else if (n.t === 'mission') body = `<div class="ed-b" style="-webkit-line-clamp:4">${Array.isArray(n.parts) ? `<span style="color:var(--ink)">${tH('ed_parts_line', { 가: esc(n.parts[0] || '?'), 나: esc(n.parts[1] || '?') })}</span> · ` : ''}${esc(plain(n.body)) || tH('ed_mission_body')}</div>`;
       else if (n.t === 'end') { const k = endKind(n); body = `<div class="ed-b">${k ? `<b style="color:var(--hot)">${esc(k === 'custom' ? (n.kindText || '').trim() || '?' : k.toUpperCase())}</b> · ` : ''}${(n.body || '').trim() ? esc(plain(n.body)) : tH(n.name ? 'ed_end_note' : 'ed_end_default')}</div>`; }
       else if (n.t === 'memo') body = `<div class="ed-b">${esc(n.text || '')}</div>`;
-      if (n.t === 'start' || n.t === 'scene' || n.t === 'mission' || n.t === 'clue' || n.t === 'secret' || n.t === 'system' || n.t === 'narr' || n.t === 'notice' || n.t === 'wait' || n.t === 'flip' || n.t === 'tap') head = head.replace(/<\/div>$/, `${out('next')}</div>`);
+      if (n.t === 'start' || n.t === 'scene' || n.t === 'mission' || n.t === 'clue' || n.t === 'secret' || n.t === 'system' || n.t === 'narr' || n.t === 'notice' || n.t === 'wait' || n.t === 'flip' || n.t === 'tap' || n.t === 'setv') head = head.replace(/<\/div>$/, `${out('next')}</div>`);
       const sp = isPicked(id);
       return `<div class="ed-n ${n.t}${sp ? ' sel' : ''}" data-id="${esc(id)}" style="left:${n.x}px;top:${n.y}px;width:${WIDTH[n.t]}px">${inPin}${head}${body}</div>`;
     }
@@ -672,7 +749,7 @@ ${RICH_CSS}
     }
     function renderPal() {
       q('.ed-pal').innerHTML = `<div class="ed-lab" style="margin-bottom:2px">${tH('ed_pal')}</div>` +
-        [['ed_pal_stop', ['scene', 'check', 'choice', 'mission', 'lock']], ['ed_pal_pass', ['notice', 'narr', 'tap', 'wait', 'system', 'flip', 'clue', 'clueIf', 'random', 'secret']], ['ed_pal_etc', ['start', 'end', 'memo']]].map(([lab, ks], gi) =>
+        [['ed_pal_stop', ['scene', 'check', 'choice', 'mission', 'lock']], ['ed_pal_pass', ['notice', 'narr', 'tap', 'wait', 'system', 'flip', 'clue', 'clueIf', 'setv', 'ifv', 'random', 'secret']], ['ed_pal_etc', ['start', 'end', 'memo']]].map(([lab, ks], gi) =>
           `<div class="ed-lab" style="margin-top:${gi ? 10 : 0}px">${tH(lab)}</div>` + ks.map(k => `<div class="ed-item" data-add="${k}"><span class="ed-dot" style="background:${COLOR[k]}"></span>${tH('ed_t_' + k)}</div>`).join('')).join('') +
         (FUTURE.length ? `<div class="ed-lab" style="margin-top:14px">${tH('ed_pal_next')}</div>` : '') +
         FUTURE.map(([k, c]) => `<div class="ed-item fut"><span class="ed-dot" style="background:${c}"></span>${tH(k)}</div>`).join('');
@@ -702,6 +779,10 @@ ${ro ? [0, 1].map(i => `<label>${tH('ed_role_n', { 번호: i + 1 })}<input data-
 <label class="line" style="color:var(--ink)"><input type="checkbox" data-pos-on style="width:auto"${data.pos ? ' checked' : ''}>${tH('ed_pos_on')}</label>
 ${data.pos ? `<label class="line" style="color:var(--ink)"><input type="checkbox" data-pos-rev style="width:auto"${data.pos.rev !== false ? ' checked' : ''}>${tH('ed_pos_rev')}</label>` : ''}
 <p class="mute" style="margin:0">${tH('ed_pos_tip')}</p>
+<h4 style="margin-top:6px">${tH('ed_vars')}</h4>
+${(data.vars || []).map((v, i) => { const fl = v.kind === 'flag'; return `<div class="optrow vro"><input data-var="${i}" data-vf="name" maxlength="12" value="${esc(v.name || '')}" placeholder="${tH('ed_var_name_ph')}" aria-label="${tH('ed_var_name')}"><select data-var="${i}" data-vf="kind" aria-label="${tH('ed_var_kind')}"><option value="num"${fl ? '' : ' selected'}>${tH('ed_var_num')}</option><option value="flag"${fl ? ' selected' : ''}>${tH('ed_var_flag')}</option></select>${fl ? `<select data-var="${i}" data-vf="init" aria-label="${tH('ed_var_init')}"><option value="0"${v.init ? '' : ' selected'}>${tH('var_off')}</option><option value="1"${v.init ? ' selected' : ''}>${tH('var_on')}</option></select>` : `<input class="num" type="number" min="-99" max="99" data-var="${i}" data-vf="init" value="${clampV(v.init)}" aria-label="${tH('ed_var_init')}">`}<button data-vardel="${i}" aria-label="${tH('del')}">×</button></div>`; }).join('')}
+${(data.vars || []).length < VMAX ? `<div><button data-varadd>${tH('ed_var_add')}</button></div>` : ''}
+<p class="mute" style="margin:0">${tH('ed_vars_tip')}</p>
 <h4 style="margin-top:6px">${tH('ed_check')}</h4><div class="ov-iss">${issuesHTML()}</div>
 <h4 style="margin-top:6px">${tH('ed_keys')}</h4><p class="mute" style="margin:0">${TEXT_KEYS()}</p>`;
         return;
@@ -750,6 +831,7 @@ ${data.pos ? `<label class="line" style="color:var(--ink)"><input type="checkbox
         h += `<p class="mute" style="margin:0">${tH('ed_lock_fail_tip')}</p>`;
         h += `<h4 style="margin-top:6px">${tH('ed_lock_coop')}</h4>${richField(tH('ed_f_lock_clue', { 번호: 1, 누구: (data.roles || []).length ? roleNames()[0] : t('ed_lock_who_a') }), 'data-f="clue1"', n.clue1, 2)}${richField(tH('ed_f_lock_clue', { 번호: 2, 누구: (data.roles || []).length ? roleNames()[1] : t('ed_lock_who_b') }), 'data-f="clue2"', n.clue2, 2)}<p class="mute" style="margin:0">${tH('ed_lock_coop_tip')}</p>`;
       }
+      if (n.t === 'check') { const ro = (data.roles || []).length === 2, w = okWho(n.who); h += `<label>${tH('ed_f_who')}<select data-f="who">${CHECK_WHO.filter(k => ro || (k !== 'r0' && k !== 'r1') || k === w).map(k => `<option value="${k}"${k === w ? ' selected' : ''}>${esc(whoLabel(k))}</option>`).join('')}</select></label><p class="mute" style="margin:0">${tH('ed_who_tip_' + (w === 'r0' || w === 'r1' ? 'role' : w))}</p>`; }
       if (n.t === 'check' || n.t === 'choice') h += richField(tH(n.t === 'choice' ? 'ed_f_ask' : 'ed_f_goal'), 'data-f="goal"', n.goal, 5);
       if (n.t === 'scene') h += linkLine(t('ed_l_next'), id, 'next');
       if (n.t === 'check') h += `${richField(`<span style="color:${c}">${tH('ed_f_ok')}</span>`, 'data-f="okText"', n.okText, 3)}${linkLine(t('success'), id, 'okNext')}${richField(tH('ed_f_no'), 'data-f="noText"', n.noText, 3)}${linkLine(t('fail'), id, 'noNext')}`;
@@ -782,6 +864,21 @@ ${richField(tH('ed_f_sys_body'), `data-pb="${i}"`, x.body, 5)}</div>`).join('');
       if (n.t === 'mission') h += `${richField(tH('ed_f_mission_goal'), 'data-f="goal"', n.goal, 3)}${richField(tH('ed_f_mission'), 'data-f="body"', n.body, 6)}
 <label class="line" style="color:var(--ink)"><input type="checkbox" data-parts-on style="width:auto"${Array.isArray(n.parts) ? ' checked' : ''}>${tH('ed_parts_on')}</label>
 ${Array.isArray(n.parts) ? `<div class="optrow">${[0, 1].map(i => `<input data-part="${i}" maxlength="12" value="${esc(n.parts[i] || '')}" placeholder="${tH(i ? 'ed_part_b' : 'ed_part_a')}">`).join('<span class="mute">/</span>')}</div><p class="mute" style="margin:0">${tH('ed_parts_tip')}</p>` : ''}${linkLine(t('ed_l_next'), id, 'next')}<p class="mute" style="margin:0">${tH('ed_mission_tip')}</p>`;
+      if (n.t === 'setv' || n.t === 'ifv') {
+        const vl = vList(), vsel = (attrs, cur) => `<select ${attrs}><option value="">${tH('ed_var_pick')}</option>${vl.map(v => `<option value="${esc(v.id)}"${v.id === cur ? ' selected' : ''}>${esc(v.name || '?')}</option>`).join('')}${cur && !vDef(cur) ? `<option value="${esc(cur)}" selected>${tH('ed_var_gone')}</option>` : ''}</select>`;
+        if (!vl.length) h += `<p class="mute" style="margin:0;color:var(--hot)">${tH('ed_var_nolist')}</p>`;
+        if (n.t === 'setv') {
+          h += (n.ops || []).map((o, i) => { const d = vDef(o.v), ops = d && d.kind === 'flag' ? FLAG_OPS : NUM_OPS; return `<div class="optrow vro">${vsel(`data-vo="${i}" data-vk="v" aria-label="${tH('ed_var_name')}"`, o.v)}<select data-vo="${i}" data-vk="op" aria-label="${tH('ed_var_how')}">${ops.map(k => `<option value="${k}"${k === o.op ? ' selected' : ''}>${tH('ed_vopt_' + k)}</option>`).join('')}</select>${d && d.kind === 'flag' ? '' : `<input class="num" type="number" min="-99" max="99" data-vo="${i}" data-vk="n" value="${clampV(o.n)}" aria-label="${tH('ed_var_val')}">`}${(n.ops || []).length > 1 ? `<button data-vodel="${i}" aria-label="${tH('del')}">×</button>` : ''}</div>`; }).join('');
+          if ((n.ops || []).length < 6) h += `<div><button data-voadd>${tH('ed_vo_add')}</button></div>`;
+          h += `${linkLine(t('ed_l_next'), id, 'next')}<p class="mute" style="margin:0">${tH('ed_setv_tip')}</p>`;
+        } else {
+          const d = vDef(n.v), fl = d && d.kind === 'flag';
+          h += `<label>${tH('ed_f_ifv')}${vsel('data-ifv-v', n.v)}</label>`;
+          if (d) h += (n.cases || []).map((c, i) => `<div class="optrow vro"><select data-vc="${i}" data-vk="op" aria-label="${tH('ed_var_how')}">${(fl ? FLAG_IF : NUM_IF).map(k => `<option value="${k}"${k === c.op ? ' selected' : ''}>${tH('ed_vift_' + k)}</option>`).join('')}</select>${fl ? '' : `<input class="num" type="number" min="-99" max="99" data-vc="${i}" data-vk="a" value="${clampV(c.a)}" aria-label="${tH('ed_var_val')}">${c.op === 'rng' ? `<span class="mute">~</span><input class="num" type="number" min="-99" max="99" data-vc="${i}" data-vk="b" value="${clampV(c.b)}" aria-label="${tH('ed_var_val')}">` : ''}`}${(n.cases || []).length > 1 ? `<button data-vcdel="${i}" aria-label="${tH('del')}">×</button>` : ''}</div>${linkLine('', id, 'cs' + i)}`).join('');
+          if (d && !fl && (n.cases || []).length < 5) h += `<div><button data-vcadd>${tH('ed_vc_add')}</button></div>`;
+          h += `${linkLine(elsLabel(n, d), id, 'els')}<p class="mute" style="margin:0">${tH(fl ? 'ed_ifv_tip_flag' : 'ed_ifv_tip')}</p>`;
+        }
+      }
       if (n.t === 'flip') h += `${linkLine(t('ed_l_next'), id, 'next')}<p class="mute" style="margin:0">${tH('ed_flip_tip')}</p>${data.pos ? '' : `<p class="mute" style="margin:0;color:var(--hot)">${tH('ed_w_flip_off')}</p>`}`;
       if (n.t === 'wait') { const sv = waitSec(n.sec); h += `<label>${tH('ed_f_wait')}<select data-f="sec">${[1, 2, 3, 4, 5].map(x => `<option value="${x}"${x === sv ? ' selected' : ''}>${tH('ed_wait_opt', { 초: x })}</option>`).join('')}</select></label>${linkLine(t('ed_l_next'), id, 'next')}<p class="mute" style="margin:0">${tH('ed_wait_tip')}</p>`; }
       if (n.t === 'tap') h += `<label>${tH('ed_f_tap')}<input data-f="label" maxlength="20" value="${esc(n.label || '')}" placeholder="${tH('tap_btn')}"></label>${linkLine(t('ed_l_next'), id, 'next')}<p class="mute" style="margin:0">${tH('ed_tap_tip')}</p>`;
@@ -844,6 +941,8 @@ ${Array.isArray(n.parts) ? `<div class="optrow">${[0, 1].map(i => `<input data-p
       if (type === 'tap') Object.assign(n, { label: '', next: '' });
       if (type === 'wait') Object.assign(n, { sec: 2, next: '' });
       if (type === 'flip') Object.assign(n, { next: '' });
+      if (type === 'setv') { const v = varDefs(data)[0]; Object.assign(n, { ops: [{ v: v ? v.id : '', op: v && v.kind === 'flag' ? 'on' : 'add', n: 1 }], next: '' }); }
+      if (type === 'ifv') { const v = varDefs(data)[0]; Object.assign(n, { v: v ? v.id : '', cases: [v && v.kind === 'flag' ? { op: 'on', a: 0, b: 0, next: '' } : { op: 'le', a: 0, b: 0, next: '' }], els: '' }); }
       if (type === 'notice') Object.assign(n, { title: t('ed_notice_default'), body: '', tags: '', next: '' });
       if (type === 'lock') Object.assign(n, { name: t('ed_t_lock'), goal: '', mode: 'text', ah: [], okNext: '', noNext: '', hintAt: 0, hint: '', failAt: 0, clue1: '', clue2: '' });
       if (type === 'system') Object.assign(n, { pages: [{ title: '', body: '' }], to: 'both', next: '' });
@@ -1000,7 +1099,7 @@ ${Array.isArray(n.parts) ? `<div class="optrow">${[0, 1].map(i => `<input data-p
       quickClose(); const r = cv.getBoundingClientRect();
       const el = document.createElement('div'); el.className = 'ed-quick';
       el.style.left = Math.min(e.clientX - r.left, r.width - 170) + 'px'; el.style.top = Math.min(e.clientY - r.top, r.height - 150) + 'px';
-      el.innerHTML = `<div class="ed-lab" style="padding:4px 8px">${tH('ed_quick')}</div>` + ['scene', 'check', 'choice', 'mission', 'lock', 'notice', 'narr', 'tap', 'wait', 'system', 'flip', 'clue', 'clueIf', 'random', 'secret', 'end'].map(k => `<button data-q="${k}"><span class="ed-dot" style="background:${COLOR[k]}"></span>${tH('ed_t_' + k)}</button>`).join('');
+      el.innerHTML = `<div class="ed-lab" style="padding:4px 8px">${tH('ed_quick')}</div>` + ['scene', 'check', 'choice', 'mission', 'lock', 'notice', 'narr', 'tap', 'wait', 'system', 'flip', 'clue', 'clueIf', 'setv', 'ifv', 'random', 'secret', 'end'].map(k => `<button data-q="${k}"><span class="ed-dot" style="background:${COLOR[k]}"></span>${tH('ed_t_' + k)}</button>`).join('');
       cv.appendChild(el); quick = { el, d, p };
       renderWires(wirePath(d.from, p));
     }
@@ -1088,7 +1187,7 @@ ${Array.isArray(n.parts) ? `<div class="optrow">${[0, 1].map(i => `<input data-p
       if (!e.target.matches('[data-rich]') || !(e.ctrlKey || e.metaKey)) return;
       const k = { b: 'b', i: 'i' }[e.key.toLowerCase()]; if (k) { e.preventDefault(); fieldSnapped = false; applyRt(e.target, k); }
     });
-    ins.addEventListener('focusin', e => { if (e.target.matches('[data-f],[data-opt],[data-role],[data-pt],[data-pb],[data-part],[data-lock-ans],[data-lock-op]')) fieldSnapped = false; });
+    ins.addEventListener('focusin', e => { if (e.target.matches('[data-f],[data-opt],[data-var],[data-vo],[data-vc],[data-role],[data-pt],[data-pb],[data-part],[data-lock-ans],[data-lock-op]')) fieldSnapped = false; });
     ins.addEventListener('input', e => {
       if (e.target.matches('[data-parts-on]') && sel && sel.type === 'node') {
         snap(); const n = N()[sel.id]; if (e.target.checked) n.parts = [t('ed_part_a'), t('ed_part_b')]; else delete n.parts; changed(true); renderIns(); return;
@@ -1119,6 +1218,30 @@ ${Array.isArray(n.parts) ? `<div class="optrow">${[0, 1].map(i => `<input data-p
         clearTimeout(draftT); draftT = setTimeout(() => changed(false), 400); return;
       }
       if (e.target.matches('[data-notice-roles]') && sel && sel.type === 'node') { snap(); const n = N()[sel.id]; if (e.target.checked) n.roleDesc = true; else delete n.roleDesc; changed(true); renderIns(); rerenderNode(sel.id); return; }
+      if (e.target.dataset.var != null && e.target.dataset.vf) {
+        const v = data.vars[+e.target.dataset.var], f = e.target.dataset.vf; if (!v) return;
+        if (f === 'kind') { snap(); v.kind = e.target.value === 'flag' ? 'flag' : 'num'; v.init = v.kind === 'flag' ? false : 0; changed(true); renderIns(); renderNodes(); renderWires(); return; }
+        if (!fieldSnapped) { snap(); fieldSnapped = true; }
+        if (f === 'name') v.name = e.target.value.replace(/[{}]/g, '').slice(0, 12);
+        if (f === 'init') v.init = v.kind === 'flag' ? e.target.value === '1' : clampV(e.target.value);
+        check = compile(data, t); renderNodes(); renderWires(); renderState();
+        const ov = ins.querySelector('.ov-iss'); if (ov) ov.innerHTML = issuesHTML();
+        clearTimeout(draftT); draftT = setTimeout(() => changed(false), 400); return;
+      }
+      if ((e.target.dataset.vo != null || e.target.dataset.vc != null || e.target.matches('[data-ifv-v]')) && sel && sel.type === 'node') {
+        const n = N()[sel.id], k = e.target.dataset.vk;
+        if (e.target.matches('[data-ifv-v]')) { snap(); n.v = e.target.value; const d = vDef(n.v); let cs = (n.cases && n.cases.length ? n.cases : [{ a: 0, b: 0, next: '' }]).map(c => ({ ...c, op: d && d.kind === 'flag' ? (FLAG_IF.includes(c.op) ? c.op : 'on') : (NUM_IF.includes(c.op) ? c.op : 'le') })); if (d && d.kind === 'flag') cs = cs.slice(0, 1); n.cases = cs; changed(true); renderIns(); rerenderNode(sel.id); renderWires(); return; }
+        const row = e.target.dataset.vo != null ? n.ops[+e.target.dataset.vo] : n.cases[+e.target.dataset.vc]; if (!row) return;
+        const struct = k === 'v' || k === 'op';
+        if (struct) snap(); else if (!fieldSnapped) { snap(); fieldSnapped = true; }
+        if (k === 'v') { row.v = e.target.value; const d = vDef(row.v); row.op = d && d.kind === 'flag' ? (FLAG_OPS.includes(row.op) ? row.op : 'on') : (NUM_OPS.includes(row.op) ? row.op : 'add'); }
+        else if (k === 'op') row.op = e.target.value;
+        else row[k] = clampV(e.target.value);
+        if (struct) { changed(true); renderIns(); rerenderNode(sel.id); renderWires(); return; }
+        check = compile(data, t); rerenderNode(sel.id); renderWires(); renderState();
+        const iw = ins.querySelector('.iss-wrap'); if (iw) iw.innerHTML = nodeIssues(sel.id);
+        clearTimeout(draftT); draftT = setTimeout(() => changed(false), 400); return;
+      }
       if (e.target.matches('[data-pos-on]')) { snap(); if (e.target.checked) data.pos = { rev: true }; else delete data.pos; changed(true); renderIns(); return; }
       if (e.target.matches('[data-pos-rev]')) { snap(); data.pos = { rev: e.target.checked }; changed(true); renderIns(); return; }
       if (e.target.matches('[data-roles-on]')) {
@@ -1153,6 +1276,7 @@ ${Array.isArray(n.parts) ? `<div class="optrow">${[0, 1].map(i => `<input data-p
       if (f === 'sec') v = waitSec(v);
       if (f === 'dw' || f === 'hintAt' || f === 'failAt') { v = Math.max(0, Math.min(f === 'dw' ? 8 : 20, Math.round(Number(v)) || 0)); }
       if ((f === 'dw' || f === 'dset' || f === 'ds') && N()[sel.id].t === 'lock') { N()[sel.id].ah = []; }
+      if (f === 'who' && N()[sel.id].t === 'check') { N()[sel.id].who = okWho(v); check = compile(data, t); rerenderNode(sel.id); renderState(); clearTimeout(draftT); draftT = setTimeout(() => changed(false), 400); renderIns(); return; }
       if (f === 'kind' && N()[sel.id].t === 'end') { N()[sel.id].kind = v; check = compile(data, t); rerenderNode(sel.id); renderWires(); renderState(); clearTimeout(draftT); draftT = setTimeout(() => changed(false), 400); renderIns(); return; }
       if ((f === 'hintAt' || f === 'failAt' || f === 'dset') && N()[sel.id].t === 'lock') { N()[sel.id][f] = v; check = compile(data, t); rerenderNode(sel.id); renderWires(); renderState(); clearTimeout(draftT); draftT = setTimeout(() => changed(false), 400); renderIns(); return; }
       n[f] = v; check = compile(data, t); rerenderNode(sel.id); renderWires(); renderState();
@@ -1164,6 +1288,8 @@ ${Array.isArray(n.parts) ? `<div class="optrow">${[0, 1].map(i => `<input data-p
       if (go && go.dataset.go && N()[go.dataset.go]) { select({ type: 'node', id: go.dataset.go }); focusNode(go.dataset.go); }
       if (un && sel) { const id = sel.id, k = un.dataset.unlink; link(id, k, ''); if (sel.type === 'wire') select(null); }
       if (act && picked().length) { if (act.dataset.act === 'del') delNodes(picked()); else dupNodes(picked()); }
+      if (e.target.closest('[data-varadd]') && (data.vars || []).length < VMAX) { snap(); data.vars = data.vars || []; let i = data.vars.length + 1; while (data.vars.some(v => v.name === t('ed_var_default', { 번호: i }))) i++; data.vars.push({ id: newVid(), name: t('ed_var_default', { 번호: i }), kind: 'num', init: 0 }); changed(true); renderIns(); const ni = ins.querySelector(`[data-var="${data.vars.length - 1}"][data-vf=name]`); if (ni) { ni.focus(); ni.select(); } return; }
+      const vd = e.target.closest('[data-vardel]'); if (vd) { snap(); data.vars.splice(+vd.dataset.vardel, 1); if (!data.vars.length) delete data.vars; changed(true); renderIns(); renderNodes(); renderWires(); const ab = ins.querySelector('[data-varadd]'); if (ab) ab.focus(); return; }
       if (sel && sel.type === 'node') {
         const n = N()[sel.id];
         if (e.target.closest('[data-optadd]') && n.opts.length < 4) { snap(); n.opts.push({ label: t('ed_opt_n', { 번호: n.opts.length + 1 }), next: '' }); changed(true); renderIns(); }
@@ -1172,6 +1298,10 @@ ${Array.isArray(n.parts) ? `<div class="optrow">${[0, 1].map(i => `<input data-p
         if (e.target.closest('[data-pgadd]')) { snap(); pgFix(); if (n.pages.length < 10) n.pages.push({ title: '', body: '' }); changed(true); renderIns(); }
         const pd = e.target.closest('[data-pgdel]'); if (pd) { snap(); pgFix(); if (n.pages.length > 1) n.pages.splice(+pd.dataset.pgdel, 1); changed(true); renderIns(); }
         const pm = e.target.closest('[data-pgmv]'); if (pm) { const [i, d] = pm.dataset.pgmv.split(':').map(Number); snap(); pgFix(); const j = i + d; if (j >= 0 && j < n.pages.length) { [n.pages[i], n.pages[j]] = [n.pages[j], n.pages[i]]; } changed(true); renderIns(); }
+        if (e.target.closest('[data-voadd]') && n.ops.length < 6) { snap(); const v = vList()[0]; n.ops.push({ v: v ? v.id : '', op: v && v.kind === 'flag' ? 'on' : 'add', n: 1 }); changed(true); renderIns(); rerenderNode(sel.id); }
+        const vod = e.target.closest('[data-vodel]'); if (vod && n.ops.length > 1) { snap(); n.ops.splice(+vod.dataset.vodel, 1); changed(true); renderIns(); rerenderNode(sel.id); }
+        if (e.target.closest('[data-vcadd]') && n.cases.length < 5) { snap(); const d = vDef(n.v); n.cases.push(d && d.kind === 'flag' ? { op: n.cases.some(c => c.op === 'on') ? 'off' : 'on', a: 0, b: 0, next: '' } : { op: 'ge', a: 0, b: 0, next: '' }); changed(true); renderIns(); rerenderNode(sel.id); renderWires(); }
+        const vcd = e.target.closest('[data-vcdel]'); if (vcd && n.cases.length > 1) { snap(); n.cases.splice(+vcd.dataset.vcdel, 1); changed(true); renderIns(); rerenderNode(sel.id); renderWires(); }
         if (e.target.closest('[data-rndadd]') && n.outs.length < 4) { snap(); n.outs.push(''); changed(true); renderIns(); }
         if (e.target.closest('[data-rnddel]') && n.outs.length > 2) { snap(); n.outs.pop(); changed(true); renderIns(); }
       }
@@ -1262,7 +1392,7 @@ ${Array.isArray(n.parts) ? `<div class="optrow">${[0, 1].map(i => `<input data-p
     function offerDraft() {
       let dr = null; try { dr = JSON.parse(localStorage.getItem('yull.draft.' + (doc.id || 'new')) || 'null'); } catch (e) {}
       if (!dr || !dr.data || !dr.data.nodes) return hideBanner();
-      if (JSON.stringify({ title: dr.data.title, roles: dr.data.roles || [], ...(dr.data.pos ? { pos: dr.data.pos } : {}), nodes: dr.data.nodes }) === saved) return hideBanner();
+      if (JSON.stringify({ title: dr.data.title, roles: dr.data.roles || [], ...(dr.data.pos ? { pos: dr.data.pos } : {}), ...((dr.data.vars || []).length ? { vars: dr.data.vars } : {}), nodes: dr.data.nodes }) === saved) return hideBanner();
       if (doc.id && dr.at < (doc.updatedAt || 0)) return hideBanner();
       const bn = q('.ed-banner'); bn.hidden = false; fixRows();
       bn.innerHTML = `<span>${tH('ed_draft', { 시각: new Date(dr.at).toLocaleString() })}</span><button data-dr="use">${tH('ed_draft_use')}</button><button data-dr="drop">${tH('ed_draft_drop')}</button>`;
@@ -1293,5 +1423,5 @@ ${Array.isArray(n.parts) ? `<div class="optrow">${[0, 1].map(i => `<input data-p
     return { load, refresh, isDirty: dirty, currentId: () => doc.id, fit, focus: () => root.focus({ preventScroll: true }) };
   }
 
-  window.YullEditor = { compile, fromText, blank, readSrc, create, layout, graph, walk, reach, chkKey, clueLabel, sysPages, rich, plain, fill, setNames, icon, lockOk, lockKey, leadNotices, RICH_CSS };
+  window.YullEditor = { varDefs, varVals, fillVars, compile, fromText, blank, readSrc, create, layout, graph, walk, reach, chkKey, clueLabel, sysPages, rich, plain, fill, setNames, icon, lockOk, lockKey, leadNotices, RICH_CSS };
 })();

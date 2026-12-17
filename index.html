@@ -851,6 +851,7 @@ function scen(src){
   if(SCEN.size>20)SCEN.clear();SCEN.set(src,r);return r;
 }
 const sceneOf=s=>scen(s.src).scenes.find(x=>x.id===s.scene);
+const chkW=s=>{const g=ROOM&&ROOM.graph&&ROOM.graph[s.scene];return g&&g.k==='c'&&Number.isInteger(g.w)?g.w:0};
 const prof=id=>S.profiles.find(p=>p.id===id)||PROFS.get(id);
 const slotP=w=>{const pl=ROOM&&ROOM.players&&ROOM.players[w];if(!pl)return null;const key=pl.uid+'/'+pl.pid,live=PROFS.get(key)||{};return{id:key,name:pl.name,nick:pl.nick||'',color:live.color||pl.color,img:live.img||''}};
 const legacy=()=>!!ROOM&&(!ROOM.graph||Object.values(ROOM.graph).some(g=>!g||!g.k)||!Array.isArray(ROOM.state.clues));
@@ -983,7 +984,7 @@ function entry(e,live){
   if(e.t==='dice'){
     const chk=e.target!=null&&!e.wait,a=live&&anim.has(e.id);
     const res=e.wait?`<span class="res">${tH('judge_wait')}</span>`
-      :chk?`<span class="res ${e.ok?'ok':'bad'}">${e.best!=null?tH('judge_best',{숫자:Number(e.best)})+' · ':''}${tH(e.ok?'success':'fail')}</span>`:`<span class="res">${Number(e.total)}</span>`;
+      :chk?`<span class="res ${e.ok?'ok':'bad'}">${e.best!=null&&!e.one?tH('judge_best',{숫자:Number(e.best)})+' · ':''}${tH(e.ok?'success':'fail')}</span>`:`<span class="res">${Number(e.total)}</span>`;
     return`<div class="card judge${a?'':' done'}" data-r="${chk?(e.ok?'ok':'bad'):'free'}"${a?` data-anim="${esc(e.id)}"`:''}><div class="ic"><div class="die"><span class="shd"></span><div class="body">${DIE}<span class="num" data-v="${Number(e.total)}">${a?'':Number(e.total)}</span></div></div></div><div class="tx"><span class="lab">${e.target!=null?tH('judge_label',{이름:esc(e.name),목표:Number(e.target)}):tH('dice_label',{이름:esc(e.name)})}</span>${res}${e.text?`<div class="goal out rich">${YullEditor.rich(e.text,esc)}</div>`:''}</div>${CR}</div>`}
   if(e.t==='msg'){
     const k=e.pk||e.pid,c=col((prof(k)||{}).color||e.color),nm=e.name||(prof(k)||{}).name;
@@ -1205,16 +1206,20 @@ function posify(logs,pos){
   if(coin)out.push(coin);
   return{logs:out,pos:{g,r:!!pos.r}};
 }
+/* 변수: 글의 {이름}을 그 순간의 값으로 (기록에 굳혀 둠) · 변수가 없는 시나리오는 방 상태에 vars를 두지 않음 */
+const varFill=(ps,e,vals)=>ps.vars&&ps.vars.length?posMap(e,v=>YullEditor.fillVars(v,ps.vars,vals)):e;
+const varState=(ps,vals)=>ps.vars&&ps.vars.length?{vars:YullEditor.varVals(ps.vars,vals)}:{};
+const walkV=(ps,ptr,clues,vals)=>YullEditor.walk(ps.nodes,ptr,clues,null,{defs:ps.vars||[],vals});
 /* 다음 멈춤 노드까지 지나가며 단서·갈림을 처리 */
 function moveTo(rd,ptr,extra,roles,pos0,pre){
-  const ps=scen(rd.src),w=YullEditor.walk(ps.nodes,ptr,[...(rd.state.clues||[]),...(extra||[])]),rl=roles||rd.state.roles||{...NONE};
+  const ps=scen(rd.src),w=walkV(ps,ptr,[...(rd.state.clues||[]),...(extra||[])],rd.state.vars),rl=roles||rd.state.roles||{...NONE};
   const raw=[...(pre||[]),...eventLogs(w)];let sc=null;
   if(w.end)raw.push(w.endInfo?{t:'end',id:uid(),name:(w.endName||t('end_default')).slice(0,60),kind:w.endInfo.kind.slice(0,14),body:w.endInfo.body.slice(0,3000),...(w.endInfo.icon?{icon:w.endInfo.icon}:{})}
     :{t:'sys',id:uid(),text:(w.endName?t('end_named',{엔딩:w.endName}):t('end_sys')).slice(0,200)});
-  else{sc=ps.scenes.find(x=>x.id===w.stop);raw.push(sceneLog(sc))}
+  else{sc=ps.scenes.find(x=>x.id===w.stop);raw.push(varFill(ps,sceneLog(sc),w.vars))}
   const pz=posify(raw,pos0!==undefined?pos0:(rd.state.pos||null)),logs=pz.logs;
-  if(w.end)return{state:{...rd.state,ready:{...FRESH},ended:true,clues:w.clues.slice(0,60),roles:rl,pos:pz.pos},logs};
-  return{state:{scene:sc.id,ready:{...FRESH},check:null,ended:false,clues:w.clues.slice(0,60),pick:{...NONE},duel:{...NONE},roles:rl,cast:null,pos:pz.pos,tries:0},logs};
+  if(w.end)return{state:{...rd.state,ready:{...FRESH},ended:true,clues:w.clues.slice(0,60),roles:rl,pos:pz.pos,...varState(ps,w.vars)},logs};
+  return{state:{scene:sc.id,ready:{...FRESH},check:null,ended:false,clues:w.clues.slice(0,60),pick:{...NONE},duel:{...NONE},roles:rl,cast:null,pos:pz.pos,tries:0,...varState(ps,w.vars)},logs};
 }
 /* 시작 관문: 역할(서로 다르게) · 포지션(둘이 같게) — 시나리오가 쓰는 것만, 다 정해지는 순간 첫 장면 시작 */
 const gateInfo=ps=>({ro:ps.roles.length===2,po:!!ps.pos,pr:!!(ps.pos&&ps.pos.rev)});
@@ -1275,19 +1280,25 @@ async function roleCoin(){
   readyBusy=false;
   setTimeout(()=>{if($('#play').classList.contains('on')){renderFeed();renderStage()}},COIN_MS+50);
 }
+/* 이 사람이 굴릴 수 있는 판정인지 (2·3 = 역할 1·2만 · 역할을 안 정한 방이면 누구나) */
+const rollerOk=(w,roles,who)=>!w||w===1||!roles||roles.A==null||roles.B==null||roles[who]===w-2;
+const roleSlot=(w,roles)=>w>=2&&roles&&roles.A!=null&&roles.B!=null?(roles.A===w-2?'A':'B'):null;
 async function rollCheck(){
   const s=curS();if(!s||s.ended||s.check||!speaker)return;const sc=sceneOf(s);if(!sc||!sc.check)return;
   if(s.duel&&s.duel[speaker]!=null)return;
   const id=uid(),p=slotP(speaker)||{name:speaker};
   if(!reduce())anim.set(id,{start:Date.now(),dur:ROLL_MS});
-  /* 둘 다 한 번씩 · 높은 쪽으로 판정 (판정 장면에서는 duel 칸에 각자 숫자) */
+  /* 굴림 주체(g.w): 0 둘 다 한 번씩 · 높은 쪽 / 1 먼저 굴린 한 명 / 2·3 그 역할만 (역할이 없으면 먼저 한 명) */
   const done=await act(rd=>{
     const st=rd.state,g=rd.graph&&rd.graph[st.scene];if(!g||g.k!=='c'||st.check||st.ended||st.scene!==s.scene)return null;
     const du=st.duel||{...NONE},o=speaker==='A'?'B':'A';if(du[speaker]!=null)return null;
-    const total=d20(),duel={...du,[speaker]:total};
+    const total=d20(),duel={...du,[speaker]:total},ps=scen(rd.src),vf=x=>ps.vars&&ps.vars.length?YullEditor.fillVars(x,ps.vars,YullEditor.varVals(ps.vars,st.vars)):x;
+    if(g.w){if(du[o]!=null||!rollerOk(g.w,st.roles,speaker))return null;
+      const ok=total>=g.c,res=(ok?sc.ok:sc.no)||{text:''};
+      return{state:{...st,duel,check:{id,total,ok}},logs:[{t:'dice',id,who:speaker,name:p.name,total,target:g.c,ok,best:total,one:true,text:vf(res.text||'').slice(0,4000)}]}}
     if(du[o]==null)return{state:{...st,duel},logs:[{t:'dice',id,who:speaker,name:p.name,total,target:g.c,ok:total>=g.c,text:'',wait:true}]};
     const best=Math.max(total,du[o]),ok=best>=g.c,res=(ok?sc.ok:sc.no)||{text:''};
-    return{state:{...st,duel,check:{id,total:best,ok}},logs:[{t:'dice',id,who:speaker,name:p.name,total,target:g.c,ok,best,text:(res.text||'').slice(0,4000)}]};
+    return{state:{...st,duel,check:{id,total:best,ok}},logs:[{t:'dice',id,who:speaker,name:p.name,total,target:g.c,ok,best,text:vf(res.text||'').slice(0,4000)}]};
   });
   if(!done)anim.delete(id);
 }
@@ -1403,11 +1414,11 @@ const RAPI=()=>ROOM&&ROOM.local?LOCAL:FBAPI;
 let LSPK='A';
 /* 첫 장면까지 지나가며 방의 시작 상태와 첫 기록을 만듦 (진짜 방 · 시험 방 공용) */
 function roomStart(ps){
-  const w0=YullEditor.walk(ps.nodes,ps.startPtr,[]);if(w0.end)return null;
+  const w0=walkV(ps,ps.startPtr,[]);if(w0.end)return null;
   const gate=ps.roles.length===2||!!ps.pos,first=ps.scenes.find(x=>x.id===w0.stop);
-  const lead=gate?eventLogs({events:YullEditor.walk(ps.nodes,ps.startPtr,[]).events.slice(0,YullEditor.leadNotices(ps.nodes,ps.startPtr).ids.length)}):[];
-  return{logs:seqIds(gate?posify(lead,null).logs:[...eventLogs(w0),sceneLog(first)]),
-    state:{scene:gate?'^':first.id,ready:{...FRESH},check:null,ended:false,clues:gate?[]:w0.clues.slice(0,60),pick:{...NONE},duel:{...NONE},roles:{...NONE},cast:null,pos:null,tries:0}};
+  const lead=gate?eventLogs({events:walkV(ps,ps.startPtr,[]).events.slice(0,YullEditor.leadNotices(ps.nodes,ps.startPtr).ids.length)}):[];
+  return{logs:seqIds(gate?posify(lead,null).logs:[...eventLogs(w0),varFill(ps,sceneLog(first),w0.vars)]),
+    state:{scene:gate?'^':first.id,ready:{...FRESH},check:null,ended:false,clues:gate?[]:w0.clues.slice(0,60),pick:{...NONE},duel:{...NONE},roles:{...NONE},cast:null,pos:null,tries:0,...varState(ps,gate?null:w0.vars)}};
 }
 function startTest(src,pidA,pidB){
   const ps=scen(src);
@@ -1527,8 +1538,9 @@ function renderStage0(){
   else if(gateOn)act=`<span class="small">${tH('rg_drawer')}</span>`;
   else if(isQ)act=choiceHTML(s,sc);
   else if(sc.kind==='lock'&&!s.ended)act=lockHTML(s,sc);
-  else if(sc.check&&!s.check){const mine=s.duel&&s.duel[speaker]!=null;
-    act=mine?`<button class="cut" disabled>${tH('roll_check_wait')}</button>`:`<button id="rollchk" class="hot cut">${tH('roll_check_btn',{이름:esc(slotNick(speaker))})}</button>`}
+  else if(sc.check&&!s.check){const mine=s.duel&&s.duel[speaker]!=null,cw=chkW(s);
+    act=cw>=2&&!rollerOk(cw,s.roles,speaker)?`<button class="cut" disabled>${tH('roll_check_role_wait',{역할:esc(scen(s.src).roles[cw-2]||'')})}</button>`
+      :mine?`<button class="cut" disabled>${tH('roll_check_wait')}</button>`:`<button id="rollchk" class="hot cut">${tH('roll_check_btn',{이름:esc(slotNick(speaker))})}</button>`}
   else if(rolling)act=`<span class="big">${tH('check_rolling')}</span>`;
   else act=`<div class="ready">${rb('A')}${rb('B')}</div>`;
   const meta=gateOn?tH('role_meta'):tH('sum_meta',{번호:idx})+(sc.check?tH('sum_meta_check',{목표:sc.check.target}):'')+(isQ?tH('sum_meta_choice'):'')+(isM?tH('sum_meta_mission'):'')+(s.ended?tH('stage_meta_end'):'');
@@ -1544,7 +1556,7 @@ function renderStage0(){
     ${mHide?'':`<div class="goal rich">${YullEditor.rich(sc.goal,esc)}</div>`}
     <div class="snds">${soundRows(s)}<p class="small" style="margin:0">${tH('snd_hint')}</p></div>
     ${s.pos&&!gateOn?`<p class="small" style="margin:0">${tH(s.pos.r?'pos_now_rev':'pos_now',posNames(s.pos.g,s.players))}</p>`:''}
-    ${sc.check?`<p class="hint">${tH('check_rule',{목표:`<b>${sc.check.target}</b>`})}</p>${!s.check&&s.duel?`<p class="hint">${['A','B'].map(w=>tH('check_side',{이름:esc(slotNick(w)),숫자:s.duel[w]!=null?Number(s.duel[w]):t('check_none')})).join(' · ')}</p>`:''}${res}`:''}
+    ${sc.check?`<p class="hint">${chkW(s)>=2?tH('check_rule_role',{목표:`<b>${sc.check.target}</b>`,역할:esc(scen(s.src).roles[chkW(s)-2]||'')}):tH(chkW(s)?'check_rule_first':'check_rule',{목표:`<b>${sc.check.target}</b>`})}</p>${!s.check&&s.duel&&!chkW(s)?`<p class="hint">${['A','B'].map(w=>tH('check_side',{이름:esc(slotNick(w)),숫자:s.duel[w]!=null?Number(s.duel[w]):t('check_none')})).join(' · ')}</p>`:''}${res}`:''}
     <p class="hint">${tH(s.ended?'hint_ended':gateOn?'role_hint':sc.kind==='lock'?'hint_lock':isQ?'hint_choice':mHide?'hint_mission_open':isM&&sc.parts&&!s.cast?'hint_coin':isM&&!wait?'hint_mission':wait?'hint_wait':(gr&&gr.k==='s'&&gr.to.length===1&&gr.to[0]==='')?'hint_last':'hint_next')}</p>
     ${isM&&sc.body&&!mHide?`<div class="syswin mission sm">${CORNERS}${sysHead({},sc.name,'mission_label')}${sysBody(sc.body)}${sc.parts&&s.cast?`<p class="small" style="margin:8px 0 0">${tH('coin_result',coinNames({win:s.cast,p0:sc.parts[0],p1:sc.parts[1]}))}</p>`:''}</div>`:''}
     ${roleLine(s)}
@@ -1760,7 +1772,7 @@ function plain0(s,ooc){
     else if(e.t==='rcoin'){const pl=s.players||{},nm=w=>(pl[w]&&((pl[w].nick||'').trim()||pl[w].name))||w,o=e.win==='A'?'B':'A';L.push(`* ${t('rcoin_line',{이름1:nm(e.win),역할1:e.r0,이름2:nm(o),역할2:e.r1})}`,'')}
     else if(e.t==='posc')L.push(`* ${t(e.why==='revset'?'posc_revset':'posc_'+(e.why==='flip'?'flip':e.why==='rev'?'rev':'set'),(()=>{const pl=s.players||{},nm=w=>(pl[w]&&((pl[w].nick||'').trim()||pl[w].name))||w;return{공:nm(e.g),수:nm(other(e.g))}})())}`,'');
     else if(e.t==='coin'){const pl=s.players||{},nm=w=>(pl[w]&&(pl[w].nick||pl[w].name))||w,o=e.win==='A'?'B':'A';L.push(`* ${t('coin_result',{이름1:nm(e.win),역할1:e.p0,이름2:nm(o),역할2:e.p1})}`,'')}
-    else if(e.t==='dice')L.push(e.wait?t('txt_judge_wait',{이름:e.name,숫자:e.total,목표:e.target}):e.target!=null?t(e.best!=null?'txt_judge_best':'txt_judge',{이름:e.name,숫자:e.total,목표:e.target,높은:e.best,결과:t(e.ok?'success':'fail')}):t('txt_dice',{이름:e.name,숫자:e.total}),...(e.text?[P(e.text)]:[]),'');
+    else if(e.t==='dice')L.push(e.wait?t('txt_judge_wait',{이름:e.name,숫자:e.total,목표:e.target}):e.target!=null?t(e.best!=null&&!e.one?'txt_judge_best':'txt_judge',{이름:e.name,숫자:e.total,목표:e.target,높은:e.best,결과:t(e.ok?'success':'fail')}):t('txt_dice',{이름:e.name,숫자:e.total}),...(e.text?[P(e.text)]:[]),'');
     else if(e.t==='msg'){L.push(`${e.name}`);segs(e.text).forEach(g=>L.push(g.k==='act'?`  (${g.text})`:`  ${g.text}`));L.push('')}
   });
   if(ooc&&s.ooc.length){L.push('',t('txt_ooc_head'));s.ooc.forEach(o=>L.push(`${hm(o.at)} ${o.name}: ${o.text}`))}

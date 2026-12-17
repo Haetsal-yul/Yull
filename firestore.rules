@@ -1,5 +1,5 @@
 rules_version = '2';
-// 역극 테이블 · Firestore 접근 규칙 (4-16: 계정, 초대 코드, 캐릭터, 시나리오, 방, 도배 방지)
+// 역극 테이블 · Firestore 접근 규칙 (4-17: 계정, 초대 코드, 캐릭터, 시나리오, 방, 도배 방지)
 // Firebase 콘솔 → Firestore Database → 규칙 탭에 전체를 붙여넣고 게시.
 service cloud.firestore {
   match /databases/{db}/documents {
@@ -169,8 +169,16 @@ service cloud.firestore {
       // 잠긴 문: 틀린 횟수 (장면이 바뀌면 0)
       function triesOf(s) { return s.get('tries', 0); }
       function okPosPick(g, v) { return v == null || v == 'A' || v == 'B' || (v == 'R' && g.get('pr', 0) == 1); }
+      // 변수: {변수 id: 숫자 또는 참/거짓} 최대 20개 (계산이 맞는지는 판정·주사위처럼 앱이 맡음)
+      function varsOf(s) { return s.get('vars', {}); }
+      // 판정 굴림 주체: 0 둘 다 · 1 먼저 한 명 · 2 역할 1만 · 3 역할 2만 (역할을 안 정한 방이면 누구나)
+      function chkW(g) { return g.get('w', 0); }
+      function rollerOk(g, s, me) {
+        return chkW(g) == 1 || rolesOf(s).A == null || rolesOf(s).B == null || rolesOf(s)[me] == chkW(g) - 2;
+      }
       function stateShape(s) {
-        return s.keys().hasOnly(['scene', 'ready', 'check', 'ended', 'clues', 'pick', 'duel', 'roles', 'cast', 'pos'])
+        return s.keys().hasOnly(['scene', 'ready', 'check', 'ended', 'clues', 'pick', 'duel', 'roles', 'cast', 'pos', 'tries', 'vars'])
+          && varsOf(s) is map && varsOf(s).size() <= 20
           && posShape(s)
           && triesOf(s) is int && triesOf(s) >= 0 && triesOf(s) <= 50
           && (castOf(s) == null || castOf(s) == 'A' || castOf(s) == 'B')
@@ -179,7 +187,7 @@ service cloud.firestore {
           && s.ready.keys().hasOnly(['A', 'B']) && s.pick.keys().hasOnly(['A', 'B']) && s.duel.keys().hasOnly(['A', 'B']);
       }
       function stays(s0, s1) {
-        return s1.scene == s0.scene && s1.ended == false && s1.clues == s0.clues;
+        return s1.scene == s0.scene && s1.ended == false && s1.clues == s0.clues && varsOf(s1) == varsOf(s0);
       }
       function okRole(v) { return v == 0 || v == 1; }
       function rolled(v) { return v is int && v >= 1 && v <= 20; }
@@ -221,12 +229,18 @@ service cloud.firestore {
           ||
           // 2) 판정: 둘 다 한 번씩 굴림 (판정 장면에서는 duel 칸에 각자 숫자를 둠)
           //    먼저 굴린 사람: 내 칸만 채움 · 나중 굴린 사람: 내 칸 + 높은 쪽으로 판정 확정
-          (g.k == 'c' && s0.check == null && s1.ready == s0.ready && s1.pick == s0.pick
+          (g.k == 'c' && chkW(g) == 0 && s0.check == null && s1.ready == s0.ready && s1.pick == s0.pick
             && s0.duel[me] == null && rolled(s1.duel[me]) && s1.duel[you] == s0.duel[you]
             && ((s0.duel[you] == null && s1.check == null)
                 || (rolled(s0.duel[you]) && s1.check.keys().hasOnly(['id', 'total', 'ok']) && fits(s1.check.id, 40)
                     && s1.check.total == (s1.duel[me] > s0.duel[you] ? s1.duel[me] : s0.duel[you])
                     && s1.check.ok == (s1.check.total >= g.c))))
+          ||
+          // 2-1) 판정 (한 명만): 정해진 사람이 한 번 굴리면 바로 판정 확정
+          (g.k == 'c' && chkW(g) != 0 && rollerOk(g, s0, me) && s0.check == null && s1.ready == s0.ready && s1.pick == s0.pick
+            && s0.duel == {'A': null, 'B': null} && rolled(s1.duel[me]) && s1.duel[you] == null
+            && s1.check.keys().hasOnly(['id', 'total', 'ok']) && fits(s1.check.id, 40)
+            && s1.check.total == s1.duel[me] && s1.check.ok == (s1.check.total >= g.c))
           ||
           // 3) 선택지: 내 선택만 바꾸기 (주사위 도중엔 불가, 같은 걸 고르는 순간은 이동으로)
           (g.k == 'q' && s1.ready == s0.ready && s1.check == s0.check
@@ -416,7 +430,8 @@ service cloud.firestore {
             // 판정 주사위: 같은 거래에서 방에 적힌 내 숫자와 같아야 함
             //   wait = 먼저 굴린 쪽(상대 기다림) · 나중 굴린 쪽은 best(높은 쪽)와 결과가 방의 판정과 같아야 함
             (d().t == 'dice' && ('target' in d())
-              && d().keys().hasOnly(['t', 'id', 'who', 'name', 'total', 'target', 'ok', 'text', 'best', 'wait', 'by', 'at'])
+              && d().keys().hasOnly(['t', 'id', 'who', 'name', 'total', 'target', 'ok', 'text', 'best', 'wait', 'one', 'by', 'at'])
+              && d().get('one', true) == true
               && speakerOk() && rolled(d().total)
               && get(roomPath()).data.state.check == null
               && get(roomPath()).data.state.duel[d().who] == null
