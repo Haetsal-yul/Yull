@@ -1,5 +1,5 @@
 rules_version = '2';
-// 역극 테이블 · Firestore 접근 규칙 (4-20: 계정, 초대 코드, 캐릭터, 시나리오, 방, 도배 방지)
+// 역극 테이블 · Firestore 접근 규칙 (4-21: 계정, 초대 코드, 캐릭터, 시나리오, 방, 도배 방지)
 // Firebase 콘솔 → Firestore Database → 규칙 탭에 전체를 붙여넣고 게시.
 service cloud.firestore {
   match /databases/{db}/documents {
@@ -193,8 +193,37 @@ service cloud.firestore {
           ? !('band' in c)
           : (c.band is int && c.band >= 0 && c.band < g.bd.size() && c.total >= g.bd[c.band].a && c.total <= g.bd[c.band].z);
       }
+      // 아이템: {아이템 id: {h: 'C'(공용)|'A'|'B', n: 개수}} 최대 40 · used = 아이템으로 장면이 바뀐 거래에서 쓴 아이템
+      function itemsOf(s) { return s.get('items', {}); }
+      function usedOf(s) { return s.get('used', null); }
+      function canHold(x, me) { return x.h == 'C' || x.h == me; }
+      // 머무는 동안 아이템 하나만 바뀜: 건네기(주인만 바뀜) 또는 반응으로 하나 줄어듦
+      function itemStay(g, s0, s1, me, you) {
+        let a = itemsOf(s0);
+        let b = itemsOf(s1);
+        let k = b.diff(a).affectedKeys();
+        return k.size() == 1 && s1.diff(s0).affectedKeys().hasOnly(['items']) && itemStay1(g, a, b, k.toList()[0], me, you);
+      }
+      function itemStay1(g, a, b, it, me, you) {
+        return it in a && canHold(a[it], me) && (
+          // 건네기: 공용 ↔ 내 것 ↔ 상대, 개수 그대로
+          (it in b && b[it].keys().hasOnly(['h', 'n']) && b[it].n == a[it].n && b[it].h != a[it].h
+            && (b[it].h == 'C' || b[it].h == me || b[it].h == you))
+          ||
+          // 이 장면의 반응이 '쓰면 줄어듦'이면 하나 줄이기 (1개였으면 사라짐)
+          ('re' in g && it in g.re && g.re[it].e == 1
+            && ((it in b && b[it].h == a[it].h && b[it].n == a[it].n - 1) || (!(it in b) && a[it].n == 1)))
+        );
+      }
+      // 아이템으로 장면 이동: 지금 장면의 반응에 이어지는 곳이 있고, 그 아이템을 내가 쓸 수 있을 때
+      function useOk(g, s0, s1, me) {
+        return 're' in g && usedOf(s1) in g.re && g.re[usedOf(s1)].to.size() > 0
+          && usedOf(s1) in itemsOf(s0) && canHold(itemsOf(s0)[usedOf(s1)], me);
+      }
       function stateShape(s) {
-        return s.keys().hasOnly(['scene', 'ready', 'check', 'ended', 'clues', 'pick', 'duel', 'roles', 'cast', 'pos', 'tries', 'vars', 'alt'])
+        return s.keys().hasOnly(['scene', 'ready', 'check', 'ended', 'clues', 'pick', 'duel', 'roles', 'cast', 'pos', 'tries', 'vars', 'alt', 'items', 'used'])
+          && itemsOf(s) is map && itemsOf(s).size() <= 40
+          && (usedOf(s) == null || (usedOf(s) is string && usedOf(s).size() <= 20))
           && (altOf(s) == null || altOf(s) == 'A' || altOf(s) == 'B')
           && varsOf(s) is map && varsOf(s).size() <= 20
           && posShape(s)
@@ -205,13 +234,16 @@ service cloud.firestore {
           && s.ready.keys().hasOnly(['A', 'B']) && s.pick.keys().hasOnly(['A', 'B']) && s.duel.keys().hasOnly(['A', 'B']);
       }
       function stays(s0, s1) {
-        return s1.scene == s0.scene && s1.ended == false && s1.clues == s0.clues && varsOf(s1) == varsOf(s0);
+        return s1.scene == s0.scene && s1.ended == false && s1.clues == s0.clues && varsOf(s1) == varsOf(s0) && usedOf(s1) == usedOf(s0);
       }
       function okRole(v) { return v == 0 || v == 1; }
       function rolled(v) { return v is int && v >= 1 && v <= 20; }
       // 머무는 동안 바뀌는 것
       function stayOk(g, s0, s1, me, you) {
         return stays(s0, s1) && (
+          // 아이템만: 건네기 · 반응으로 하나 줄이기
+          itemStay(g, s0, s1, me, you)
+          ||
           // 0) 시작 관문: 내 역할(상대와 다르게)·내 포지션 선택만 바꾸기 · 바꾸면 둘 다 확정이 풀림
           (g.k == 'r' && s1.ready == {'A': false, 'B': false} && s1.check == s0.check && s1.duel == s0.duel
             && castOf(s1) == castOf(s0) && posOf(s1) == posOf(s0)
@@ -323,14 +355,18 @@ service cloud.firestore {
               : posOf(s1) == null)
           : (posOf(s0) == null ? posOf(s1) == null : (posOf(s1) != null && posOf(s1).r == posOf(s0).r));
       }
+      function moveTargets(g, s0, s1, you) {
+        return usedOf(s1) == null ? targets(g, s0, you) : g.re[usedOf(s1)].to;
+      }
       function moveOk(r, g, s0, s1, me, you) {
-        return canMove(g, s0, me, you) && s1.clues.hasAll(s0.clues) && rolesMove(g, s0, s1, me, you) && posMove(g, s0, s1, you) && (
-          (s1.ended == false && s1.scene != '' && s1.scene in targets(g, s0, you) && s1.scene in r.graph
+        return (usedOf(s1) == null ? canMove(g, s0, me, you) : useOk(g, s0, s1, me))
+          && s1.clues.hasAll(s0.clues) && rolesMove(g, s0, s1, me, you) && posMove(g, s0, s1, you) && (
+          (s1.ended == false && s1.scene != '' && s1.scene in moveTargets(g, s0, s1, you) && s1.scene in r.graph
             && s1.ready == {'A': false, 'B': false} && s1.check == null
             && s1.pick == {'A': null, 'B': null} && s1.duel == {'A': null, 'B': null}
             && castOk(r.graph, s1) && triesOf(s1) == 0)
           ||
-          (s1.ended == true && '' in targets(g, s0, you) && s1.scene == s0.scene
+          (s1.ended == true && '' in moveTargets(g, s0, s1, you) && s1.scene == s0.scene
             && s1.ready == {'A': false, 'B': false})
         );
       }
@@ -344,7 +380,8 @@ service cloud.firestore {
         return s0.ended == false && r.players.B != null && (me == 'A' || me == 'B') && stateShape(s1)
           && (altOf(s1) == altOf(s0)
               || (g.k == 'c' && chkW(g) == 5 && s0.check == null && s1.check != null && altOf(s1) == me))
-          && (stayOk(g, s0, s1, me, you) || moveOk(r, g, s0, s1, me, you));
+          && (stayOk(g, s0, s1, me, you) || moveOk(r, g, s0, s1, me, you))
+          && (itemsOf(s1) == itemsOf(s0) || s1.scene != s0.scene || s1.ended == true || itemStay(g, s0, s1, me, you));
       }
 
       allow get: if isMember()
@@ -569,6 +606,31 @@ service cloud.firestore {
               && after().state.get('pos', null) != null
               && (get(roomPath()).data.state.scene != after().state.scene
                   || (after().state.ended == true && get(roomPath()).data.state.ended == false)))
+            ||
+            // 아이템 얻음·잃음: 장면이 바뀌는 거래 안에서만 (노드가 지나가며 생김)
+            (d().t == 'item'
+              && d().keys().hasOnly(['t', 'id', 'it', 'name', 'icon', 'n', 'total', 'to', 'why', 'text', 'by', 'at'])
+              && fits(d().it, 20) && fits(d().name, 12) && fits(d().icon, 12) && d().n is int && d().total is int
+              && d().to in ['C', 'A', 'B'] && d().why in ['get', 'lose'] && fits(d().get('text', ''), 300)
+              && (!exists(roomPath())
+                  || get(roomPath()).data.state.scene != after().state.scene
+                  || (after().state.ended == true && get(roomPath()).data.state.ended == false)))
+            ||
+            // 아이템 쓰기: 쓴 사람만 · 맞지 않는 곳(miss)·글만 반응은 기록만, 줄어듦·이동은 같은 거래 안에서
+            (d().t == 'use'
+              && d().keys().hasOnly(['t', 'id', 'it', 'name', 'icon', 'who', 'pname', 'text', 'miss', 'hit', 'go', 'left', 'by', 'at'])
+              && d().who == roleIn(get(roomPath()).data)
+              && fits(d().it, 20) && fits(d().name, 12) && fits(d().icon, 12) && fits(d().get('pname', ''), 30)
+              && fits(d().get('text', ''), 2000) && fits(d().get('miss', ''), 120)
+              && d().it in itemsOf(get(roomPath()).data.state) && canHold(itemsOf(get(roomPath()).data.state)[d().it], d().who))
+            ||
+            // 건네기: 같은 거래 안에서 주인이 그렇게 바뀌어야 함
+            (d().t == 'give'
+              && d().keys().hasOnly(['t', 'id', 'it', 'name', 'icon', 'from', 'to', 'who', 'by', 'at'])
+              && d().who == roleIn(get(roomPath()).data)
+              && fits(d().name, 12) && fits(d().icon, 12) && d().from in ['C', 'A', 'B'] && d().to in ['C', 'A', 'B']
+              && d().it in itemsOf(after().state) && itemsOf(after().state)[d().it].h == d().to
+              && d().it in itemsOf(get(roomPath()).data.state) && itemsOf(get(roomPath()).data.state)[d().it].h == d().from)
             ||
             // 소품: 장면이 바뀌는 거래 안에서만 (방을 만들 때 포함) · 한쪽만 보는 소품은 역할이 정해진 방에서만
             (d().t == 'prop'

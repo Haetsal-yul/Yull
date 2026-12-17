@@ -21,6 +21,11 @@
    - ifv:    v(변수 id), cases:[{op('ge'|'le'|'eq'|'rng'|'on'|'off'), a, b, next}] (1~5), els(그 밖)
    check 노드: bands?:[{z(구간 끝 숫자), label, text, next}] (2~5 · 있으면 성공/실패 대신 구간 · 1부터 이어지고 마지막은 20)
               who('both' 둘 다 · 높은 값 | 'first' 먼저 굴린 한 명 | 'r0'·'r1' 그 역할만 | 'coin' 도착할 때 동전 | 'alt' 번갈아)
+   - item:   ops:[{it(아이템 id), op('give'|'take'), to('C' 공용|0|1 역할), n}] (1~6줄), next
+   - ifit:   it, where('any'|'C'|0|1), n(이 개수 이상), yes, no
+   멈춤 노드(장면·판정·선택·잠긴 문·미션): react:[{it, text, eat(쓰면 하나 줄어듦), next(비우면 글만)}] (최대 6 · 출구 rx0…)
+   선택지 opts[i].need: 아이템 id (둘 중 누구든 가지고 있을 때만 보임) / 잠긴 문 mode 'item': lit(여는 아이템), leat
+   시나리오 설정: items:[{id, name, icon, desc, use(기본 사용 문구), start('none'|'C'|0|1), n, give}] (최대 30) · itemMiss(맞지 않는 곳 문구)
    시나리오 설정: vars:[{id, name, kind('num'|'flag'), init}] (최대 20 · 글에 {이름}을 쓰면 그 순간의 값)
               roles:[역할 1 이름, 역할 2 이름] (없으면 역할 분담 없음)
               pos:{rev:bool} (있으면 포지션(공수) 사용 · rev = 리버시블 허용) · 글에 [공]·[수] · flip 노드 = 포지션 뒤집기
@@ -28,12 +33,12 @@
    - start: next · end: name(엔딩 이름) · memo: text                          */
 (function () {
   'use strict';
-  const TYPES = ['start', 'scene', 'check', 'choice', 'mission', 'clue', 'clueIf', 'random', 'secret', 'system', 'narr', 'notice', 'tap', 'wait', 'flip', 'lock', 'setv', 'ifv', 'prop', 'end', 'memo'];
-  const COLOR = { start: 'var(--p2)', scene: 'var(--p1)', check: 'var(--p0)', choice: 'var(--p5)', mission: 'var(--p4)', clue: 'var(--p4)', clueIf: 'var(--p4)', random: 'var(--p3)', secret: 'var(--p2)', system: 'var(--p4)', narr: 'var(--ink)', tap: 'var(--hot)', wait: 'var(--mute)', flip: 'var(--p2)', notice: 'var(--p4)', lock: 'var(--p5)', setv: 'var(--p1)', ifv: 'var(--p1)', prop: 'var(--p3)', end: 'var(--p3)', memo: 'var(--mute)' };
-  const WIDTH = { start: 120, scene: 200, check: 210, choice: 220, mission: 210, clue: 180, clueIf: 190, random: 170, secret: 200, system: 210, narr: 200, tap: 160, wait: 150, flip: 160, notice: 220, lock: 230, setv: 190, ifv: 200, prop: 210, end: 180, memo: 210 };
+  const TYPES = ['start', 'scene', 'check', 'choice', 'mission', 'clue', 'clueIf', 'random', 'secret', 'system', 'narr', 'notice', 'tap', 'wait', 'flip', 'lock', 'setv', 'ifv', 'prop', 'item', 'ifit', 'end', 'memo'];
+  const COLOR = { start: 'var(--p2)', scene: 'var(--p1)', check: 'var(--p0)', choice: 'var(--p5)', mission: 'var(--p4)', clue: 'var(--p4)', clueIf: 'var(--p4)', random: 'var(--p3)', secret: 'var(--p2)', system: 'var(--p4)', narr: 'var(--ink)', tap: 'var(--hot)', wait: 'var(--mute)', flip: 'var(--p2)', notice: 'var(--p4)', lock: 'var(--p5)', setv: 'var(--p1)', ifv: 'var(--p1)', prop: 'var(--p3)', item: 'var(--p4)', ifit: 'var(--p4)', end: 'var(--p3)', memo: 'var(--mute)' };
+  const WIDTH = { start: 120, scene: 200, check: 210, choice: 220, mission: 210, clue: 180, clueIf: 190, random: 170, secret: 200, system: 210, narr: 200, tap: 160, wait: 150, flip: 160, notice: 220, lock: 230, setv: 190, ifv: 200, prop: 210, item: 200, ifit: 200, end: 180, memo: 210 };
   const FUTURE = [];
   const nid = () => 'n' + Math.random().toString(36).slice(2, 9);
-  const STOP = new Set(['scene', 'check', 'choice', 'mission', 'lock']), PASS = new Set(['clue', 'clueIf', 'random', 'secret', 'system', 'narr', 'notice', 'tap', 'wait', 'flip', 'setv', 'ifv', 'prop']);
+  const STOP = new Set(['scene', 'check', 'choice', 'mission', 'lock']), PASS = new Set(['clue', 'clueIf', 'random', 'secret', 'system', 'narr', 'notice', 'tap', 'wait', 'flip', 'setv', 'ifv', 'prop', 'item', 'ifit']);
   const isStop = n => !!n && STOP.has(n.t);
   const hasIn = n => !!n && n.t !== 'start' && n.t !== 'memo';
   const isScene = isStop;
@@ -175,6 +180,27 @@
   }
   const NUM_OPS = ['add', 'sub', 'set'], FLAG_OPS = ['on', 'off', 'tog'], NUM_IF = ['le', 'ge', 'eq', 'rng'], FLAG_IF = ['on', 'off'];
   const newVid = () => 'v' + Math.random().toString(36).slice(2, 8);
+  /* 아이템: 시나리오 목록 · 방 상태 items {id: {h('C'|'A'|'B'), n}} (주인 하나 + 개수) */
+  const IMAX = 30, clampN = x => Math.max(1, Math.min(99, Math.round(Number(x)) || 1));
+  function itemDefs(d) {
+    const out = [], seen = new Set();
+    (Array.isArray(d && d.items) ? d.items : []).slice(0, IMAX).forEach(v => {
+      if (!v || typeof v.id !== 'string' || !/^i[a-z0-9]{1,12}$/.test(v.id) || seen.has(v.id)) return; seen.add(v.id);
+      out.push({ id: v.id, name: String(v.name || '').trim().slice(0, 12), icon: okIcon(v.icon) || 'none', desc: String(v.desc || '').slice(0, 300), use: String(v.use || '').slice(0, 1000),
+        start: v.start === 'C' || v.start === 0 || v.start === 1 ? v.start : 'none', n: clampN(v.n), give: v.give !== false });
+    });
+    return out;
+  }
+  const itemMiss = d => (d && typeof d.itemMiss === 'string' ? d.itemMiss : null);
+  /* 방이 시작될 때 처음 위치 (역할 시작은 역할이 정해진 뒤) */
+  function itemStart(defs, roles) {
+    const o = {}; (defs || []).forEach(x => { const h = x.start === 'C' ? 'C' : (x.start === 0 || x.start === 1) && roles && roles.A != null && roles.B != null ? (roles.A === x.start ? 'A' : 'B') : null; if (h) o[x.id] = { h, n: x.n }; }); return o;
+  }
+  const slotOfRole = (roles, r) => (roles && roles.A != null && roles.B != null ? (roles.A === r ? 'A' : roles.B === r ? 'B' : null) : null);
+  function itemHas(items, it, where, roles, n) {
+    const x = items && items[it]; if (!x || x.n < (n || 1)) return false;
+    if (where === 'C') return x.h === 'C'; if (where === 0 || where === 1) return x.h === slotOfRole(roles, where); return true;
+  }
   /* 판정 구간: 끝 숫자만 저장 · 시작은 앞 구간 끝 + 1 · 마지막은 늘 20 */
   const hasBands = n => !!n && n.t === 'check' && Array.isArray(n.bands) && n.bands.length >= 2;
   function bandRanges(n) {
@@ -257,9 +283,12 @@
   const sysPages = n => (Array.isArray(n.pages) && n.pages.length ? n.pages : [{ title: n.title || '', body: n.body || '' }]);
 
   /* 노드의 출구(연결점) */
-  function outKeys(n) {
+  const rxKeys = n => (STOP.has(n.t) && Array.isArray(n.react) ? n.react.slice(0, 6).map((_, i) => 'rx' + i) : []);
+  function outKeys(n) { const b = outKeys0(n); return STOP.has(n.t) ? [...b, ...rxKeys(n)] : b; }
+  function outKeys0(n) {
     switch (n.t) {
-      case 'start': case 'scene': case 'mission': case 'clue': case 'secret': case 'notice': case 'system': case 'narr': case 'tap': case 'wait': case 'flip': case 'setv': case 'prop': return ['next'];
+      case 'start': case 'scene': case 'mission': case 'clue': case 'secret': case 'notice': case 'system': case 'narr': case 'tap': case 'wait': case 'flip': case 'setv': case 'prop': case 'item': return ['next'];
+      case 'ifit': return ['yes', 'no'];
       case 'ifv': return [...(n.cases || []).map((_, i) => 'cs' + i), 'els'];
       case 'check': return hasBands(n) ? n.bands.slice(0, 5).map((_, i) => 'bd' + i) : ['okNext', 'noNext'];
       case 'lock': return Number(n.failAt) > 0 ? ['okNext', 'noNext'] : ['okNext'];
@@ -274,6 +303,7 @@
     if (n.t === 'random' && k.startsWith('rnd')) return (n.outs || [])[+k.slice(3)] || '';
     if (n.t === 'ifv' && k.startsWith('cs')) return ((n.cases || [])[+k.slice(2)] || {}).next || '';
     if (n.t === 'check' && k.startsWith('bd')) return ((n.bands || [])[+k.slice(2)] || {}).next || '';
+    if (k.startsWith('rx')) return ((n.react || [])[+k.slice(2)] || {}).next || '';
     return n[k] || '';
   }
   function setOut(n, k, v) {
@@ -281,6 +311,7 @@
     if (n.t === 'random' && k.startsWith('rnd')) { if (n.outs) n.outs[+k.slice(3)] = v || ''; return; }
     if (n.t === 'ifv' && k.startsWith('cs')) { const o = (n.cases || [])[+k.slice(2)]; if (o) o.next = v || ''; return; }
     if (n.t === 'check' && k.startsWith('bd')) { const o = (n.bands || [])[+k.slice(2)]; if (o) o.next = v || ''; return; }
+    if (k.startsWith('rx')) { const o = (n.react || [])[+k.slice(2)]; if (o) o.next = v || ''; return; }
     n[k] = v || '';
   }
 
@@ -317,7 +348,8 @@
   function walk(N, ptr, clues, rnd, V) {
     const have = new Set(clues || []), gained = [], secrets = [], events = [];
     const defs = (V && V.defs) || [], vals = varVals(defs, V && V.vals), fv = s => fillVars(s, defs, vals), dOf = id => defs.find(x => x.id === id);
-    const R = o => ({ ...o, gained, secrets, events, clues: [...have], vars: { ...vals } });
+    const items = JSON.parse(JSON.stringify((V && V.items) || {})), idefs = (V && V.idefs) || [], iOf = x => idefs.find(d => d.id === x), roles = V && V.roles;
+    const R = o => ({ ...o, gained, secrets, events, clues: [...have], vars: { ...vals }, items });
     rnd = rnd || Math.random;
     let id = ptr;
     for (let i = 0; i < 80; i++) {
@@ -326,6 +358,14 @@
       if (n.t === 'end') { const ei = endInfo(n); return R({ end: true, endName: (n.name || '').trim(), endInfo: ei ? { ...ei, body: fv(ei.body) } : ei }); }
       if (STOP.has(n.t)) return R({ end: false, stop: id });
       if (n.t === 'setv') { (n.ops || []).slice(0, 6).forEach(o => varApply(o, dOf(o && o.v), vals)); id = n.next; continue; }
+      if (n.t === 'item') {
+        (n.ops || []).slice(0, 6).forEach(o => { const d = o && iOf(o.it); if (!d) return; const k = Math.max(0, Math.min(99, Math.round(Number(o.n)) || 0)), cur = items[d.id];
+          if (o.op === 'take') { if (!cur) return; const left = k === 0 ? 0 : Math.max(0, cur.n - k); events.push({ k: 'item', it: d.id, name: d.name, icon: d.icon, n: cur.n - left, total: left, to: cur.h, why: 'lose' }); if (left) cur.n = left; else delete items[d.id]; return; }
+          const h = o.to === 0 || o.to === 1 ? slotOfRole(roles, o.to) || 'C' : 'C', add = Math.max(1, k || 1), tot = Math.min(99, (cur ? cur.n : 0) + add);
+          items[d.id] = { h, n: tot }; events.push({ k: 'item', it: d.id, name: d.name, icon: d.icon, n: add, total: tot, to: h, why: 'get', text: fv(d.desc || '') }); });
+        id = n.next; continue;
+      }
+      if (n.t === 'ifit') { id = itemHas(items, n.it, n.where === 'C' || n.where === 0 || n.where === 1 ? n.where : 'any', roles, clampN(n.n)) ? n.yes : n.no; continue; }
       if (n.t === 'ifv') { const d = dOf(n.v), hit = d ? (n.cases || []).find(c => varTest(c, d, vals[d.id])) : null; id = hit ? hit.next : n.els; continue; }
       if (n.t === 'prop') { const pd = propData(n, fv); events.push({ k: 'prop', kind: pd.kind, f: pd.f, label: (n.label || '').trim().slice(0, 30), role: n.to === 0 || n.to === 1 ? n.to : null }); id = n.next; continue; }
       if (n.t === 'narr') { const tx = fv((n.text || '').trim()); if (tx) events.push({ k: 'narr', text: tx }); id = n.next; continue; }
@@ -352,6 +392,7 @@
       else if (n.t === 'check') { const w = { both: 0, first: 1, r0: 2, r1: 3, coin: 4, alt: 5 }[s.check.who] || 0; g[s.id] = s.check.bands ? { k: 'c', c: 1, ok: [], no: [], bd: s.check.bands.map(b => ({ a: b.a, z: b.z, to: reach(N, b.next) })), ...(w ? { w } : {}) } : { k: 'c', c: s.check.target, ok: reach(N, n.okNext), no: reach(N, n.noNext), ...(w ? { w } : {}) }; }
       else if (n.t === 'lock') { const f = Math.max(0, Math.round(Number(n.failAt)) || 0); g[s.id] = { k: 'k', c: 0, ok: reach(N, n.okNext), no: f ? reach(N, n.noNext) : [], f }; }
       else { const opt = {}; (n.opts || []).forEach((o, i) => { opt[String(i)] = reach(N, o.next); }); g[s.id] = { k: 'q', c: 0, n: (n.opts || []).length, opt }; }
+      if (s.react && s.react.length) { const re = {}; s.react.forEach(r => { if (!re[r.it]) re[r.it] = { e: r.eat ? 1 : 0, to: r.next ? reach(N, r.next) : [] }; }); g[s.id].re = re; }
     });
     return g;
   }
@@ -368,6 +409,13 @@
     const POS_TOK = /\[\s*(공|수)(\s*이름)?\s*\]/;
     const usesPos = n => Object.keys(n).some(k => { const v = n[k]; return typeof v === 'string' ? POS_TOK.test(v) : Array.isArray(v) ? v.some(x => typeof x === 'string' ? POS_TOK.test(x) : x && typeof x === 'object' && Object.values(x).some(y => typeof y === 'string' && POS_TOK.test(y))) : false; });
     const vars = varDefs(d), vOf = vid => vars.find(x => x.id === vid);
+    const items = itemDefs(d), iOf = x => items.find(y => y.id === x);
+    items.forEach((v, i) => { if (!v.name) add('', t('ed_e_item_name', { 번호: i + 1 }), true); else if (items.findIndex(x => x.name === v.name) !== i) add('', t('ed_e_item_same', { 이름: v.name }), true);
+      if ((v.start === 0 || v.start === 1) && !roles.length) add('', t('ed_e_item_role', { 이름: v.name || '?' }), true); });
+    /* 멈춤 노드의 아이템 반응 */
+    const reactsOf = (id, n) => { const out = []; (Array.isArray(n.react) ? n.react.slice(0, 6) : []).forEach((r, i) => { if (!r || !iOf(r.it)) { add(id, t('ed_e_item_pick'), true); return; } if (out.some(x => x.it === r.it)) add(id, t('ed_w_react_dup', { 이름: iOf(r.it).name }), false); out.push({ it: r.it, text: r.text || '', eat: !!r.eat, next: linked(n, 'rx' + i) }); });
+      if (n.t === 'lock' && n.mode === 'item') { if (iOf(n.lit)) out.unshift({ it: n.lit, text: n.ltext || '', eat: !!n.leat, next: linked(n, 'okNext'), lock: true }); }
+      return out; };
     VAR_ON = t('var_on'); VAR_OFF = t('var_off');
     vars.forEach((v, i) => { if (!v.name) add('', t('ed_e_var_name', { 번호: i + 1 }), true); else if (vars.findIndex(x => x.name === v.name) !== i) add('', t('ed_e_var_same', { 이름: v.name }), true); });
     /* 글에 쓴 {이름} 중 변수 목록에 없는 것 (오타 잡기) */
@@ -378,6 +426,18 @@
       const n = N[id];
       if (n.t === 'end') ends[id] = (n.name || '').trim();
       if (n.t !== 'memo') { const bt = unknownTok(n); if (bt.length) add(id, t('ed_w_var_tok', { 이름: bt.slice(0, 3).map(x => '{' + x + '}').join(' ') }), false); }
+      if (n.t === 'item') {
+        const ops = n.ops || [];
+        if (!ops.length) add(id, t('ed_e_setv_empty'), true);
+        else if (ops.some(o => !iOf(o && o.it))) add(id, t('ed_e_item_pick'), true);
+        if (ops.some(o => o && o.op !== 'take' && (o.to === 0 || o.to === 1)) && !roles.length) add(id, t('ed_e_item_role', { 이름: t('ed_t_item') }), true);
+        if (!linked(n, 'next')) add(id, t('ed_w_pass_open', { 노드: t('ed_t_item') }), false);
+      }
+      if (n.t === 'ifit') {
+        if (!iOf(n.it)) add(id, t('ed_e_item_pick'), true);
+        if ((n.where === 0 || n.where === 1) && !roles.length) add(id, t('ed_e_item_role', { 이름: t('ed_t_ifit') }), true);
+        if (!linked(n, 'yes') || !linked(n, 'no')) add(id, t('ed_w_pass_open', { 노드: t('ed_t_ifit') }), false);
+      }
       if (n.t === 'prop') {
         const k = okKind(n.pkind);
         if (PROP_MAIN[k].every(key => !String(n[key] || '').trim())) add(id, t('ed_e_prop_empty'), true);
@@ -418,8 +478,9 @@
       }
       else if (!(n.goal || '').trim()) add(id, t('ed_e_goal', { 장면: nm(n) }), true);
       if (n.t === 'lock') {
-        const mode = ['text', 'dial', 'order'].includes(n.mode) ? n.mode : 'text';
-        if (!Array.isArray(n.ah) || !n.ah.length) add(id, t('ed_e_lock_ans', { 장면: nm(n) }), true);
+        const mode = ['text', 'dial', 'order', 'item'].includes(n.mode) ? n.mode : 'text';
+        if (mode === 'item') { if (!iOf(n.lit)) add(id, t('ed_e_lock_item', { 장면: nm(n) }), true); }
+        else if (!Array.isArray(n.ah) || !n.ah.length) add(id, t('ed_e_lock_ans', { 장면: nm(n) }), true);
         if (mode === 'dial' && lockSyms(n).length < 2) add(id, t('ed_e_lock_syms', { 장면: nm(n) }), true);
         const op = (n.op || []).map(x => String(x || '').trim());
         if (mode === 'order' && (op.length < 2 || op.some(x => !x) || new Set(op).size !== op.length)) add(id, t('ed_e_lock_pieces', { 장면: nm(n) }), true);
@@ -427,7 +488,8 @@
         if (ha && !(n.hint || '').trim()) add(id, t('ed_e_lock_hint', { 장면: nm(n) }), true);
         if (!linked(n, 'okNext') || (fa && !linked(n, 'noNext'))) add(id, t('ed_w_open', { 장면: nm(n) }), false);
         scenes.push({ id, kind: 'lock', name, goal: n.goal || '', next: '', check: null, ok: { text: '', next: linked(n, 'okNext') }, no: fa ? { text: '', next: linked(n, 'noNext') } : null,
-          lock: { mode, ah: Array.isArray(n.ah) ? n.ah.slice(0, 10) : [], wheels: lockWheels(n), syms: lockSyms(n), pieces: op.slice(0, 8), hintAt: ha, hint: n.hint || '', failAt: fa, clue1: n.clue1 || '', clue2: n.clue2 || '' } });
+          react: reactsOf(id, n),
+          lock: { mode, ...(mode === 'item' ? { lit: n.lit || '' } : {}), ah: mode === 'item' ? [] : Array.isArray(n.ah) ? n.ah.slice(0, 10) : [], wheels: lockWheels(n), syms: lockSyms(n), pieces: op.slice(0, 8), hintAt: ha, hint: n.hint || '', failAt: fa, clue1: n.clue1 || '', clue2: n.clue2 || '' } });
       } else if (n.t === 'check') {
         const bd = hasBands(n), tg = bd ? 1 : Number(n.target);
         if (!bd && !(Number.isInteger(tg) && tg >= 1 && tg <= 20)) add(id, t('ed_e_target', { 장면: nm(n) }), true);
@@ -435,16 +497,18 @@
         else if (!linked(n, 'okNext') || !linked(n, 'noNext')) add(id, t('ed_w_open', { 장면: nm(n) }), false);
         let who = okWho(n.who);
         if ((who === 'r0' || who === 'r1') && roles.length !== 2) { add(id, t('ed_w_who_roles', { 장면: nm(n) }), false); who = 'first'; }
-        scenes.push({ id, kind: 'check', name, goal: n.goal || '', next: '', check: { target: tg, who, ...(bd ? { bands: bandRanges(n).map((b, i) => ({ ...b, next: linked(n, 'bd' + i) })) } : {}) }, ok: { text: n.okText || '', next: linked(n, 'okNext') }, no: { text: n.noText || '', next: linked(n, 'noNext') } });
+        scenes.push({ id, kind: 'check', react: reactsOf(id, n), name, goal: n.goal || '', next: '', check: { target: tg, who, ...(bd ? { bands: bandRanges(n).map((b, i) => ({ ...b, next: linked(n, 'bd' + i) })) } : {}) }, ok: { text: n.okText || '', next: linked(n, 'okNext') }, no: { text: n.noText || '', next: linked(n, 'noNext') } });
       } else if (n.t === 'choice') {
         const o = n.opts || [];
         if (o.length < 2 || o.length > 4) add(id, t('ed_e_opts', { 장면: nm(n) }), true);
         if (o.some(x => !(x.label || '').trim())) add(id, t('ed_e_optlabel', { 장면: nm(n) }), true);
         if (o.some((x, i) => !linked(n, 'opt' + i))) add(id, t('ed_w_open', { 장면: nm(n) }), false);
-        scenes.push({ id, kind: 'choice', name, goal: n.goal || '', next: '', check: null, ok: null, no: null, opts: o.map((x, i) => ({ label: (x.label || '').trim(), next: linked(n, 'opt' + i) })) });
+        if (o.some(x => x && x.need && !iOf(x.need))) add(id, t('ed_e_item_pick'), true);
+        if (o.length && o.every(x => x && x.need)) add(id, t('ed_w_need_all', { 장면: nm(n) }), false);
+        scenes.push({ id, kind: 'choice', react: reactsOf(id, n), name, goal: n.goal || '', next: '', check: null, ok: null, no: null, opts: o.map((x, i) => ({ label: (x.label || '').trim(), next: linked(n, 'opt' + i), ...(x && x.need && iOf(x.need) ? { need: x.need } : {}) })) });
       } else {
         if (!linked(n, 'next')) add(id, t('ed_w_open', { 장면: nm(n) }), false);
-        scenes.push({ id, kind: n.t === 'mission' ? 'mission' : 'scene', name, goal: n.goal || '', story: n.t === 'scene' ? (n.story || '') : '', look: n.t === 'scene' ? okLook(n.look) : '', body: n.t === 'mission' ? (n.body || '') : '', parts: n.t === 'mission' && Array.isArray(n.parts) ? n.parts.map(x => String(x || '').trim()) : null, next: linked(n, 'next'), check: null, ok: null, no: null });
+        scenes.push({ id, kind: n.t === 'mission' ? 'mission' : 'scene', react: reactsOf(id, n), name, goal: n.goal || '', story: n.t === 'scene' ? (n.story || '') : '', look: n.t === 'scene' ? okLook(n.look) : '', body: n.t === 'mission' ? (n.body || '') : '', parts: n.t === 'mission' && Array.isArray(n.parts) ? n.parts.map(x => String(x || '').trim()) : null, next: linked(n, 'next'), check: null, ok: null, no: null });
       }
     });
     const starts = ids.filter(id => N[id].t === 'start');
@@ -474,7 +538,7 @@
       while (q.length) { const id = q.shift(), n = N[id]; if (!n || seen.has(id)) continue; seen.add(id); outKeys(n).forEach(k => q.push(getOut(n, k))); }
       ids.forEach(id => { const n = N[id]; if ((isStop(n) || PASS.has(n.t)) && !seen.has(id)) add(id, t('ed_w_unreach', { 장면: isStop(n) ? nm(n) : t('ed_t_' + n.t) }), false); });
     }
-    return { title: ((d && d.title) || '').trim() || t('untitled'), roles, pos, vars, nodes: N, scenes, first, startPtr, ends, errors: errList.map(e => e.msg), errList, warnList, issues };
+    return { title: ((d && d.title) || '').trim() || t('untitled'), roles, pos, vars, items, itemMiss: itemMiss(d) ?? t('item_miss_default'), nodes: N, scenes, first, startPtr, ends, errors: errList.map(e => e.msg), errList, warnList, issues };
   }
 
   /* 자동 배치: 시작에서 몇 걸음 떨어졌는지로 열을 정함 */
@@ -606,7 +670,7 @@
 .ed-ins .pgbox .acts button{min-height:26px;width:28px;padding:0}
 .ed-ins .optrow input{flex:1;font-size:14px}
 .ed-ins .optrow button{min-height:30px;width:30px;padding:0;flex:none}
-.ed-ins .vro select{flex:1 1 0;min-width:0;width:auto}.ed-ins .vro input:not(.num){flex:1.4 1 0;min-width:0;width:auto}.ed-ins .vro input.num{flex:0 0 64px;width:64px;min-width:0}
+.ed-ins .vro select{flex:1 1 0;min-width:0;width:auto}.ed-ins .iop{flex-wrap:wrap}.ed-ins .iop>select:first-child{flex:1 1 100%}.ed-ins .vro input:not(.num){flex:1.4 1 0;min-width:0;width:auto}.ed-ins .vro input.num{flex:0 0 64px;width:64px;min-width:0}
 .ed-ins .line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--ink)}
 .ed-ins .mute{color:var(--mute);font-size:12px;line-height:1.6}
 .ed-ins .iss{display:grid;gap:6px}
@@ -671,8 +735,9 @@ ${RICH_CSS}
     let hist = [], fut = [], fieldSnapped = false, delArm = false, draftT = null, quick = null, check = compile(data, t);
 
     /* -------- 상태 */
-    const json = () => JSON.stringify({ title: data.title, roles: data.roles || [], ...(data.pos ? { pos: data.pos } : {}), ...((data.vars || []).length ? { vars: data.vars } : {}), nodes: data.nodes });
-    const pack = () => ({ v: 1, title: data.title, ...((data.roles || []).length ? { roles: data.roles } : {}), ...(data.pos ? { pos: data.pos } : {}), ...((data.vars || []).length ? { vars: data.vars } : {}), nodes: data.nodes });
+    const extra = d => ({ ...((d.vars || []).length ? { vars: d.vars } : {}), ...((d.items || []).length ? { items: d.items } : {}), ...(typeof d.itemMiss === 'string' ? { itemMiss: d.itemMiss } : {}) });
+    const json = () => JSON.stringify({ title: data.title, roles: data.roles || [], ...(data.pos ? { pos: data.pos } : {}), ...extra(data), nodes: data.nodes });
+    const pack = () => ({ v: 1, title: data.title, ...((data.roles || []).length ? { roles: data.roles } : {}), ...(data.pos ? { pos: data.pos } : {}), ...extra(data), nodes: data.nodes });
     const dirty = () => json() !== saved;
     const N = () => data.nodes;
     function snap() { hist.push(JSON.stringify(data)); if (hist.length > 120) hist.shift(); fut = []; }
@@ -711,6 +776,8 @@ ${RICH_CSS}
       if (n.t === 'system') { const f = sysPages(n)[0]; return f.title ? t('ed_sys_head', { 제목: f.title }) : t('ed_t_system'); }
       if (n.t === 'clueIf' || n.t === 'random' || n.t === 'secret' || n.t === 'setv') return t('ed_t_' + n.t);
       if (n.t === 'prop') return t('ed_prop_head', { 모양: t('ed_prop_' + okKind(n.pkind)) });
+      if (n.t === 'item') return t('ed_t_item');
+      if (n.t === 'ifit') return n.it ? t('ed_ifit_head', { 아이템: iName(n.it) }) : t('ed_t_ifit');
       if (n.t === 'ifv') { const d = vDef(n.v); return d && d.name ? t('ed_ifv_head', { 변수: d.name }) : t('ed_t_ifv'); }
       if (n.t === 'mission') return n.name ? t('ed_mission_head', { 이름: n.name }) : t('ed_t_mission');
       return n.name || t('ed_t_' + n.t); };
@@ -720,6 +787,9 @@ ${RICH_CSS}
       ['ul', '•', 'ed_rt_ul'], ['ol', '1.', 'ed_rt_ol'], ['ct', '≡', 'ed_rt_ct'], ['hr', '―', 'ed_rt_hr'], ['|'], ['you', '상대', 'ed_rt_you'], ['me', '나', 'ed_rt_me'], ['gong', '공', 'ed_rt_gong'], ['su', '수', 'ed_rt_su']];
     const richField = (label, attrs, value, rows) => `<div class="rf"><span>${label}</span><div class="rtb" role="toolbar" aria-label="${tH('ed_rt_bar')}">${RT.map(b => b[0] === '|' ? '<span class="sep"></span>' : `<button type="button" data-rt="${b[0]}" title="${tH(b[2])}" aria-label="${tH(b[2])}">${b[1]}</button>`).join('')}</div><textarea data-rich ${attrs} rows="${rows || 4}">${esc(value || '')}</textarea><span class="ed-pvl">${tH('ed_rt_preview')}</span><div class="ed-pv rich" data-empty="${tH('ed_rt_empty')}">${rich(value, esc)}</div></div>`;
     const vList = () => varDefs(data), vDef = vid => vList().find(x => x.id === vid);
+    const iList = () => itemDefs(data), iDef = x => iList().find(y => y.id === x), iName = x => { const d = iDef(x); return d ? d.name || '?' : t('ed_item_none'); };
+    const isel = (attrs, cur, none) => `<select ${attrs}>${none ? `<option value="">${tH(none)}</option>` : ''}${iList().map(v => `<option value="${esc(v.id)}"${v.id === cur ? ' selected' : ''}>${esc(v.name || '?')}</option>`).join('')}${cur && !iDef(cur) ? `<option value="${esc(cur)}" selected>${tH('ed_item_gone')}</option>` : ''}</select>`;
+    const whereLabel = w => w === 'C' ? t('item_where_c') : w === 0 || w === 1 ? roleNames()[w] : t('item_where_any');
     const opLabel = (o, d) => d ? (d.kind === 'flag' ? t('ed_vop_' + o.op, { 변수: d.name || '?' }) : t('ed_vop_' + o.op, { 변수: d.name || '?', 값: clampV(o.n) })) : t('ed_var_none');
     const caseLabel = (c, d) => !d ? '?' : d.kind === 'flag' ? t('ed_vif_' + c.op) : c.op === 'rng' ? t('ed_vif_rng', { 가: Math.min(clampV(c.a), clampV(c.b)), 나: Math.max(clampV(c.a), clampV(c.b)) }) : t('ed_vif_' + c.op, { 값: clampV(c.a) });
     const elsLabel = (n, d) => d && d.kind === 'flag' && (n.cases || []).length === 1 ? t((n.cases[0].op === 'off' ? 'ed_vif_on' : 'ed_vif_off')) : t('ed_vif_els');
@@ -734,13 +804,15 @@ ${RICH_CSS}
       let head = `<div class="ed-h" style="background:linear-gradient(90deg, color-mix(in srgb, ${c} 22%, transparent), transparent)"><span class="ed-dot" style="background:${c}"></span><b>${esc(n.t === 'memo' ? t('ed_t_memo') : nameOf(id))}</b>${mark}</div>`;
       let body = '';
       if (n.t === 'scene') body = `<div class="ed-b">${(n.story || '').trim() ? esc(plain(n.story)) : esc(plain(n.goal))}</div>`;
-      else if (n.t === 'lock') { const md = ['text', 'dial', 'order'].includes(n.mode) ? n.mode : 'text'; body = `<div class="ed-b" style="-webkit-line-clamp:2">${tH('ed_lock_mode_' + md)}${Array.isArray(n.ah) && n.ah.length ? '' : ' · ' + tH('ed_lock_noans')}${n.goal ? ' · ' + esc(plain(n.goal)) : ''}</div>${row('okNext', tH('ed_lock_open'))}${Number(n.failAt) > 0 ? row('noNext', tH('fail'), 'var(--mute)') : ''}<div style="height:6px"></div>`; }
+      else if (n.t === 'lock') { const md = ['text', 'dial', 'order', 'item'].includes(n.mode) ? n.mode : 'text'; body = `<div class="ed-b" style="-webkit-line-clamp:2">${tH('ed_lock_mode_' + md)}${md === 'item' ? ' · ' + esc(iName(n.lit)) : Array.isArray(n.ah) && n.ah.length ? '' : ' · ' + tH('ed_lock_noans')}${n.goal ? ' · ' + esc(plain(n.goal)) : ''}</div>${row('okNext', tH('ed_lock_open'))}${Number(n.failAt) > 0 ? row('noNext', tH('fail'), 'var(--mute)') : ''}<div style="height:6px"></div>`; }
       else if (n.t === 'check') body = `<div class="ed-b" style="-webkit-line-clamp:2">${hasBands(n) ? tH('ed_check_band_line', { 수: bandRanges(n).length }) : tH('ed_check_line', { 목표: Number(n.target) || '?' })}${okWho(n.who) !== 'both' ? ' · ' + esc(whoLabel(n.who)) : ''}${n.goal ? ' · ' + esc(plain(n.goal)) : ''}</div>${hasBands(n) ? bandRanges(n).map((b, i) => row('bd' + i, esc(bandName(b)))).join('') : row('okNext', tH('success')) + row('noNext', tH('fail'), 'var(--mute)')}<div style="height:6px"></div>`;
       else if (n.t === 'choice') body = `<div class="ed-b" style="-webkit-line-clamp:2">${esc(plain(n.goal))}</div>${(n.opts || []).map((o, i) => row('opt' + i, esc(o.label || t('ed_opt_n', { 번호: i + 1 })))).join('')}<div style="height:6px"></div>`;
       else if (n.t === 'clue') body = `<div class="ed-b">${n.text ? esc(plain(n.text)) : tH('ed_clue_body')}</div>`;
       else if (n.t === 'clueIf') body = `<div class="ed-b" style="-webkit-line-clamp:2">${n.clue ? esc(clueLabel(N(), n.clue, t)) : tH('ed_clueif_pick')}</div>${row('yes', tH('ed_yes'))}${row('no', tH('ed_no'), 'var(--mute)')}<div style="height:6px"></div>`;
       else if (n.t === 'random') body = `<div class="ed-b">${tH('ed_random_body', { 수: (n.outs || []).length })}</div>${(n.outs || []).map((_, i) => row('rnd' + i, tH('ed_rnd_n', { 번호: i + 1 }))).join('')}<div style="height:6px"></div>`;
       else if (n.t === 'prop') { const k = okKind(n.pkind), rl = roleNames(), who = n.to === 0 || n.to === 1 ? rl[n.to] : t('ed_sys_both'), main = PROP_MAIN[k].map(key => String(n[key] || '').trim()).find(Boolean) || ''; body = `<div class="ed-b" style="-webkit-line-clamp:4"><span style="color:var(--ink)">${esc(who)}</span> · ${main ? esc(plain(main)) : tH('ed_prop_body')}</div>`; }
+      else if (n.t === 'item') body = `<div class="ed-b" style="-webkit-line-clamp:6">${(n.ops || []).length ? (n.ops || []).map(o => esc(o.op === 'take' ? t('ed_iop_take', { 아이템: iName(o.it), 개수: Math.round(Number(o.n)) > 0 ? '−' + Math.round(Number(o.n)) : t('ed_iop_all') }) : t('ed_iop_give', { 아이템: iName(o.it), 개수: Math.max(1, Math.round(Number(o.n)) || 1), 어디: whereLabel(o.to === 0 || o.to === 1 ? o.to : 'C') }))).join('<br>') : tH('ed_item_body')}</div>`;
+      else if (n.t === 'ifit') body = `${row('yes', tH('ed_ifit_yes', { 어디: esc(whereLabel(n.where === 'C' || n.where === 0 || n.where === 1 ? n.where : 'any')), 개수: clampN(n.n) > 1 ? ' ×' + clampN(n.n) : '' }))}${row('no', tH('ed_ifit_no'), 'var(--mute)')}<div style="height:6px"></div>`;
       else if (n.t === 'setv') body = `<div class="ed-b" style="-webkit-line-clamp:6">${(n.ops || []).length ? (n.ops || []).map(o => esc(opLabel(o, vDef(o.v)))).join('<br>') : tH('ed_setv_body')}</div>`;
       else if (n.t === 'ifv') { const d = vDef(n.v); body = `${d ? '' : `<div class="ed-b">${tH('ed_var_pick')}</div>`}${(n.cases || []).map((c, i) => row('cs' + i, esc(caseLabel(c, d)))).join('')}${row('els', esc(elsLabel(n, d)), 'var(--mute)')}<div style="height:6px"></div>`; }
       else if (n.t === 'notice') body = `<div class="ed-b" style="-webkit-line-clamp:3"><b>${esc((n.title || '').trim() || t('ed_notice_untitled'))}</b>${(n.body || '').trim() ? ' · ' + esc(plain(n.body)) : ''}</div>`;
@@ -753,7 +825,8 @@ ${RICH_CSS}
       else if (n.t === 'mission') body = `<div class="ed-b" style="-webkit-line-clamp:4">${Array.isArray(n.parts) ? `<span style="color:var(--ink)">${tH('ed_parts_line', { 가: esc(n.parts[0] || '?'), 나: esc(n.parts[1] || '?') })}</span> · ` : ''}${esc(plain(n.body)) || tH('ed_mission_body')}</div>`;
       else if (n.t === 'end') { const k = endKind(n); body = `<div class="ed-b">${k ? `<b style="color:var(--hot)">${esc(k === 'custom' ? (n.kindText || '').trim() || '?' : k.toUpperCase())}</b> · ` : ''}${(n.body || '').trim() ? esc(plain(n.body)) : tH(n.name ? 'ed_end_note' : 'ed_end_default')}</div>`; }
       else if (n.t === 'memo') body = `<div class="ed-b">${esc(n.text || '')}</div>`;
-      if (n.t === 'start' || n.t === 'scene' || n.t === 'mission' || n.t === 'clue' || n.t === 'secret' || n.t === 'system' || n.t === 'narr' || n.t === 'notice' || n.t === 'wait' || n.t === 'flip' || n.t === 'tap' || n.t === 'setv' || n.t === 'prop') head = head.replace(/<\/div>$/, `${out('next')}</div>`);
+      if (n.t === 'start' || n.t === 'scene' || n.t === 'mission' || n.t === 'clue' || n.t === 'secret' || n.t === 'system' || n.t === 'narr' || n.t === 'notice' || n.t === 'wait' || n.t === 'flip' || n.t === 'tap' || n.t === 'setv' || n.t === 'prop' || n.t === 'item') head = head.replace(/<\/div>$/, `${out('next')}</div>`);
+      if (STOP.has(n.t) && Array.isArray(n.react) && n.react.length) body += n.react.slice(0, 6).map((r, i) => row('rx' + i, esc(t('ed_rx_row', { 아이템: iName(r.it) })), 'var(--p4)')).join('') + '<div style="height:6px"></div>';
       const sp = isPicked(id);
       return `<div class="ed-n ${n.t}${sp ? ' sel' : ''}" data-id="${esc(id)}" style="left:${n.x}px;top:${n.y}px;width:${WIDTH[n.t]}px">${inPin}${head}${body}</div>`;
     }
@@ -791,7 +864,7 @@ ${RICH_CSS}
     }
     function renderPal() {
       q('.ed-pal').innerHTML = `<div class="ed-lab" style="margin-bottom:2px">${tH('ed_pal')}</div>` +
-        [['ed_pal_stop', ['scene', 'check', 'choice', 'mission', 'lock']], ['ed_pal_pass', ['notice', 'narr', 'tap', 'wait', 'system', 'flip', 'clue', 'clueIf', 'setv', 'ifv', 'prop', 'random', 'secret']], ['ed_pal_etc', ['start', 'end', 'memo']]].map(([lab, ks], gi) =>
+        [['ed_pal_stop', ['scene', 'check', 'choice', 'mission', 'lock']], ['ed_pal_pass', ['notice', 'narr', 'tap', 'wait', 'system', 'flip', 'clue', 'clueIf', 'setv', 'ifv', 'item', 'ifit', 'prop', 'random', 'secret']], ['ed_pal_etc', ['start', 'end', 'memo']]].map(([lab, ks], gi) =>
           `<div class="ed-lab" style="margin-top:${gi ? 10 : 0}px">${tH(lab)}</div>` + ks.map(k => `<div class="ed-item" data-add="${k}"><span class="ed-dot" style="background:${COLOR[k]}"></span>${tH('ed_t_' + k)}</div>`).join('')).join('') +
         (FUTURE.length ? `<div class="ed-lab" style="margin-top:14px">${tH('ed_pal_next')}</div>` : '') +
         FUTURE.map(([k, c]) => `<div class="ed-item fut"><span class="ed-dot" style="background:${c}"></span>${tH(k)}</div>`).join('');
@@ -825,6 +898,15 @@ ${data.pos ? `<label class="line" style="color:var(--ink)"><input type="checkbox
 ${(data.vars || []).map((v, i) => { const fl = v.kind === 'flag'; return `<div class="optrow vro"><input data-var="${i}" data-vf="name" maxlength="12" value="${esc(v.name || '')}" placeholder="${tH('ed_var_name_ph')}" aria-label="${tH('ed_var_name')}"><select data-var="${i}" data-vf="kind" aria-label="${tH('ed_var_kind')}"><option value="num"${fl ? '' : ' selected'}>${tH('ed_var_num')}</option><option value="flag"${fl ? ' selected' : ''}>${tH('ed_var_flag')}</option></select>${fl ? `<select data-var="${i}" data-vf="init" aria-label="${tH('ed_var_init')}"><option value="0"${v.init ? '' : ' selected'}>${tH('var_off')}</option><option value="1"${v.init ? ' selected' : ''}>${tH('var_on')}</option></select>` : `<input class="num" type="number" min="-99" max="99" data-var="${i}" data-vf="init" value="${clampV(v.init)}" aria-label="${tH('ed_var_init')}">`}<button data-vardel="${i}" aria-label="${tH('del')}">×</button></div>`; }).join('')}
 ${(data.vars || []).length < VMAX ? `<div><button data-varadd>${tH('ed_var_add')}</button></div>` : ''}
 <p class="mute" style="margin:0">${tH('ed_vars_tip')}</p>
+<h4 style="margin-top:6px">${tH('ed_items')}</h4>
+${(data.items || []).map((v, i) => { const st = v.start === 'C' || v.start === 0 || v.start === 1 ? String(v.start) : 'none', rl = roleNames(); return `<div class="pgbox"><div class="optrow vro"><select data-itm="${i}" data-if="icon" aria-label="${tH('ed_f_icon')}" style="flex:0 0 74px">${['none', ...ICON_KEYS].map(k => `<option value="${k}"${(v.icon || 'none') === k ? ' selected' : ''}>${esc(k === 'none' ? t('ed_icon_none') : iconName(k))}</option>`).join('')}</select><input data-itm="${i}" data-if="name" maxlength="12" value="${esc(v.name || '')}" placeholder="${tH('ed_item_name_ph')}" aria-label="${tH('ed_item_name')}"><button data-itmdel="${i}" aria-label="${tH('del')}">×</button></div>
+<div class="optrow vro"><label style="flex:1">${tH('ed_item_start')}<select data-itm="${i}" data-if="start"><option value="none"${st === 'none' ? ' selected' : ''}>${tH('ed_item_start_none')}</option><option value="C"${st === 'C' ? ' selected' : ''}>${tH('item_where_c')}</option>${(data.roles || []).length || st === '0' || st === '1' ? [0, 1].map(r => `<option value="${r}"${st === String(r) ? ' selected' : ''}>${esc(rl[r])}</option>`).join('') : ''}</select></label><label style="flex:0 0 70px">${tH('ed_item_n')}<input class="num" type="number" min="1" max="99" data-itm="${i}" data-if="n" value="${clampN(v.n)}"></label></div>
+<label class="line" style="color:var(--ink)"><input type="checkbox" data-itm="${i}" data-if="give" style="width:auto"${v.give !== false ? ' checked' : ''}>${tH('ed_item_give')}</label>
+<label>${tH('ed_item_desc')}<input data-itm="${i}" data-if="desc" maxlength="300" value="${esc(v.desc || '')}" placeholder="${tH('ed_item_desc_ph')}"></label>
+<label>${tH('ed_item_use')}<textarea data-itm="${i}" data-if="use" rows="2" maxlength="1000" placeholder="${tH('ed_item_use_ph')}">${esc(v.use || '')}</textarea></label></div>`; }).join('')}
+${(data.items || []).length < IMAX ? `<div><button data-itmadd>${tH('ed_item_add')}</button></div>` : ''}
+${(data.items || []).length ? `<label>${tH('ed_item_miss')}<input data-itmmiss maxlength="120" value="${esc(typeof data.itemMiss === 'string' ? data.itemMiss : t('item_miss_default'))}"></label>` : ''}
+<p class="mute" style="margin:0">${tH('ed_items_tip')}</p>
 <h4 style="margin-top:6px">${tH('ed_check')}</h4><div class="ov-iss">${issuesHTML()}</div>
 <h4 style="margin-top:6px">${tH('ed_keys')}</h4><p class="mute" style="margin:0">${TEXT_KEYS()}</p>`;
         return;
@@ -856,17 +938,18 @@ ${(data.vars || []).length < VMAX ? `<div><button data-varadd>${tH('ed_var_add')
         h += `<p class="mute" style="margin:0">${tH('ed_story_tip')}</p>`;
       }
       if (n.t === 'lock') {
-        const md = ['text', 'dial', 'order'].includes(n.mode) ? n.mode : 'text', has = Array.isArray(n.ah) && n.ah.length;
+        const md = ['text', 'dial', 'order', 'item'].includes(n.mode) ? n.mode : 'text', has = Array.isArray(n.ah) && n.ah.length;
         h += richField(tH('ed_f_lock_goal'), 'data-f="goal"', n.goal, 3);
-        h += `<label>${tH('ed_f_lock_mode')}<select data-lock-mode>${['text', 'dial', 'order'].map(k => `<option value="${k}"${k === md ? ' selected' : ''}>${tH('ed_lock_mode_' + k)}</option>`).join('')}</select></label>`;
+        h += `<label>${tH('ed_f_lock_mode')}<select data-lock-mode>${['text', 'dial', 'order', 'item'].map(k => `<option value="${k}"${k === md ? ' selected' : ''}>${tH('ed_lock_mode_' + k)}</option>`).join('')}</select></label>`;
         if (md === 'dial') {
           const ds = n.dset === 'abc' || n.dset === 'custom' ? n.dset : 'num';
           h += `<div class="optrow"><label>${tH('ed_f_lock_dw')}<input class="num" type="number" min="2" max="8" data-f="dw" value="${lockWheels(n)}"></label><label>${tH('ed_f_lock_dset')}<select data-f="dset">${['num', 'abc', 'custom'].map(k => `<option value="${k}"${k === ds ? ' selected' : ''}>${tH('ed_lock_dset_' + k)}</option>`).join('')}</select></label></div>`;
           if (ds === 'custom') h += `<label>${tH('ed_f_lock_ds')}<input data-f="ds" maxlength="200" value="${esc(n.ds || '')}" placeholder="${tH('ed_lock_ds_ph')}"></label>`;
         }
+        if (md === 'item') h += `<label>${tH('ed_f_lock_lit')}${isel('data-f="lit"', n.lit || '', 'ed_item_pick')}</label>${richField(tH('ed_f_lock_ltext'), 'data-f="ltext"', n.ltext, 2)}<label class="line" style="color:var(--ink)"><input type="checkbox" data-lock-leat style="width:auto"${n.leat ? ' checked' : ''}>${tH('ed_react_eat')}</label><p class="mute" style="margin:0">${tH('ed_lock_item_tip')}</p>`;
         if (md === 'order') h += `<label>${tH('ed_f_lock_op')}<textarea data-lock-op rows="5" maxlength="400" placeholder="${tH('ed_lock_op_ph')}">${esc((n.op || []).join('\n'))}</textarea></label>`;
-        h += `<label>${tH('ed_f_lock_ans_' + md)}<input data-lock-ans maxlength="${md === 'text' ? 400 : 120}" autocomplete="off" placeholder="${tH('ed_lock_ans_ph_' + md)}"></label>`;
-        h += `<p class="mute" style="margin:0" data-lock-st>${has ? tH('ed_lock_has', { 개수: n.ah.length }) : `<span style="color:var(--hot)">${tH('ed_lock_noans')}</span>`} · ${tH('ed_lock_hash_tip')}</p>`;
+        if (md !== 'item') h += `<label>${tH('ed_f_lock_ans_' + md)}<input data-lock-ans maxlength="${md === 'text' ? 400 : 120}" autocomplete="off" placeholder="${tH('ed_lock_ans_ph_' + md)}"></label>`;
+        if (md !== 'item') h += `<p class="mute" style="margin:0" data-lock-st>${has ? tH('ed_lock_has', { 개수: n.ah.length }) : `<span style="color:var(--hot)">${tH('ed_lock_noans')}</span>`} · ${tH('ed_lock_hash_tip')}</p>`;
         h += `${linkLine(t('ed_lock_open'), id, 'okNext')}`;
         h += `<div class="optrow"><label>${tH('ed_f_lock_hintat')}<input class="num" type="number" min="0" max="20" data-f="hintAt" value="${Math.max(0, Math.round(Number(n.hintAt)) || 0)}"></label><label>${tH('ed_f_lock_failat')}<input class="num" type="number" min="0" max="20" data-f="failAt" value="${Math.max(0, Math.round(Number(n.failAt)) || 0)}"></label></div>`;
         if (Number(n.hintAt) > 0) h += richField(tH('ed_f_lock_hint'), 'data-f="hint"', n.hint, 2);
@@ -887,7 +970,7 @@ ${richField(tH('ed_band_text'), `data-bd="${i}" data-bk="text"`, b.text, 2)}${li
       }
       if (n.t === 'check' && !hasBands(n)) h += `${richField(`<span style="color:${c}">${tH('ed_f_ok')}</span>`, 'data-f="okText"', n.okText, 3)}${linkLine(t('success'), id, 'okNext')}${richField(tH('ed_f_no'), 'data-f="noText"', n.noText, 3)}${linkLine(t('fail'), id, 'noNext')}`;
       if (n.t === 'choice') {
-        h += `<div class="ed-lab">${tH('ed_f_opts')}</div>` + (n.opts || []).map((o, i) => `<div class="optrow"><input data-opt="${i}" maxlength="60" value="${esc(o.label || '')}" placeholder="${tH('ed_opt_n', { 번호: i + 1 })}">${(n.opts || []).length > 2 ? `<button data-optdel="${i}" aria-label="${tH('del')}">×</button>` : ''}</div>${linkLine('', id, 'opt' + i)}`).join('');
+        h += `<div class="ed-lab">${tH('ed_f_opts')}</div>` + (n.opts || []).map((o, i) => `<div class="optrow"><input data-opt="${i}" maxlength="60" value="${esc(o.label || '')}" placeholder="${tH('ed_opt_n', { 번호: i + 1 })}">${(n.opts || []).length > 2 ? `<button data-optdel="${i}" aria-label="${tH('del')}">×</button>` : ''}</div>${iList().length || o.need ? `<label class="line" style="gap:6px"><span class="mute" style="white-space:nowrap">${tH('ed_opt_need')}</span>${isel(`data-optneed="${i}" aria-label="${tH('ed_opt_need')}"`, o.need || '', 'ed_opt_need_none')}</label>` : ''}${linkLine('', id, 'opt' + i)}`).join('');
         if ((n.opts || []).length < 4) h += `<div><button data-optadd>${tH('ed_opt_add')}</button></div>`;
         h += `<p class="mute" style="margin:0">${tH('ed_choice_tip')}</p>`;
       }
@@ -979,6 +1062,24 @@ ${Array.isArray(n.parts) ? `<div class="optrow">${[0, 1].map(i => `<input data-p
         h += `<div class="ed-lab">${tH('ed_f_icon')}<span class="mute" style="font-weight:400"> · ${esc(cur === 'none' ? t('ed_icon_none') : iconName(cur))}</span></div><div class="ed-icons" role="radiogroup" aria-label="${tH('ed_f_icon')}">`
           + ['none', ...ICON_KEYS].map(k => `<button type="button" data-icon="${k}" role="radio" aria-checked="${cur === k}" title="${esc(k === 'none' ? t('ed_icon_none') : iconName(k))}" aria-label="${esc(k === 'none' ? t('ed_icon_none') : iconName(k))}">${k === 'none' ? '<span class="nil"></span>' : icon(k)}</button>`).join('') + `</div>`;
       }
+      if (n.t === 'item') {
+        if (!iList().length) h += `<p class="mute" style="margin:0;color:var(--hot)">${tH('ed_item_nolist')}</p>`;
+        const ro = (data.roles || []).length > 0, rl = roleNames();
+        h += (n.ops || []).map((o, i) => { const tk = o.op === 'take', to = o.to === 0 || o.to === 1 ? String(o.to) : 'C'; return `<div class="optrow vro iop">${isel(`data-io="${i}" data-ik="it" aria-label="${tH('ed_item_name')}"`, o.it || '', 'ed_item_pick')}<select data-io="${i}" data-ik="op" aria-label="${tH('ed_var_how')}"><option value="give"${tk ? '' : ' selected'}>${tH('ed_iopt_give')}</option><option value="take"${tk ? ' selected' : ''}>${tH('ed_iopt_take')}</option></select>${tk ? '' : `<select data-io="${i}" data-ik="to" aria-label="${tH('ed_item_where')}"><option value="C"${to === 'C' ? ' selected' : ''}>${tH('item_where_c')}</option>${ro || to !== 'C' ? [0, 1].map(r => `<option value="${r}"${to === String(r) ? ' selected' : ''}>${esc(rl[r])}</option>`).join('') : ''}</select>`}<input class="num" type="number" min="${tk ? 0 : 1}" max="99" data-io="${i}" data-ik="n" value="${Math.max(tk ? 0 : 1, Math.min(99, Math.round(Number(o.n)) || (tk ? 0 : 1)))}" aria-label="${tH('ed_item_n')}" title="${tH(tk ? 'ed_iop_take_tip' : 'ed_item_n')}">${(n.ops || []).length > 1 ? `<button data-iodel="${i}" aria-label="${tH('del')}">×</button>` : ''}</div>`; }).join('');
+        if ((n.ops || []).length < 6) h += `<div><button data-ioadd>${tH('ed_vo_add')}</button></div>`;
+        h += `${linkLine(t('ed_l_next'), id, 'next')}<p class="mute" style="margin:0">${tH('ed_item_node_tip')}</p>`;
+      }
+      if (n.t === 'ifit') {
+        if (!iList().length) h += `<p class="mute" style="margin:0;color:var(--hot)">${tH('ed_item_nolist')}</p>`;
+        const ro = (data.roles || []).length > 0, rl = roleNames(), w = n.where === 'C' || n.where === 0 || n.where === 1 ? String(n.where) : 'any';
+        h += `<label>${tH('ed_f_ifit')}${isel('data-f="it"', n.it || '', 'ed_item_pick')}</label><div class="optrow vro"><label style="flex:1">${tH('ed_item_where')}<select data-f="where"><option value="any"${w === 'any' ? ' selected' : ''}>${tH('item_where_any')}</option><option value="C"${w === 'C' ? ' selected' : ''}>${tH('item_where_c')}</option>${ro || w === '0' || w === '1' ? [0, 1].map(r => `<option value="${r}"${w === String(r) ? ' selected' : ''}>${esc(rl[r])}</option>`).join('') : ''}</select></label><label style="flex:0 0 76px">${tH('ed_ifit_n')}<input class="num" type="number" min="1" max="99" data-f="n" value="${clampN(n.n)}"></label></div>`;
+        h += `${linkLine(t('ed_ifit_yes_l'), id, 'yes')}${linkLine(t('ed_ifit_no'), id, 'no')}<p class="mute" style="margin:0">${tH('ed_ifit_tip')}</p>`;
+      }
+      if (STOP.has(n.t) && (iList().length || (n.react || []).length)) {
+        h += `<h4 style="margin-top:6px">${tH('ed_react')}</h4>` + (n.react || []).map((r, i) => `<div class="pgbox"><div class="line vro">${isel(`data-rx="${i}" data-rk="it" aria-label="${tH('ed_item_name')}"`, r.it || '', 'ed_item_pick')}<span class="acts"><button data-rxdel="${i}" aria-label="${tH('del')}">×</button></span></div>${richField(tH('ed_react_text'), `data-rx="${i}" data-rk="text"`, r.text, 2)}<label class="line" style="color:var(--ink)"><input type="checkbox" data-rx="${i}" data-rk="eat" style="width:auto"${r.eat ? ' checked' : ''}>${tH('ed_react_eat')}</label>${linkLine(t('ed_react_next'), id, 'rx' + i)}</div>`).join('');
+        if ((n.react || []).length < 6 && iList().length) h += `<div><button data-rxadd>${tH('ed_react_add')}</button></div>`;
+        h += `<p class="mute" style="margin:0">${tH('ed_react_tip')}</p>`;
+      }
       h += `<div class="iss-wrap">${nodeIssues(id)}</div>`;
       ins.innerHTML = h;
     }
@@ -1006,6 +1107,8 @@ ${Array.isArray(n.parts) ? `<div class="optrow">${[0, 1].map(i => `<input data-p
       if (type === 'tap') Object.assign(n, { label: '', next: '' });
       if (type === 'wait') Object.assign(n, { sec: 2, next: '' });
       if (type === 'flip') Object.assign(n, { next: '' });
+      if (type === 'item') { const v = itemDefs(data)[0]; Object.assign(n, { ops: [{ it: v ? v.id : '', op: 'give', to: 'C', n: 1 }], next: '' }); }
+      if (type === 'ifit') { const v = itemDefs(data)[0]; Object.assign(n, { it: v ? v.id : '', where: 'any', n: 1, yes: '', no: '' }); }
       if (type === 'prop') Object.assign(n, { pkind: 'memo', to: 'both', label: '', pbody: '', next: '' });
       if (type === 'setv') { const v = varDefs(data)[0]; Object.assign(n, { ops: [{ v: v ? v.id : '', op: v && v.kind === 'flag' ? 'on' : 'add', n: 1 }], next: '' }); }
       if (type === 'ifv') { const v = varDefs(data)[0]; Object.assign(n, { v: v ? v.id : '', cases: [v && v.kind === 'flag' ? { op: 'on', a: 0, b: 0, next: '' } : { op: 'le', a: 0, b: 0, next: '' }], els: '' }); }
@@ -1165,7 +1268,7 @@ ${Array.isArray(n.parts) ? `<div class="optrow">${[0, 1].map(i => `<input data-p
       quickClose(); const r = cv.getBoundingClientRect();
       const el = document.createElement('div'); el.className = 'ed-quick';
       el.style.left = Math.min(e.clientX - r.left, r.width - 170) + 'px'; el.style.top = Math.min(e.clientY - r.top, r.height - 150) + 'px';
-      el.innerHTML = `<div class="ed-lab" style="padding:4px 8px">${tH('ed_quick')}</div>` + ['scene', 'check', 'choice', 'mission', 'lock', 'notice', 'narr', 'tap', 'wait', 'system', 'flip', 'clue', 'clueIf', 'setv', 'ifv', 'prop', 'random', 'secret', 'end'].map(k => `<button data-q="${k}"><span class="ed-dot" style="background:${COLOR[k]}"></span>${tH('ed_t_' + k)}</button>`).join('');
+      el.innerHTML = `<div class="ed-lab" style="padding:4px 8px">${tH('ed_quick')}</div>` + ['scene', 'check', 'choice', 'mission', 'lock', 'notice', 'narr', 'tap', 'wait', 'system', 'flip', 'clue', 'clueIf', 'setv', 'ifv', 'item', 'ifit', 'prop', 'random', 'secret', 'end'].map(k => `<button data-q="${k}"><span class="ed-dot" style="background:${COLOR[k]}"></span>${tH('ed_t_' + k)}</button>`).join('');
       cv.appendChild(el); quick = { el, d, p };
       renderWires(wirePath(d.from, p));
     }
@@ -1253,7 +1356,7 @@ ${Array.isArray(n.parts) ? `<div class="optrow">${[0, 1].map(i => `<input data-p
       if (!e.target.matches('[data-rich]') || !(e.ctrlKey || e.metaKey)) return;
       const k = { b: 'b', i: 'i' }[e.key.toLowerCase()]; if (k) { e.preventDefault(); fieldSnapped = false; applyRt(e.target, k); }
     });
-    ins.addEventListener('focusin', e => { if (e.target.matches('[data-f],[data-opt],[data-bd],[data-var],[data-vo],[data-vc],[data-role],[data-pt],[data-pb],[data-part],[data-lock-ans],[data-lock-op]')) fieldSnapped = false; });
+    ins.addEventListener('focusin', e => { if (e.target.matches('[data-f],[data-opt],[data-bd],[data-itm],[data-itmmiss],[data-io],[data-rx],[data-var],[data-vo],[data-vc],[data-role],[data-pt],[data-pb],[data-part],[data-lock-ans],[data-lock-op]')) fieldSnapped = false; });
     ins.addEventListener('input', e => {
       if (e.target.matches('[data-parts-on]') && sel && sel.type === 'node') {
         snap(); const n = N()[sel.id]; if (e.target.checked) n.parts = [t('ed_part_a'), t('ed_part_b')]; else delete n.parts; changed(true); renderIns(); return;
@@ -1284,6 +1387,34 @@ ${Array.isArray(n.parts) ? `<div class="optrow">${[0, 1].map(i => `<input data-p
         clearTimeout(draftT); draftT = setTimeout(() => changed(false), 400); return;
       }
       if (e.target.matches('[data-notice-roles]') && sel && sel.type === 'node') { snap(); const n = N()[sel.id]; if (e.target.checked) n.roleDesc = true; else delete n.roleDesc; changed(true); renderIns(); rerenderNode(sel.id); return; }
+      /* 아이템 목록 */
+      if (e.target.dataset.itm != null && e.target.dataset.if) {
+        const v = data.items[+e.target.dataset.itm], f = e.target.dataset.if; if (!v) return;
+        if (f === 'icon' || f === 'start' || f === 'give') { snap(); if (f === 'icon') v.icon = e.target.value; if (f === 'start') v.start = e.target.value === '0' || e.target.value === '1' ? Number(e.target.value) : e.target.value === 'C' ? 'C' : 'none'; if (f === 'give') v.give = e.target.checked; changed(true); return; }
+        if (!fieldSnapped) { snap(); fieldSnapped = true; }
+        if (f === 'name') v.name = e.target.value.slice(0, 12); if (f === 'n') v.n = clampN(e.target.value); if (f === 'desc') v.desc = e.target.value.slice(0, 300); if (f === 'use') v.use = e.target.value.slice(0, 1000);
+        check = compile(data, t); renderNodes(); renderWires(); renderState();
+        const ov = ins.querySelector('.ov-iss'); if (ov) ov.innerHTML = issuesHTML();
+        clearTimeout(draftT); draftT = setTimeout(() => changed(false), 400); return;
+      }
+      if (e.target.matches('[data-itmmiss]')) { if (!fieldSnapped) { snap(); fieldSnapped = true; } data.itemMiss = e.target.value.slice(0, 120); clearTimeout(draftT); draftT = setTimeout(() => changed(false), 400); return; }
+      if (e.target.dataset.optneed != null && sel && sel.type === 'node') { snap(); const o = (N()[sel.id].opts || [])[+e.target.dataset.optneed]; if (o) { if (e.target.value) o.need = e.target.value; else delete o.need; } changed(true); return; }
+      if (e.target.matches('[data-lock-leat]') && sel && sel.type === 'node') { snap(); N()[sel.id].leat = e.target.checked; changed(true); return; }
+      if (e.target.dataset.io != null && e.target.dataset.ik && sel && sel.type === 'node') {
+        const n = N()[sel.id], o = (n.ops || [])[+e.target.dataset.io], k = e.target.dataset.ik; if (!o) return;
+        if (k === 'it' || k === 'op' || k === 'to') { snap(); if (k === 'it') o.it = e.target.value; if (k === 'op') { o.op = e.target.value === 'take' ? 'take' : 'give'; o.n = o.op === 'take' ? 0 : 1; } if (k === 'to') o.to = e.target.value === '0' || e.target.value === '1' ? Number(e.target.value) : 'C'; changed(true); renderIns(); rerenderNode(sel.id); return; }
+        if (!fieldSnapped) { snap(); fieldSnapped = true; }
+        o.n = Math.max(o.op === 'take' ? 0 : 1, Math.min(99, Math.round(Number(e.target.value)) || 0));
+        check = compile(data, t); rerenderNode(sel.id); renderState(); clearTimeout(draftT); draftT = setTimeout(() => changed(false), 400); return;
+      }
+      if (e.target.dataset.rx != null && e.target.dataset.rk && sel && sel.type === 'node') {
+        const n = N()[sel.id], r = (n.react || [])[+e.target.dataset.rx], k = e.target.dataset.rk; if (!r) return;
+        if (k === 'it' || k === 'eat') { snap(); if (k === 'it') r.it = e.target.value; else r.eat = e.target.checked; changed(true); rerenderNode(sel.id); renderWires(); return; }
+        if (!fieldSnapped) { snap(); fieldSnapped = true; }
+        r.text = e.target.value; check = compile(data, t); renderState();
+        const iw = ins.querySelector('.iss-wrap'); if (iw) iw.innerHTML = nodeIssues(sel.id);
+        clearTimeout(draftT); draftT = setTimeout(() => changed(false), 400); return;
+      }
       if (e.target.matches('[data-bands-on]') && sel && sel.type === 'node') {
         snap(); const n = N()[sel.id];
         if (e.target.checked) { n.bands = [{ z: 5, label: '', text: n.noText || '', next: n.noNext || '' }, { z: 14, label: '', text: '', next: '' }, { z: 20, label: '', text: n.okText || '', next: n.okNext || '' }]; }
@@ -1357,6 +1488,8 @@ ${Array.isArray(n.parts) ? `<div class="optrow">${[0, 1].map(i => `<input data-p
       const n = N()[sel.id]; let v = e.target.value;
       if (f === 'target') { v = v === '' ? '' : Math.round(Number(v)); const pr = ins.querySelector('[data-prob]'); if (pr) pr.textContent = v >= 1 && v <= 20 ? t('ed_prob', { 목표: v, 확률: rangePct(v, 20, n.who) }) : ''; }
       if (f === 'to') v = v === 'both' ? 'both' : Number(v);
+      if (f === 'where') v = v === '0' || v === '1' ? Number(v) : v === 'C' ? 'C' : 'any';
+      if (f === 'n' && N()[sel.id].t === 'ifit') v = clampN(v);
       if (f === 'sec') v = waitSec(v);
       if (f === 'dw' || f === 'hintAt' || f === 'failAt') { v = Math.max(0, Math.min(f === 'dw' ? 8 : 20, Math.round(Number(v)) || 0)); }
       if ((f === 'dw' || f === 'dset' || f === 'ds') && N()[sel.id].t === 'lock') { N()[sel.id].ah = []; }
@@ -1373,6 +1506,8 @@ ${Array.isArray(n.parts) ? `<div class="optrow">${[0, 1].map(i => `<input data-p
       if (go && go.dataset.go && N()[go.dataset.go]) { select({ type: 'node', id: go.dataset.go }); focusNode(go.dataset.go); }
       if (un && sel) { const id = sel.id, k = un.dataset.unlink; link(id, k, ''); if (sel.type === 'wire') select(null); }
       if (act && picked().length) { if (act.dataset.act === 'del') delNodes(picked()); else dupNodes(picked()); }
+      if (e.target.closest('[data-itmadd]') && (data.items || []).length < IMAX) { snap(); data.items = data.items || []; let i = data.items.length + 1; while (data.items.some(v => v.name === t('ed_item_default', { 번호: i }))) i++; data.items.push({ id: 'i' + Math.random().toString(36).slice(2, 8), name: t('ed_item_default', { 번호: i }), icon: 'none', desc: '', use: '', start: 'none', n: 1, give: true }); changed(true); renderIns(); const ni = ins.querySelector(`[data-itm="${data.items.length - 1}"][data-if=name]`); if (ni) { ni.focus(); ni.select(); } return; }
+      const idl = e.target.closest('[data-itmdel]'); if (idl) { snap(); data.items.splice(+idl.dataset.itmdel, 1); if (!data.items.length) delete data.items; changed(true); renderIns(); renderNodes(); renderWires(); const ab = ins.querySelector('[data-itmadd]'); if (ab) ab.focus(); return; }
       if (e.target.closest('[data-varadd]') && (data.vars || []).length < VMAX) { snap(); data.vars = data.vars || []; let i = data.vars.length + 1; while (data.vars.some(v => v.name === t('ed_var_default', { 번호: i }))) i++; data.vars.push({ id: newVid(), name: t('ed_var_default', { 번호: i }), kind: 'num', init: 0 }); changed(true); renderIns(); const ni = ins.querySelector(`[data-var="${data.vars.length - 1}"][data-vf=name]`); if (ni) { ni.focus(); ni.select(); } return; }
       const vd = e.target.closest('[data-vardel]'); if (vd) { snap(); data.vars.splice(+vd.dataset.vardel, 1); if (!data.vars.length) delete data.vars; changed(true); renderIns(); renderNodes(); renderWires(); const ab = ins.querySelector('[data-varadd]'); if (ab) ab.focus(); return; }
       if (sel && sel.type === 'node') {
@@ -1383,6 +1518,10 @@ ${Array.isArray(n.parts) ? `<div class="optrow">${[0, 1].map(i => `<input data-p
         if (e.target.closest('[data-pgadd]')) { snap(); pgFix(); if (n.pages.length < 10) n.pages.push({ title: '', body: '' }); changed(true); renderIns(); }
         const pd = e.target.closest('[data-pgdel]'); if (pd) { snap(); pgFix(); if (n.pages.length > 1) n.pages.splice(+pd.dataset.pgdel, 1); changed(true); renderIns(); }
         const pm = e.target.closest('[data-pgmv]'); if (pm) { const [i, d] = pm.dataset.pgmv.split(':').map(Number); snap(); pgFix(); const j = i + d; if (j >= 0 && j < n.pages.length) { [n.pages[i], n.pages[j]] = [n.pages[j], n.pages[i]]; } changed(true); renderIns(); }
+        if (e.target.closest('[data-ioadd]') && n.ops.length < 6) { snap(); const v = itemDefs(data)[0]; n.ops.push({ it: v ? v.id : '', op: 'give', to: 'C', n: 1 }); changed(true); renderIns(); rerenderNode(sel.id); }
+        const iod = e.target.closest('[data-iodel]'); if (iod && n.ops.length > 1) { snap(); n.ops.splice(+iod.dataset.iodel, 1); changed(true); renderIns(); rerenderNode(sel.id); }
+        if (e.target.closest('[data-rxadd]')) { snap(); n.react = n.react || []; if (n.react.length < 6) { const v = itemDefs(data).find(x => !n.react.some(r => r.it === x.id)) || itemDefs(data)[0]; n.react.push({ it: v ? v.id : '', text: '', eat: false, next: '' }); } changed(true); renderIns(); rerenderNode(sel.id); renderWires(); }
+        const rxd = e.target.closest('[data-rxdel]'); if (rxd && n.react) { snap(); n.react.splice(+rxd.dataset.rxdel, 1); if (!n.react.length) delete n.react; changed(true); renderIns(); rerenderNode(sel.id); renderWires(); }
         if (e.target.closest('[data-bdadd]') && hasBands(n) && n.bands.length < 5) { snap(); const br = bandRanges(n), last = br[br.length - 2]; const z = Math.min(19, Math.max(last ? last.z + 1 : 1, Math.round((((last ? last.z : 0) + 20) / 2)))); n.bands.splice(n.bands.length - 1, 0, { z, label: '', text: '', next: '' }); changed(true); renderIns(); rerenderNode(sel.id); renderWires(); }
         const bdd = e.target.closest('[data-bddel]'); if (bdd && hasBands(n) && n.bands.length > 2) { snap(); const i = +bdd.dataset.bddel; n.bands.splice(i, 1); changed(true); renderIns(); rerenderNode(sel.id); renderWires(); }
         if (e.target.closest('[data-voadd]') && n.ops.length < 6) { snap(); const v = vList()[0]; n.ops.push({ v: v ? v.id : '', op: v && v.kind === 'flag' ? 'on' : 'add', n: 1 }); changed(true); renderIns(); rerenderNode(sel.id); }
@@ -1479,7 +1618,7 @@ ${Array.isArray(n.parts) ? `<div class="optrow">${[0, 1].map(i => `<input data-p
     function offerDraft() {
       let dr = null; try { dr = JSON.parse(localStorage.getItem('yull.draft.' + (doc.id || 'new')) || 'null'); } catch (e) {}
       if (!dr || !dr.data || !dr.data.nodes) return hideBanner();
-      if (JSON.stringify({ title: dr.data.title, roles: dr.data.roles || [], ...(dr.data.pos ? { pos: dr.data.pos } : {}), ...((dr.data.vars || []).length ? { vars: dr.data.vars } : {}), nodes: dr.data.nodes }) === saved) return hideBanner();
+      if (JSON.stringify({ title: dr.data.title, roles: dr.data.roles || [], ...(dr.data.pos ? { pos: dr.data.pos } : {}), ...extra(dr.data), nodes: dr.data.nodes }) === saved) return hideBanner();
       if (doc.id && dr.at < (doc.updatedAt || 0)) return hideBanner();
       const bn = q('.ed-banner'); bn.hidden = false; fixRows();
       bn.innerHTML = `<span>${tH('ed_draft', { 시각: new Date(dr.at).toLocaleString() })}</span><button data-dr="use">${tH('ed_draft_use')}</button><button data-dr="drop">${tH('ed_draft_drop')}</button>`;
@@ -1510,5 +1649,5 @@ ${Array.isArray(n.parts) ? `<div class="optrow">${[0, 1].map(i => `<input data-p
     return { load, refresh, isDirty: dirty, currentId: () => doc.id, fit, focus: () => root.focus({ preventScroll: true }) };
   }
 
-  window.YullEditor = { richLine, PROP_KINDS, bandKey, varDefs, varVals, fillVars, compile, fromText, blank, readSrc, create, layout, graph, walk, reach, chkKey, clueLabel, sysPages, rich, plain, fill, setNames, icon, lockOk, lockKey, leadNotices, RICH_CSS };
+  window.YullEditor = { itemStart, itemHas, slotOfRole, richLine, PROP_KINDS, bandKey, varDefs, varVals, fillVars, compile, fromText, blank, readSrc, create, layout, graph, walk, reach, chkKey, clueLabel, sysPages, rich, plain, fill, setNames, icon, lockOk, lockKey, leadNotices, RICH_CSS };
 })();
