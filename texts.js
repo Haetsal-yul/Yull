@@ -352,4 +352,10 @@ const TEXT={
   ed_notice_tip:'시작 바로 뒤에 이어 두면 방을 만드는 순간 기록 맨 위에 먼저 뜸 (들어오는 사람도 역할을 고르기 전에 읽음) · 이야기 중간에 두면 지나가는 순간 뜸',
   ed_e_notice_empty:'공지 제목이나 내용이 비어 있음',
   notice_label:'NOTICE', notice_tags:'주의',
+  /* ===== 역할 고르기 (기록 화면) · 역할 동전 ===== */
+  rg_coin:'동전 던지기로 정하기', rg_pick:'{이름}, {선택} 선택', rg_pick_both:'둘 다 {선택}', rg_drawer:'기록 화면에서 고르면 시작', rg_partner:'상대',
+  rcoin_line:'역할 동전 · {이름1} {역할1} · {이름2} {역할2}', pos_rev_short:'리버시블', pos_diff_short:'서로 다름',
+  /* ===== 시작 확정 · 오프닝 ===== */
+  rg_confirm:'확정', rg_unconfirm:'확정 취소', rg_reset:'다시 고르기', rg_both:'둘 다 확정하면 이야기가 시작돼', rg_notyet:'다 고르면 확정할 수 있어',
+  rg_confirmed:'{이름} 확정', rg_thinking:'{이름} 생각 중', open_lab:'이야기를 시작합니다',
 };
