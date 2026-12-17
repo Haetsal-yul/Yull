@@ -72,6 +72,11 @@ nav > button[aria-selected=true],#menuBtn.on{color:var(--ink);border-bottom:3px 
 .mcoin{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
 .mcoin small{font-size:12px;color:var(--mute)}
 .tgate{display:flex;justify-content:center;padding:6px 0}
+.wgate{display:flex;justify-content:center;gap:6px;padding:10px 0}
+.wgate i{width:6px;height:6px;border-radius:50%;background:var(--mute);opacity:.35;animation:wdot 1.2s ease-in-out infinite}
+.wgate i:nth-child(2){animation-delay:.2s}.wgate i:nth-child(3){animation-delay:.4s}
+@keyframes wdot{0%,100%{opacity:.25;transform:none}40%{opacity:.9;transform:translateY(-3px)}}
+@media (prefers-reduced-motion:reduce){.wgate i{animation:none;opacity:.6}}
 .mgate{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:4px 0;text-align:center}
 .mgate small{font-size:13px;color:var(--mute)}
 .testbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 10px;margin-bottom:8px;border:1px dashed var(--hot);border-radius:12px}
@@ -798,10 +803,12 @@ function entry(e,live){
   if(e.t==='scene')return`<div class="card scene">${ICD(e.icon)}<div class="tx"><span class="lab">${tH(e.opts?'choice_label':'scene_label')}</span><h3>${NT(e.name)}</h3><div class="goal rich">${YullEditor.rich(e.goal,esc)}</div>${e.opts?`<ol class="feed-opts">${e.opts.map(o=>`<li>${NT(o)}</li>`).join('')}</ol>`:''}</div>${CR}</div>`;
   if(e.t==='sys')return`<p class="sys">${esc(e.text)}</p>`;
   if(e.t==='system')return sysCard(e,live);
+  if(e.t==='wait')return live&&waitLeft(e)>0?`<div class="wgate" aria-label="${tH('wait_now')}"><i></i><i></i><i></i></div>`:'';
   if(e.t==='tap')return live&&!TREV.has(e.id)?`<div class="tgate"><button class="hot cut" data-trev="${esc(e.id)}">${NT(e.label||t('tap_btn'))}</button></div>`:'';
   if(e.t==='narr'){
     /* 새로 도착한 문구만 한 번 떠오름 · 화면을 다시 그려도 이어서 (처음 불러온 기록은 그대로) */
     let cls='';
+    if(live&&NARRHID.has(e.id)){NARRHID.delete(e.id);NARRT.set(e.id,Date.now())}
     const t0=live?NARRT.get(e.id):0,el=Date.now()-(t0||0);if(t0&&el<600)cls=` in" style="--d:-${el}ms`;
     return`<div class="narr rich${cls}">${YullEditor.rich(e.text||'',esc)}</div>`}
   if(e.t==='secret')return`<div class="card clue secret">${ICD(e.icon)}<div class="tx"><span class="lab">${tH('secret_label')}</span><div class="goal rich">${YullEditor.rich(e.text,esc)}</div></div></div>`;
@@ -847,9 +854,19 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-coin]')&&!e.tar
 /* 미션: '미션 보기'를 눌러야 펼쳐짐 (각자 화면에서만 · 이 브라우저에 기억) */
 /* 누르면 다음 카드: 각자 화면에서 한 번 누르면 그 뒤 이야기 카드가 나타남 (이 브라우저에 기억) */
 const TREV=new Set((()=>{try{return JSON.parse(localStorage.getItem('yull.trev')||'[]')}catch(e){return[]}})());
-const STORY_T=new Set(['scene','clue','system','narr','secret','tap','sys']);
-const tapHold=log=>log.find(e=>e.t==='tap'&&!TREV.has(e.id))||null;
-function tapCut(log){const h=tapHold(log);if(!h)return log;let on=false;return log.filter(e=>{if(e===h){on=true;return true}return!on||!STORY_T.has(e.t)})}
+const STORY_T=new Set(['scene','clue','system','narr','secret','tap','wait','sys']);
+/* 잠시 멈춤: 화면에 닿은 순간부터 초를 셈 (앞이 가려져 있으면 열린 뒤부터) · 처음 불러온 기록은 바로 열림 */
+const WAITLIVE=new Set(),WAITT=new Map(),WAITTM=new Set();
+function waitLeft(e){
+  if(!WAITT.has(e.id))WAITT.set(e.id,WAITLIVE.has(e.id)?Date.now():0);
+  const t0=WAITT.get(e.id);if(!t0)return 0;
+  const left=t0+(Math.min(5,Math.max(1,Number(e.sec)||2)))*1000-Date.now();
+  if(left>0&&!WAITTM.has(e.id)){WAITTM.add(e.id);setTimeout(()=>{WAITTM.delete(e.id);if($('#play').classList.contains('on')){renderFeed();renderStage()}},left+40)}
+  return left;
+}
+const tapHold=log=>log.find(e=>(e.t==='tap'&&!TREV.has(e.id))||(e.t==='wait'&&waitLeft(e)>0))||null;
+const NARRHID=new Set();   /* 가려졌던 연결 문구는 열릴 때 떠오름 */
+function tapCut(log){const h=tapHold(log);if(!h)return log;let on=false;return log.filter(e=>{if(e===h){on=true;return true}const keep=!on||!STORY_T.has(e.t);if(!keep&&e.t==='narr'&&NARRT.has(e.id))NARRHID.add(e.id);return keep})}
 function revealTap(id){TREV.add(id);try{localStorage.setItem('yull.trev',JSON.stringify([...TREV].slice(-500)))}catch(e){}renderFeed();renderStage()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-trev]');if(b)revealTap(b.dataset.trev)});
 const MREV=new Set((()=>{try{return JSON.parse(localStorage.getItem('yull.mrev')||'[]')}catch(e){return[]}})());
@@ -900,6 +917,7 @@ const eventLogs=w=>w.events.map(v=>v.k==='clue'?{t:'clue',id:uid(),name:v.name.s
   :v.k==='secret'?{t:'secret',id:uid(),role:v.role,text:v.text.slice(0,2000),...icOf(v)}
   :v.k==='narr'?{t:'narr',id:uid(),text:v.text.slice(0,1000)}
   :v.k==='tap'?{t:'tap',id:uid(),label:(v.label||'').slice(0,20)}
+  :v.k==='wait'?{t:'wait',id:uid(),sec:Math.min(5,Math.max(1,Math.round(v.sec)||2))}
   :{t:'system',id:uid(),title:v.pages[0].title.slice(0,30),body:v.pages[0].body.slice(0,2000),
      ...(v.pages.length>1?{pages:v.pages.map(p=>({title:p.title.slice(0,30),body:p.body.slice(0,2000)}))}:{}),
      ...(v.role===0||v.role===1?{role:v.role}:{})});
@@ -1109,6 +1127,7 @@ function openRoom(id){
   unLog=api.watchLog(id,list=>{
     list.forEach(e=>{if(seenLog.has(e.id))return;seenLog.add(e.id);
       if(e.t==='narr'&&logLoaded&&!reduce())NARRT.set(e.id,Date.now());
+      if(e.t==='wait'&&logLoaded)WAITLIVE.add(e.id);
       if(logLoaded&&e.t==='dice'&&e.by!==ME.uid&&!anim.has(e.id)&&!reduce()&&Date.now()-e.at<6000)anim.set(e.id,{start:Date.now(),dur:ROLL_MS});
       if(logLoaded&&e.t==='duel'&&Date.now()-e.at<20000)showDuel(e);
       if(logLoaded&&e.t==='coin'&&!COINANIM.has(e.id)&&!reduce()&&Date.now()-e.at<6000){COINANIM.set(e.id,Date.now());setTimeout(()=>{if($('#play').classList.contains('on')){renderFeed();renderStage()}},COIN_MS+50)}});
@@ -1182,8 +1201,8 @@ function renderStage(){
   const res=s.check&&!rolling?`<p class="hint">${tH('check_result',{숫자:s.check.total,결과:tH(s.check.ok?'success':'fail')})}</p>`:'';
   const tbar=ROOM.local?`<div class="testbar"><span class="tl">${tH('test_label')}</span><span class="small">${tH('test_now')}</span>${['A','B'].map(w=>`<button data-lspk="${w}" aria-pressed="${speaker===w}">${esc(slotNick(w))}</button>`).join('')}<span class="sp"></span><button id="testEnd">${tH('test_end')}</button></div>`:'';
   const th=tapHold(s.log);
-  if(th){el.innerHTML=tbar+`<div class="sum">${LANTERN}<button class="st" id="sumBtn" aria-expanded="${drawerOpen}" aria-controls="stageMore"><b>${tH('tap_wait')}</b><small>${esc(s.title)}</small></button><button id="sndBtn" class="snd" aria-pressed="${soundOn}" aria-label="${tH(soundOn?'snd_off':'snd_on')}">${soundOn?SPEAKER_ON:SPEAKER_OFF}</button><button class="hot cut" data-trev="${esc(th.id)}">${NT(th.label||t('tap_btn'))}</button></div>
-  <div class="more" id="stageMore"${drawerOpen?'':' hidden'}><div class="snds">${soundRows(s)}<p class="small" style="margin:0">${tH('snd_hint')}</p></div><p class="hint">${tH('hint_tap')}</p>
+  if(th){const tw=th.t==='wait';el.innerHTML=tbar+`<div class="sum">${LANTERN}<button class="st" id="sumBtn" aria-expanded="${drawerOpen}" aria-controls="stageMore"><b>${tH(tw?'wait_now':'tap_wait')}</b><small>${esc(s.title)}</small></button><button id="sndBtn" class="snd" aria-pressed="${soundOn}" aria-label="${tH(soundOn?'snd_off':'snd_on')}">${soundOn?SPEAKER_ON:SPEAKER_OFF}</button>${tw?'':`<button class="hot cut" data-trev="${esc(th.id)}">${NT(th.label||t('tap_btn'))}</button>`}</div>
+  <div class="more" id="stageMore"${drawerOpen?'':' hidden'}><div class="snds">${soundRows(s)}<p class="small" style="margin:0">${tH('snd_hint')}</p></div><p class="hint">${tH(tw?'hint_wait':'hint_tap')}</p>
     <p class="small" style="margin:0">${tH('room_code_line',{코드:esc(s.code)})}</p><div class="row"><button id="leaveRoom">${tH('room_leave')}</button></div></div>`;
     $('#handle').setAttribute('aria-expanded',drawerOpen);return}
   el.innerHTML=tbar+`<div class="sum">${mHide||gateOn?LANTERN:YullEditor.icon(sc.icon||'')}<button class="st" id="sumBtn" aria-expanded="${drawerOpen}" aria-controls="stageMore"><b>${mHide?tH('mission_arrived'):NT(sc.name)}</b><small>${esc(s.title)} · ${meta}</small></button><button id="sndBtn" class="snd" aria-pressed="${soundOn}" aria-label="${tH(soundOn?'snd_off':'snd_on')}">${soundOn?SPEAKER_ON:SPEAKER_OFF}</button>${act}</div>
@@ -1350,7 +1369,7 @@ function plain0(s,ooc){
     else if(e.t==='clue')L.push(`[${t('clue_label')}] ${F(e.name)}`,...(e.text?[P(e.text)]:[]),'');
     else if(e.t==='secret')L.push(`[${t('secret_label')}]`,P(e.text),'');
     else if(e.t==='narr')L.push(P(e.text),'');
-    else if(e.t==='tap'){}
+    else if(e.t==='tap'||e.t==='wait'){}
     else if(e.t==='system')sysPagesOf(e).forEach(p=>L.push(`[${t('sys_label')}${p.title?' · '+F(p.title):''}]`,P(p.body),''));
     else if(e.t==='done')L.push(`* ${t('log_done',{미션:F(e.label)})}`,'');
     else if(e.t==='coin'){const pl=s.players||{},nm=w=>(pl[w]&&(pl[w].nick||pl[w].name))||w,o=e.win==='A'?'B':'A';L.push(`* ${t('coin_result',{이름1:nm(e.win),역할1:e.p0,이름2:nm(o),역할2:e.p1})}`,'')}
