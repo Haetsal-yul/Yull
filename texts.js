@@ -344,4 +344,12 @@ const TEXT={
   ed_f_end_kindtext:'종류 글 (12자까지)', ed_f_end_body:'엔딩 본문',
   ed_end_tip2:'종류·본문·아이콘 중 하나라도 있으면 엔딩 화면으로 크게 보임 · 비우면 예전처럼 한 줄',
   end_label:'ENDING', end_fin:'— 끝 —', end_fin_txt:'끝', end_default:'엔딩',
+  /* ===== 공지 ===== */
+  ed_t_notice:'공지', ed_notice_default:'시작 전 안내', ed_notice_untitled:'제목 없음',
+  ed_f_notice_title:'공지 제목', ed_f_notice_body:'공지 내용 (이야기 소개 · 진행 안내 등)',
+  ed_notice_roles_on:'역할 소개 덧붙이기', ed_f_notice_role:'{역할} 소개',
+  ed_f_notice_tags:'주의 태그 (쉼표로 나눔 · 8개까지)', ed_notice_tags_ph:'예: 리버스 있음, 유혈 묘사, 새드 엔딩 있음',
+  ed_notice_tip:'시작 바로 뒤에 이어 두면 방을 만드는 순간 기록 맨 위에 먼저 뜸 (들어오는 사람도 역할을 고르기 전에 읽음) · 이야기 중간에 두면 지나가는 순간 뜸',
+  ed_e_notice_empty:'공지 제목이나 내용이 비어 있음',
+  notice_label:'NOTICE', notice_tags:'주의',
 };

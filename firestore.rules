@@ -1,5 +1,5 @@
 rules_version = '2';
-// 역극 테이블 · Firestore 접근 규칙 (4-13: 계정, 초대 코드, 캐릭터, 시나리오, 방, 도배 방지)
+// 역극 테이블 · Firestore 접근 규칙 (4-14: 계정, 초대 코드, 캐릭터, 시나리오, 방, 도배 방지)
 // Firebase 콘솔 → Firestore Database → 규칙 탭에 전체를 붙여넣고 게시.
 service cloud.firestore {
   match /databases/{db}/documents {
@@ -468,6 +468,16 @@ service cloud.firestore {
             (d().t == 'narr'
               && d().keys().hasOnly(['t', 'id', 'text', 'by', 'at'])
               && fits(d().text, 1000)
+              && (!exists(roomPath())
+                  || get(roomPath()).data.state.scene != after().state.scene
+                  || (after().state.ended == true && get(roomPath()).data.state.ended == false)))
+            ||
+            // 공지: 방을 만들 때(시작 바로 뒤 공지), 또는 장면이 바뀌거나 끝나는 거래 안에서만
+            (d().t == 'notice'
+              && d().keys().hasOnly(['t', 'id', 'title', 'body', 'rd', 'tags', 'by', 'at'])
+              && fits(d().title, 40) && fits(d().body, 4000)
+              && (!('rd' in d()) || (d().rd is list && d().rd.size() <= 2))
+              && (!('tags' in d()) || (d().tags is list && d().tags.size() <= 8))
               && (!exists(roomPath())
                   || get(roomPath()).data.state.scene != after().state.scene
                   || (after().state.ended == true && get(roomPath()).data.state.ended == false)))
