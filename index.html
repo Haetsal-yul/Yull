@@ -570,6 +570,9 @@ label.f{display:grid;gap:4px;font-size:13px;color:var(--mute)}
 
 <style>
 #write.view.on{padding:0}
+/* 편집기 화면: 플레이 서랍용 아래 여백을 빼고 페이지는 움직이지 않게 (메뉴 바가 늘 머리글 바로 아래) */
+body.vw-write{padding-bottom:0}
+@media (min-width:900px){html:has(body.vw-write),body.vw-write{overflow:hidden;overscroll-behavior:none}}
 .flow{display:grid;gap:8px}
 .step{border-inline-start:4px solid var(--p1);padding:4px 10px}
 .step.x{border-color:var(--hot)}
@@ -1837,6 +1840,7 @@ function renderLook(){
 
 function show(v){
   document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id===v));
+  document.body.classList.toggle('vw-write',v==='write');
   $('nav > [data-v=play]').setAttribute('aria-selected',v==='play');
   $('#menuList').querySelectorAll('[data-v]').forEach(b=>{if(b.dataset.v===v)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
   $('#menuLabel').textContent=t(v==='play'?'nav_menu':'nav_'+v);
@@ -1969,6 +1973,7 @@ $('#drawerMin').addEventListener('click',()=>setMin(!drawerMin));
   hd.addEventListener('touchend',e=>{if(y0==null)return;const dy=e.changedTouches[0].clientY-y0;y0=null;if(dy>40&&!drawerOpen&&matchMedia('(max-width:720px)').matches){e.preventDefault();setMin(true)}else if(dy<-40&&drawerMin){e.preventDefault();setMin(false)}})})();
 const syncDh=()=>{if(!$('#drawer').hidden)document.documentElement.style.setProperty('--dh',$('#drawer').offsetHeight+'px')};
 if(window.ResizeObserver)new ResizeObserver(syncDh).observe($('#drawer'));
+if(window.ResizeObserver)new ResizeObserver(()=>document.documentElement.style.setProperty('--hh',document.querySelector('header').offsetHeight+'px')).observe(document.querySelector('header'),{box:'border-box'});
 $('#stage').addEventListener('click',e=>{if(e.target.closest('#sndBtn')){soundOn=!soundOn;applySound();renderStage()}});
 $('#stage').addEventListener('change',e=>{
   const sel=e.target.closest('select[data-ch]');if(sel){pickSound(sel.dataset.ch,sel.value);return}
