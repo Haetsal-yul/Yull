@@ -613,7 +613,7 @@ input[type=range]{width:120px;padding:0;border:0;background:transparent;accent-c
   <div id="drawer">
     <div class="hrow"><button id="handle" aria-expanded="false" aria-controls="stageMore" data-ta="drawer_toggle"><span></span></button><button id="drawerMin" class="dmin" aria-pressed="false" data-ta="drawer_min"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
     <div id="stage"></div>
-    <div id="failbar" class="failbar" hidden><span></span><button id="failCopy" class="cut" data-t="fail_copy"></button><button id="failX" data-ta="fail_close">×</button></div>
+    <div id="failbar" class="failbar" hidden><span></span><button id="failProbe" class="cut" data-t="fail_probe"></button><button id="failCopy" class="cut" data-t="fail_copy"></button><button id="failX" data-ta="fail_close">×</button></div>
     <div id="composer">
       <div id="typing" class="typing" aria-live="polite"></div>
       <div class="crow">
@@ -2371,6 +2371,12 @@ $('#menuList').addEventListener('keydown',e=>{const it=[...$('#menuList').queryS
   else if(e.key==='ArrowUp'){e.preventDefault();it[(i-1+it.length)%it.length].focus()}});
 $('#failCopy').addEventListener('click',async()=>{if(!LASTFAIL)return;const txt=JSON.stringify(LASTFAIL,null,1);try{await navigator.clipboard.writeText(txt);toast(t('fail_copied'))}catch(x){prompt(t('fail_copy_manual'),txt)}});
 $('#failX').addEventListener('click',()=>{LASTFAIL=null;renderFailBar()});
+/* 규칙 점검: 거절된 방 상태 전/후로 규칙 조각을 하나씩 서버에 물어봄 → 결과를 오류 정보에 붙임 */
+$('#failProbe').addEventListener('click',async()=>{const F=LASTFAIL;if(!F||!F.before||!F.after||!F.node||!ROOM||ROOM.local||!FBAPI.probe)return;
+  const b=$('#failProbe');b.disabled=true;toast(t('fail_probing'));const me=F.me,you=me==='A'?'B':'A',out={};
+  for(const k of['true','shape','stays','alt','items','grp','item0','kind','roller','same','duel0','rolled','you0','ckeys','cid','total','okc','band','stayOk'])
+    out[k]=await FBAPI.probe(ROOM.id,{t:k,g:F.node,s0:F.before,s1:F.after,me,you});
+  F.probe=out;b.disabled=false;const bad=Object.keys(out).filter(k=>out[k]!=='ok');toast(t('fail_probed',{결과:bad.length?bad.join(', '):'-'}))});
 $('#stage').addEventListener('click',e=>{const r=e.target.closest('[data-ready]');if(r)toggleReady(r.dataset.ready);if(e.target.closest('#rollchk'))rollCheck();
   const o=e.target.closest('[data-opt]');if(o&&!o.disabled)pickOpt(+o.dataset.opt);
   const so=e.target.closest('[data-sopt]');if(so&&!so.disabled)pickSecret(+so.dataset.sopt);

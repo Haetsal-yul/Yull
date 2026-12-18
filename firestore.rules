@@ -1,5 +1,5 @@
 rules_version = '2';
-// 역극 테이블 · Firestore 접근 규칙 (4-26: 계정, 초대 코드, 캐릭터, 시나리오, 방, 도배 방지)
+// 역극 테이블 · Firestore 접근 규칙 (4-28: 계정, 초대 코드, 캐릭터, 시나리오, 방, 도배 방지)
 // Firebase 콘솔 → Firestore Database → 규칙 탭에 전체를 붙여넣고 게시.
 service cloud.firestore {
   match /databases/{db}/documents {
@@ -802,6 +802,52 @@ service cloud.firestore {
       }
 
       // 잡담: 쓰기만 가능, 도배 방지 기록과 같은 거래에서만
+      // 규칙 점검(원인 찾기용): 방에 있는 사람이 방 상태 전/후를 넣어 규칙의 한 조각만 따로 확인 · 저장되는 문서는 읽을 수 없음
+      function probeOk(p) {
+        let g = p.g; let s0 = p.s0; let s1 = p.s1; let me = p.me; let you = p.you;
+        return p.t == 'shape' ? stateShape(s1)
+          : p.t == 'stays' ? stays(s0, s1)
+          : p.t == 'alt' ? (altOf(s1) == altOf(s0))
+          : p.t == 'items' ? (itemsOf(s1) == itemsOf(s0))
+          : p.t == 'grp' ? (g.k != 'r' && rolesOf(s1) == rolesOf(s0) && posOf(s1) == posOf(s0) && castOf(s1) == castOf(s0) && triesOf(s1) == triesOf(s0))
+          : p.t == 'kind' ? (g.k == 'c' && chkW(g) != 0)
+          : p.t == 'roller' ? rollerOk(g, s0, me)
+          : p.t == 'same' ? (s0.check == null && s1.ready == s0.ready && s1.pick == s0.pick)
+          : p.t == 'duel0' ? (s0.duel == {'A': null, 'B': null})
+          : p.t == 'rolled' ? rolled(s1.duel[me])
+          : p.t == 'you0' ? (s1.duel[you] == null)
+          : p.t == 'ckeys' ? s1.check.keys().hasOnly(['id', 'total', 'ok', 'band'])
+          : p.t == 'cid' ? fits(s1.check.id, 40)
+          : p.t == 'total' ? (s1.check.total == s1.duel[me])
+          : p.t == 'okc' ? (s1.check.ok == (s1.check.total >= g.c))
+          : p.t == 'band' ? bandOk(g, s1.check)
+          : p.t == 'item0' ? !itemStay(g, s0, s1, me, you)
+          : p.t == 'stayOk' ? stayOk(g, s0, s1, me, you)
+          : p.t == 'true' ? true
+          : false;
+      }
+      match /probe/{pid} {
+        allow get, list: if false;
+        allow create: if inRoom() && request.resource.data.keys().hasOnly(['t', 'g', 's0', 's1', 'me', 'you'])
+          && request.resource.data.me in ['A', 'B'] && request.resource.data.you in ['A', 'B'] && probeOk(request.resource.data);
+        allow update, delete: if false;
+      }
+
+      // 입력 중 표시: 자리(A/B)마다 하나 · 내 자리만 · 1초에 한 번까지(멈춤은 언제나)
+      // 갈라진 동안에는 캐릭터 대사 입력 중을 보내지 않음(상대에게 새지 않게) · 잡담이 막혀 있으면 잡담 입력 중도 보내지 않음
+      match /typing/{slot} {
+        allow read: if inRoom();
+        allow create, update: if inRoom() && slot == roleIn(get(roomPath()).data)
+          && request.resource.data.keys().hasOnly(['ch', 'by', 'at'])
+          && request.resource.data.by == request.auth.uid
+          && request.resource.data.at == request.time
+          && request.resource.data.ch in ['ic', 'ooc', '']
+          && (request.resource.data.ch != 'ic' || spOf(get(roomPath()).data.state) == null)
+          && (request.resource.data.ch != 'ooc' || !oocMuted(get(roomPath()).data))
+          && (request.resource.data.ch == '' || resource == null || request.time > resource.data.at + duration.value(1, 's'));
+        allow delete: if false;
+      }
+
       match /ooc/{eid} {
         allow read: if inRoom();
         allow create: if inRoom() && !oocMuted(get(roomPath()).data)
