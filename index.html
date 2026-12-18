@@ -578,6 +578,14 @@ input[type=range]{width:120px;padding:0;border:0;background:transparent;accent-c
 .oc b{font-size:13px;display:block}
 #ooc .foot{padding:12px 16px;border-top:1px solid var(--line);display:grid;gap:6px}
 #oocSend{flex:none;white-space:nowrap}
+.failbar{display:flex;align-items:center;gap:8px;margin:0 0 8px;padding:8px 10px;border:1px solid var(--hot);border-radius:10px;font-size:12.5px;color:var(--ink)}.failbar[hidden]{display:none}.failbar span{flex:1}.failbar button{padding:4px 10px;font-size:12px}
+.typing{min-height:18px;font-size:12px;color:var(--mute);display:flex;gap:12px;flex-wrap:wrap;align-items:center;padding:0 4px 4px}
+.typing:empty{min-height:0;padding:0}
+.typing .ty{display:inline-flex;align-items:center;gap:5px}.typing .ty.me{opacity:.7}
+.typing .ty i{display:inline-flex;gap:2px}.typing .ty i b{width:4px;height:4px;border-radius:50%;background:currentColor;animation:tyb 1.2s infinite ease-in-out}
+.typing .ty i b:nth-child(2){animation-delay:.15s}.typing .ty i b:nth-child(3){animation-delay:.3s}
+@keyframes tyb{0%,60%,100%{opacity:.25;transform:translateY(0)}30%{opacity:1;transform:translateY(-2px)}}
+@media (prefers-reduced-motion:reduce){.typing .ty i b{animation:none;opacity:.6}}
 #ooc.muted #oocIn{opacity:.55}#ooc.muted #oocWho{color:var(--hot)}.fab.muted{opacity:.55}
 </style>
 <section id="play" class="view on">
@@ -603,7 +611,9 @@ input[type=range]{width:120px;padding:0;border:0;background:transparent;accent-c
   <div id="drawer">
     <div class="hrow"><button id="handle" aria-expanded="false" aria-controls="stageMore" data-ta="drawer_toggle"><span></span></button><button id="drawerMin" class="dmin" aria-pressed="false" data-ta="drawer_min"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
     <div id="stage"></div>
+    <div id="failbar" class="failbar" hidden><span></span><button id="failCopy" class="cut" data-t="fail_copy"></button><button id="failX" data-ta="fail_close">×</button></div>
     <div id="composer">
+      <div id="typing" class="typing" aria-live="polite"></div>
       <div class="crow">
         <div class="seg" id="spk" data-ta="composer_who"></div>
         <textarea id="msg" rows="1" data-ta="composer_label"></textarea>
@@ -620,6 +630,7 @@ input[type=range]{width:120px;padding:0;border:0;background:transparent;accent-c
   <div class="oh"><b data-t="ooc_title"></b><button id="oocClose" data-t="ooc_close"></button></div>
   <div id="oocFeed"></div>
   <div class="foot">
+    <div id="oocTyping" class="typing" aria-live="polite"></div>
     <div class="row" style="flex-wrap:nowrap"><input id="oocIn" maxlength="300" data-tp="ooc_placeholder"><button id="oocSend" data-t="send_btn"></button></div>
     <p class="small" id="oocWho" style="margin:0"></p>
   </div>
@@ -967,7 +978,7 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast(t
 function saveV(){try{localStorage.setItem(VKEY,JSON.stringify(V))}catch(e){}}
 /* ===== 방 상태 ===== */
 let ROOM=null,ROOMLOG=[],ROOMOOC=[],MYROOMS=[],SCENARIOS=[],PROFS=new Map(),seenLog=new Set(),logLoaded=false;
-let unRoom=null,unLog=null,unOoc=null,unMyRooms=null,unScen=null;
+let unRoom=null,unLog=null,unOoc=null,unMyRooms=null,unScen=null,unTyp=null;
 const curS=()=>ROOM?{id:ROOM.id,title:ROOM.title,src:ROOM.src,started:ROOM.createdAt,scene:ROOM.state.scene,ready:ROOM.state.ready||{A:false,B:false},check:ROOM.state.check,ended:ROOM.state.ended,clues:ROOM.state.clues||[],pick:ROOM.state.pick||{A:null,B:null},duel:ROOM.state.duel||{A:null,B:null},roles:ROOM.state.roles||{A:null,B:null},cast:ROOM.state.cast||null,pos:ROOM.state.pos||null,myRole:speaker&&ROOM.state.roles?ROOM.state.roles[speaker]:null,tries:ROOM.state.tries||0,items:ROOM.state.items||null,vars:ROOM.state.vars||null,sp:ROOM.state.sp||null,mute:!!ROOM.state.mute,log:ROOMLOG,ooc:ROOMOOC,sound:ROOM.sound||{},players:ROOM.players,code:ROOM.code}:null;
 /* 시나리오 읽기: 노드 형식이면 편집기 해석, 예전 글 형식이면 장면 이름을 id로 사용 */
 const SCEN=new Map();
@@ -1355,7 +1366,11 @@ const eventLogs=w=>w.events.filter(v=>v.k!=='mute').map(v=>v.k==='clue'?{t:'clue
 const FRESH={A:false,B:false},NONE={A:null,B:null};
 /* 한 거래에서 쓴 기록은 시각이 같아서, 문서 이름 순서로 차례를 지킴 */
 const seqIds=logs=>{if(logs.length<2)return logs;const base=Date.now().toString(36),r=Math.random().toString(36).slice(2,6);return logs.map((e,i)=>e.t==='dice'?e:{...e,id:base+String(i).padStart(2,'0')+r})};
-async function act(fn){try{return await RAPI().step(ROOM.id,rd=>{const res=fn(rd);if(res)res.logs=seqIds(res.logs||[]);return res})}catch(e){toast(errText(e));return null}}
+/* 서버가 거절한 동작: 무엇을 쓰려 했는지 남겨 두고, 서랍 위에 [오류 정보 복사]를 띄움 (원인 찾기용 · 비밀번호 같은 건 들어 있지 않음) */
+let LASTFAIL=null;
+function noteFail(kind,e,info){const s=curS();LASTFAIL={at:new Date().toISOString(),kind,code:(e&&e.code)||'',msg:String(e&&e.message||'').slice(0,300),me:speaker,scene:s&&s.scene,...info};console.warn('[yull] rejected',LASTFAIL);try{renderFailBar()}catch(x){}}
+function renderFailBar(){const el=$('#failbar');if(!el)return;el.hidden=!LASTFAIL||!ROOM||ROOM.local;if(!el.hidden)el.querySelector('span').textContent=t('fail_bar')}
+async function act(fn){let tried=null;try{return await RAPI().step(ROOM.id,rd=>{const res=fn(rd);if(res)res.logs=seqIds(res.logs||[]);tried=res?{before:rd.state,after:res.state,node:rd.graph&&rd.graph[rd.state&&rd.state.scene],players:rd.players&&{A:rd.players.A&&{name:rd.players.A.name},B:rd.players.B&&{name:rd.players.B.name}},logs:res.logs}:null;return res})}catch(e){if(e&&(e.code==='permission-denied'||e.code==='not-found'))noteFail('state',e,tried||{});toast(ROOM&&!ROOM.local&&e&&e.code==='permission-denied'?t('err_rule'):errText(e));return null}}
 /* 본문을 나눈 장면: 첫 조각은 장면 카드에, 나머지는 멈춤/버튼 + 본문 모양 문구로 · 지향점은 마지막 조각 아래에 */
 const sceneLogs=(sc,items,roles)=>{const b=sceneLog(sc,items,roles);if(!sc.sparts||!b.look)return[b];const P=sc.sparts,out=[{...b,story:P[0].text.slice(0,6000),cont:true}];
   P.slice(1).forEach((p,i)=>{const g=p.gate||{k:'wait',sec:2},last=i===P.length-2;out.push(g.k==='tap'?{t:'tap',id:uid(),label:(g.label||'').slice(0,20)}:{t:'wait',id:uid(),sec:Math.min(5,Math.max(1,Math.round(g.sec)||2))});
@@ -1628,17 +1643,38 @@ async function duelRoll(){
 }
 let logLast=0;
 const tooFast=()=>{if(ROOM&&ROOM.local)return false;const now=Date.now();if(now-logLast<1000){toast(t('ooc_too_fast'));return true}logLast=now;return false};
-const sendErr=e=>toast(e&&e.code==='permission-denied'?t('send_blocked'):errText(e));
+const sendErr=(e,info)=>{if(e&&e.code==='permission-denied')noteFail('log',e,info||{});toast(e&&e.code==='permission-denied'?t('send_blocked'):errText(e))};
 async function send(){
   const box=$('#msg'),v=box.value.trim(),s=curS();if(!v||!s||s.ended||!speaker)return;
   if(!segs(v).length){toast(t('empty_msg'));return}
   if(legacy()||tooFast())return;
   const p=slotP(speaker)||{name:speaker};
-  box.value='';growMsg();$('#pv').innerHTML='';drawerOpen=false;renderStage();
+  box.value='';growMsg();$('#pv').innerHTML='';drawerOpen=false;renderStage();typStop();
   try{await RAPI().addLog(ROOM.id,{t:'msg',id:uid(),who:speaker,pk:p.id||'',name:p.name,color:p.color||'',text:v.slice(0,4000),...spTag()})}
   catch(e){box.value=v;growMsg();sendErr(e)}
 }
 const oocLast={at:0,text:'',rep:0};
+/* 입력 중 표시 · 보내는 쪽: 입력이 이어지는 동안 3초마다 한 번 알림, 비우거나 보내거나 칸을 떠나면 멈춤
+   받는 쪽: 마지막 알림을 받은 지 6초가 지나면 저절로 사라짐 · 갈라진 동안 상대의 대사 입력 중은 안 보임 · 잡담이 막히면 잡담 입력 중도 안 보임 */
+let TYP={},TYPME={ch:'',t:0,sent:0},typT=null;
+const TYP_SEND=3000,TYP_SHOW=6000;
+function typAllowed(ch,s){if(!s||s.ended||!speaker)return false;if(ch==='ic')return!s.sp;if(ch==='ooc')return!oocMuted(s);return false}
+function typSend(ch){if(!ROOM||!speaker)return;const api=RAPI();if(!api.setTyping)return;TYPME.sent=Date.now();api.setTyping(ROOM.id,speaker,ch).catch(()=>{})}
+function typInput(ch,v){const s=curS(),on=!!String(v||'').trim();
+  if(!on){if(TYPME.ch===ch)typStop();return}
+  TYPME.t=Date.now();const was=TYPME.ch;TYPME.ch=ch;renderTyping();
+  if(typAllowed(ch,s)&&(was!==ch||Date.now()-TYPME.sent>=TYP_SEND))typSend(ch);
+  clearTimeout(typT);typT=setTimeout(()=>{if(Date.now()-TYPME.t>=TYP_SHOW-500&&TYPME.ch)typStop()},TYP_SHOW)}
+function typStop(){clearTimeout(typT);const was=TYPME.ch;TYPME={ch:'',t:0,sent:0};if(was&&ROOM&&speaker&&RAPI().setTyping)RAPI().setTyping(ROOM.id,speaker,'').catch(()=>{});renderTyping()}
+let typRT=null;
+function renderTyping(){const s=curS(),a=$('#typing'),b=$('#oocTyping');if(!a||!b)return;clearTimeout(typRT);
+  if(!s||s.ended){a.innerHTML=b.innerHTML='';return}
+  const now=Date.now(),dots='<i aria-hidden="true"><b></b><b></b><b></b></i>',line=(w,me)=>`<span class="ty${me?' me':''}">${dots}${tH(me?'typing_me':'typing_other',{이름:esc(slotName(w))})}</span>`;
+  const out={ic:[],ooc:[]};let next=0;
+  ['A','B'].forEach(w=>{if(w===speaker){if(TYPME.ch&&now-TYPME.t<TYP_SHOW)out[TYPME.ch].push(line(w,true));return}
+    if(ROOM&&ROOM.local)return;const v=TYP[w];if(!v||!v.ch||v.by===ME.uid)return;const left=TYP_SHOW-(now-v.t);if(left<=0)return;
+    if(v.ch==='ic'&&s.sp)return;if(v.ch==='ooc'&&oocMuted(s))return;out[v.ch].push(line(w,false));next=next?Math.min(next,left):left});
+  a.innerHTML=out.ic.join('');b.innerHTML=out.ooc.join('');if(next)typRT=setTimeout(renderTyping,next+50)}
 /* 잡담 막힘: [잡담 막기]를 지난 뒤, 또는 '갈라진 동안 잡담 막기'를 켠 갈라지기에서 갈라져 있는 동안 · 엔딩 뒤에는 늘 열림 */
 const oocMuted=s=>{if(!s||s.ended)return false;if(s.mute)return true;if(!s.sp)return false;const n=scen(s.src).nodes[s.scene];return!!(n&&n.t==='split'&&n.mu)};
 let muteWas=null;
@@ -1650,7 +1686,7 @@ async function sendOoc(){
   const L=oocLast,now=Date.now();
   if(now-L.at<1000){toast(t('ooc_too_fast'));return}
   if(v===L.text){if(L.rep>=1){toast(t('ooc_repeat'));return}L.rep++}else L.rep=0;
-  L.at=now;L.text=v;inp.value='';
+  L.at=now;L.text=v;inp.value='';typStop();
   const p=slotP(speaker)||{name:speaker};
   try{await RAPI().addOoc(ROOM.id,{id:uid(),who:speaker,pk:p.id||'',name:p.name,text:v.slice(0,300)})}catch(e){inp.value=v;sendErr(e)}
 }
@@ -1659,7 +1695,7 @@ async function sendOoc(){
 /* ===== 시험 방: 서버에 쓰지 않고 이 브라우저 안에서만 도는 방 (혼자서 A·B를 번갈아 조작) ===== */
 const LOCAL_ID='__test';
 const LOCAL=(()=>{
-  let room=null,log=[],ooc=[];const subs={room:new Set(),log:new Set(),ooc:new Set()};
+  let room=null,log=[],ooc=[],typ={};const subs={room:new Set(),log:new Set(),ooc:new Set()},tsubs=new Set();
   const cp=v=>JSON.parse(JSON.stringify(v));
   const emit=k=>subs[k].forEach(cb=>cb(k==='room'?(room?{...cp(room),id:LOCAL_ID}:null):cp(k==='log'?log:ooc)));
   const w=(k,cb)=>{subs[k].add(cb);setTimeout(()=>emit(k));return()=>subs[k].delete(cb)};
@@ -1670,6 +1706,8 @@ const LOCAL=(()=>{
     step:async(id,fn)=>{if(!room)return null;const res=fn(cp(room));if(!res)return null;room.state=cp(res.state);const now=Date.now();(res.logs||[]).forEach((e,i)=>log.push({...e,by:ME.uid,at:now+i}));emit('room');emit('log');return true},
     addLog:async(id,e)=>{log.push({...e,by:ME.uid,at:Date.now()});emit('log')},
     addOoc:async(id,e)=>{ooc.push({...e,by:ME.uid,at:Date.now()});emit('ooc')},
+    watchTyping:(id,cb)=>{const f=()=>cb(cp(typ));tsubs.add(f);setTimeout(f);return()=>tsubs.delete(f)},
+    setTyping:async(id,slot,ch)=>{typ[slot]={ch,by:ME.uid};tsubs.forEach(f=>f())},
     setSound:async(id,ch,v)=>{room.sound[ch]=v;emit('room')}
   };
 })();
@@ -1741,13 +1779,13 @@ function testDialog(src){
 }
 function closeRoom(){
   if(ROOM&&ROOM.local)LOCAL.end();
-  [unRoom,unLog,unOoc].forEach(f=>f&&f());unRoom=unLog=unOoc=null;
+  [unRoom,unLog,unOoc,unTyp].forEach(f=>f&&f());unRoom=unLog=unOoc=unTyp=null;typStop();TYP={};
   ROOM=null;ROOMLOG=[];ROOMOOC=[];V.curRoom=null;saveV();speaker=null;
 }
 function openRoom(id){
   const api=id===LOCAL_ID?LOCAL:FBAPI;
   if(!(ROOM&&ROOM.local&&id===LOCAL_ID))closeRoom();
-  else{[unRoom,unLog,unOoc].forEach(f=>f&&f());unRoom=unLog=unOoc=null}
+  else{[unRoom,unLog,unOoc,unTyp].forEach(f=>f&&f());unRoom=unLog=unOoc=unTyp=null;typStop();TYP={}}
   V.curRoom=id===LOCAL_ID?null:id;saveV();seenLog=new Set();logLoaded=false;drawerOpen=false;
   unRoom=api.watchRoom(id,r=>{
     if(!r){if(ROOM&&!ROOM.local&&id!==LOCAL_ID){closeRoom();renderPlay()}return}
@@ -1768,6 +1806,7 @@ function openRoom(id){
     if($('#play').classList.contains('on')){renderFeed();renderStage()}
   });
   unOoc=api.watchOoc(id,list=>{ROOMOOC=list;renderDot();if(!$('#ooc').hidden)renderOoc()});
+  if(api.watchTyping)unTyp=api.watchTyping(id,o=>{const now=Date.now();Object.entries(o||{}).forEach(([k,v])=>{const p=TYP[k];if(!p||p.ch!==v.ch||p.by!==v.by||p.at!==v.at)TYP[k]={ch:v.ch,by:v.by,at:v.at,t:now}});renderTyping()});
   show('play');
 }
 const newRoomCode=()=>{const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r=new Uint32Array(6);crypto.getRandomValues(r);return[...r].map(x=>A[x%A.length]).join('')};
@@ -2036,7 +2075,7 @@ function renderOoc(){
   renderDot();
 }
 function renderPlay(){
-  const inRoom=!!ROOM;try{oocLock(curS())}catch(e){}
+  const inRoom=!!ROOM;try{oocLock(curS());renderTyping()}catch(e){}
   $('#lobby').hidden=inRoom;$('#play .feedwrap').hidden=!inRoom;$('#drawer').hidden=!inRoom;
   document.documentElement.style.setProperty('--dh',(inRoom?$('#drawer').offsetHeight:0)+'px');
   if(!inRoom){renderLobby();renderDot();applySound();return}
@@ -2321,6 +2360,8 @@ $('#menuList').addEventListener('keydown',e=>{const it=[...$('#menuList').queryS
   if(e.key==='Escape'){setMenu(false);$('#menuBtn').focus()}
   else if(e.key==='ArrowDown'){e.preventDefault();it[(i+1)%it.length].focus()}
   else if(e.key==='ArrowUp'){e.preventDefault();it[(i-1+it.length)%it.length].focus()}});
+$('#failCopy').addEventListener('click',async()=>{if(!LASTFAIL)return;const txt=JSON.stringify(LASTFAIL,null,1);try{await navigator.clipboard.writeText(txt);toast(t('fail_copied'))}catch(x){prompt(t('fail_copy_manual'),txt)}});
+$('#failX').addEventListener('click',()=>{LASTFAIL=null;renderFailBar()});
 $('#stage').addEventListener('click',e=>{const r=e.target.closest('[data-ready]');if(r)toggleReady(r.dataset.ready);if(e.target.closest('#rollchk'))rollCheck();
   const o=e.target.closest('[data-opt]');if(o&&!o.disabled)pickOpt(+o.dataset.opt);
   const so=e.target.closest('[data-sopt]');if(so&&!so.disabled)pickSecret(+so.dataset.sopt);
@@ -2376,7 +2417,7 @@ const drawerWatch=new ResizeObserver(()=>{const on=$('#play').classList.contains
 const growMsg=()=>{const m=$('#msg');m.style.height='auto';m.style.height=Math.min(m.scrollHeight+2,160)+'px'};
 $('#send').addEventListener('click',send);
 $('#msg').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();send()}});
-$('#msg').addEventListener('input',e=>{growMsg();$('#pv').innerHTML=segs(e.target.value).map(g=>`<p class="${g.k}">${esc(g.text)}</p>`).join('')});
+$('#msg').addEventListener('input',e=>{growMsg();typInput('ic',e.target.value);$('#pv').innerHTML=segs(e.target.value).map(g=>`<p class="${g.k}">${esc(g.text)}</p>`).join('')});
 $('#oocBtn').addEventListener('click',()=>{$('#ooc').hidden=false;$('#oocBtn').hidden=true;renderOoc();$('#oocIn').focus()});
 function setHelp(open){$('#help').hidden=!open;$('#helpBtn').setAttribute('aria-expanded',open)}
 $('#helpBtn').addEventListener('click',()=>setHelp($('#help').hidden));
@@ -2384,6 +2425,8 @@ $('#helpClose').addEventListener('click',()=>{setHelp(false);$('#helpBtn').focus
 $('#help').addEventListener('keydown',e=>{if(e.key==='Escape'){setHelp(false);$('#helpBtn').focus()}});
 $('#oocClose').addEventListener('click',()=>{$('#ooc').hidden=true;$('#oocBtn').hidden=!curS();$('#oocBtn').focus()});
 $('#oocSend').addEventListener('click',sendOoc);
+$('#oocIn').addEventListener('input',e=>typInput('ooc',e.target.value));
+$('#msg').addEventListener('blur',()=>{if(TYPME.ch==='ic')typStop()});$('#oocIn').addEventListener('blur',()=>{if(TYPME.ch==='ooc')typStop()});
 $('#oocIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();sendOoc()}});
 
 $('#plist').addEventListener('click',e=>{const b=e.target.closest('[data-pid]');if(!b)return;const p=prof(b.dataset.pid);if(p){edit={...p};delP=false;renderChars()}});

@@ -385,7 +385,7 @@ const TEXT={
   var_on:'켜짐', var_off:'꺼짐',
   check_rule_first:'탐색 판정 · 먼저 굴린 한 명의 d20이 {목표} 이상이면 성공', check_rule_role:'탐색 판정 · {역할}만 d20을 굴려 {목표} 이상이면 성공',
   roll_check_role_wait:'{역할} 차례 · 굴리기를 기다리는 중',
-  tt_mute:'잡담 막힘', ooc_muted:'지금은 잡담을 쓸 수 없어요 · 이야기가 다시 열어 줄 때까지 기다려 주세요', ooc_muted_ph:'잡담이 막혀 있어요', ooc_muted_now:'잡담이 막혔어요', ooc_open_now:'잡담이 다시 열렸어요',
+  err_rule:'서버가 이 동작을 거절했어요 · 서랍 위 [오류 정보 복사]를 눌러 보내 주세요', fail_bar:'방금 동작이 서버에서 거절됐어요', fail_copy:'오류 정보 복사', fail_close:'닫기', fail_copied:'오류 정보를 복사했어요', fail_copy_manual:'아래 글을 복사해 주세요', typing_other:'{이름} 입력 중', typing_me:'나 입력 중', tt_mute:'잡담 막힘', ooc_muted:'지금은 잡담을 쓸 수 없어요 · 이야기가 다시 열어 줄 때까지 기다려 주세요', ooc_muted_ph:'잡담이 막혀 있어요', ooc_muted_now:'잡담이 막혔어요', ooc_open_now:'잡담이 다시 열렸어요',
   ed_t_mute:'잡담 막기', ed_t_unmute:'잡담 열기', ed_mute_line:'여기서부터 잡담을 쓸 수 없음', ed_unmute_line:'여기서부터 다시 잡담을 쓸 수 있음',
   ed_mute_tip:'지나가는 순간 두 사람 모두 잡담(OOC)을 보낼 수 없게 됨 · [잡담 열기]를 지나거나 엔딩에 닿으면 다시 열림 · 이야기 기록과 캐릭터 대사는 그대로 · 갈라진 길 안에는 둘 수 없음 (갈라지기 노드의 "갈라진 동안 잡담 막기"를 쓰세요)',
   ed_unmute_tip:'지나가는 순간 잡담(OOC)이 다시 열림 · 막혀 있지 않을 때는 아무 일도 하지 않음',
