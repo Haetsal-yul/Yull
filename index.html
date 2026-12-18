@@ -13,6 +13,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Nanum+Myeongjo:wght@400;700&family=Hahmlet:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;500;600&family=Nanum+Pen+Script&display=swap" rel="stylesheet">
 <style>
+[hidden]{display:none!important}
 /* 사이트 테마: 자정 플럼(기본) · 라이트 · 먹과 한지 · 올리브 다방 · 흑백 필름 · 벚꽃 우유 · 민트 소다 · 세피아 사진 · 코코아 밤 */
 :root,[data-site=plum]{--fill:#3a2f47;color-scheme:dark;--bg:#1b1424;--panel:#241b30;--line:#3a2f47;--ink:#eee9f3;--mute:#a69db1;--hot:#ff7a6b;--on:#1b1424;--head:#120d19;--feed:#150f1d;--field:#150f1d;--card:#f3eef8;--cink:#2a1f36;--cmute:#6c6475;--frame:#ff7a6b;--glass:rgba(238,233,243,.07);--glassline:rgba(238,233,243,.2);--p0:#ff7a6b;--p1:#b49cf0;--p2:#6fd3c1;--p3:#f2c45a;--p4:#7fb2ff;--p5:#f28cc0}
 [data-site=day]{--fill:#e9e2f2;color-scheme:light;--bg:#f6f3fa;--panel:#ffffff;--line:#e2dbec;--ink:#231a2e;--mute:#675d74;--hot:#c43d30;--on:#ffffff;--head:#ffffff;--feed:#fbf9fd;--field:#ffffff;--card:#efe8f7;--cink:#2a1f36;--cmute:#675d74;--frame:#c43d30;--glass:rgba(35,26,46,.05);--glassline:rgba(35,26,46,.16);--p0:#c43d30;--p1:#6a4fb0;--p2:#1b7f70;--p3:#8a6200;--p4:#2f68c4;--p5:#b0407a}
@@ -69,7 +70,7 @@ nav > button[aria-selected=true],#menuBtn.on{color:var(--ink);border-bottom:3px 
 #menuBtn{display:flex;align-items:center;gap:8px}
 #menuBtn[aria-expanded=true] svg{transform:rotate(180deg)}
 #menuList{position:absolute;right:0;top:calc(100% + 6px);min-width:180px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px;display:grid;gap:2px;z-index:25;box-shadow:0 12px 30px #0006}
-#menuList[hidden]{display:none}
+#menuList[hidden]{display:none!important}
 #menuList button{border:0;background:transparent;text-align:start;width:100%;border-radius:8px}
 #menuList button:hover,#menuList button:focus-visible{background:var(--feed)}
 #menuList button[aria-current=page]{color:var(--hot);font-weight:600}
@@ -103,6 +104,7 @@ nav > button[aria-selected=true],#menuBtn.on{color:var(--ink);border-bottom:3px 
 .sfold.folded{-webkit-mask-image:linear-gradient(#000 calc(100% - 64px),transparent);mask-image:linear-gradient(#000 calc(100% - 64px),transparent)}
 .sfbtn{margin-top:6px;padding:4px 12px;font-size:13px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--mute)}
 .scn.chap .sfbtn{display:block;margin:6px auto 0}
+.sfbtn[hidden]{display:none!important}
 .lockc .lpiece{margin-top:10px;padding:8px 12px;border-left:3px solid var(--hot);background:color-mix(in srgb,var(--k-ink) 5%,transparent);border-radius:0 8px 8px 0;font-size:14.5px}
 .lockc .lpiece>b{display:block;font-size:12px;color:var(--hot);margin-bottom:2px}
 .tryl{display:flex;justify-content:center;font-size:13px;color:var(--mute);padding:2px 0}
@@ -1370,7 +1372,14 @@ const seqIds=logs=>{if(logs.length<2)return logs;const base=Date.now().toString(
 let LASTFAIL=null;
 function noteFail(kind,e,info){const s=curS();LASTFAIL={at:new Date().toISOString(),kind,code:(e&&e.code)||'',msg:String(e&&e.message||'').slice(0,300),me:speaker,scene:s&&s.scene,...info};console.warn('[yull] rejected',LASTFAIL);try{renderFailBar()}catch(x){}}
 function renderFailBar(){const el=$('#failbar');if(!el)return;el.hidden=!LASTFAIL||!ROOM||ROOM.local;if(!el.hidden)el.querySelector('span').textContent=t('fail_bar')}
-async function act(fn){let tried=null;try{return await RAPI().step(ROOM.id,rd=>{const res=fn(rd);if(res)res.logs=seqIds(res.logs||[]);tried=res?{before:rd.state,after:res.state,node:rd.graph&&rd.graph[rd.state&&rd.state.scene],players:rd.players&&{A:rd.players.A&&{name:rd.players.A.name},B:rd.players.B&&{name:rd.players.B.name}},logs:res.logs}:null;return res})}catch(e){if(e&&(e.code==='permission-denied'||e.code==='not-found'))noteFail('state',e,tried||{});toast(ROOM&&!ROOM.local&&e&&e.code==='permission-denied'?t('err_rule'):errText(e));return null}}
+async function act(fn,opt){let tried=null;try{return await RAPI().step(ROOM.id,rd=>{const res=fn(rd);if(res)res.logs=seqIds(res.logs||[]);tried=res?{before:rd.state,after:res.state,node:rd.graph&&rd.graph[rd.state&&rd.state.scene],players:rd.players&&{A:rd.players.A&&{name:rd.players.A.name},B:rd.players.B&&{name:rd.players.B.name}},logs:res.logs}:null;return res})}
+  catch(e){const denied=e&&(e.code==='permission-denied'||e.code==='not-found');
+    /* 원인 찾기: 판정이 거절되면 기록 없이 방 상태만 한 번 더 써 봄 → 되면 기록 쪽 규칙 문제(게임은 이어짐), 안 되면 방 상태 쪽 규칙 문제 */
+    if(denied&&opt&&opt.retryNoLog&&ROOM&&!ROOM.local&&tried&&(tried.logs||[]).length){
+      try{const ok=await RAPI().step(ROOM.id,rd=>{const res=fn(rd);return res?{state:res.state,logs:[]}:null});
+        if(ok){noteFail('log',e,{...tried,retry:'state-only-ok'});toast(t('err_log_only'));return true}}
+      catch(e2){noteFail('state',e,{...tried,retry:'state-only-denied',code2:(e2&&e2.code)||''});toast(t('err_rule'));return null}}
+    if(denied)noteFail('state',e,tried||{});toast(ROOM&&!ROOM.local&&e&&e.code==='permission-denied'?t('err_rule'):errText(e));return null}}
 /* 본문을 나눈 장면: 첫 조각은 장면 카드에, 나머지는 멈춤/버튼 + 본문 모양 문구로 · 지향점은 마지막 조각 아래에 */
 const sceneLogs=(sc,items,roles)=>{const b=sceneLog(sc,items,roles);if(!sc.sparts||!b.look)return[b];const P=sc.sparts,out=[{...b,story:P[0].text.slice(0,6000),cont:true}];
   P.slice(1).forEach((p,i)=>{const g=p.gate||{k:'wait',sec:2},last=i===P.length-2;out.push(g.k==='tap'?{t:'tap',id:uid(),label:(g.label||'').slice(0,20)}:{t:'wait',id:uid(),sec:Math.min(5,Math.max(1,Math.round(g.sec)||2))});
@@ -1552,13 +1561,13 @@ const roleSlot=(w,roles)=>w>=2&&roles&&roles.A!=null&&roles.B!=null?(roles.A===w
 async function rollCheck(){
   const s=curS();if(!s||s.ended||s.check||!speaker)return;const sc=sceneOf(s);if(!sc||!sc.check)return;
   if(s.duel&&s.duel[speaker]!=null)return;
-  const id=uid(),p=slotP(speaker)||{name:speaker};
+  const id=uid(),p=slotP(speaker)||{name:speaker},roll=d20();
   if(!reduce())anim.set(id,{start:Date.now(),dur:ROLL_MS});
   /* 굴림 주체(g.w): 0 둘 다 한 번씩 · 높은 쪽 / 1 먼저 굴린 한 명 / 2·3 그 역할만 (역할이 없으면 먼저 한 명) */
   const done=await act(rd=>{
     const st=rd.state,g=rd.graph&&rd.graph[st.scene];if(!g||g.k!=='c'||st.check||st.ended||st.scene!==s.scene)return null;
     const du=st.duel||{...NONE},o=speaker==='A'?'B':'A';if(du[speaker]!=null)return null;
-    const total=d20(),duel={...du,[speaker]:total},tgt=sc.check.bands?0:g.c,ps=scen(rd.src),vf=x=>ps.vars&&ps.vars.length?YullEditor.fillVars(x,ps.vars,YullEditor.varVals(ps.vars,st.vars)):x;
+    const total=roll,duel={...du,[speaker]:total},tgt=sc.check.bands?0:g.c,ps=scen(rd.src),vf=x=>ps.vars&&ps.vars.length?YullEditor.fillVars(x,ps.vars,YullEditor.varVals(ps.vars,st.vars)):x;
     /* 구간 판정: 나온 숫자가 든 구간의 글로 · 성공/실패 대신 구간 번호(band) */
     const fin=(v,extra)=>{const bs=sc.check.bands;if(!bs){const ok=v>=g.c,res=(ok?sc.ok:sc.no)||{text:''};return{check:{id,total:v,ok},log:{ok,text:vf(res.text||'').slice(0,4000)}}}
       const i=Math.max(0,bs.findIndex(b=>v>=b.a&&v<=b.z)),b=bs[i];
@@ -1569,7 +1578,7 @@ async function rollCheck(){
     if(du[o]==null)return{state:{...st,duel},logs:[{t:'dice',id,who:speaker,name:p.name,total,target:tgt,ok:total>=g.c,text:'',wait:true}]};
     const best=Math.max(total,du[o]),f=fin(best);
     return{state:{...st,duel,check:f.check},logs:[{t:'dice',id,who:speaker,name:p.name,total,target:tgt,best,...f.log}]};
-  });
+  },{retryNoLog:true});
   if(!done)anim.delete(id);
 }
 async function freeRoll(){
