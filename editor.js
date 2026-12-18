@@ -261,6 +261,19 @@
     });
   }
   const tokChip = h => h.replace(/\[\s*(상대\s*이름|상대|내\s*이름|나\s*이름|나|공\s*이름|공|수\s*이름|수)\s*\]/g, (m, w) => `<span class="tok">${w}</span>`);
+  /* 장면 본문 나누기: '>>' 한 줄에서 나뉨 · '>> 3' = 3초 멈춤 · '>> 글' = 그 글의 버튼 · 그냥 '>>' = 장면에서 정한 방식 */
+  const SPLIT_RE = /^\s*>>(?:\s+(.*?))?\s*$/;
+  function storyParts(story, n) {
+    const dm = n && n.sgm === 'tap' ? 'tap' : 'wait', ds = waitSec(n && n.sgs), dl = String((n && n.sgl) || '').trim().slice(0, 20);
+    const parts = []; let cur = [], gate = null;
+    const flush = () => { const tx = cur.join('\n').replace(/^\n+|\n+$/g, ''); if (tx.trim()) parts.push({ text: tx, gate: parts.length ? gate : null }); cur = []; };
+    String(story || '').split('\n').forEach(l => {
+      const m = SPLIT_RE.exec(l); if (!m) { cur.push(l); return; }
+      flush(); const a = (m[1] || '').trim();
+      gate = !a ? (dm === 'tap' ? { k: 'tap', label: dl } : { k: 'wait', sec: ds }) : /^[1-5]$/.test(a) ? { k: 'wait', sec: +a } : { k: 'tap', label: a.slice(0, 20) };
+    });
+    flush(); return parts;
+  }
   function rich(text, esc) {
     const live = !!(nameSrc && nameSrc());
     text = fill(text);
@@ -270,6 +283,7 @@
       let l = raw, ct = false;
       if (/^\s*::\s?/.test(l)) { ct = true; l = l.replace(/^\s*::\s?/, ''); }
       if (/^\s*-{3,}\s*$/.test(l)) { list = null; out.push('<hr>'); return; }
+      { const sm = SPLIT_RE.exec(l); if (sm) { list = null; const g = (sm[1] || '').trim(); out.push(`<p class="ct dim rsplit">⋯${g ? ' ' + esc(/^[1-5]$/.test(g) ? g + 's' : '[' + g.slice(0, 20) + ']') : ''}</p>`); return; } }
       const m = /^\s*[-·•]\s+(.*)$/.exec(l), n = /^\s*(\d+)[.)]\s+(.*)$/.exec(l);
       if (m || n) {
         const kind = m ? 'ul' : 'ol';
@@ -287,11 +301,11 @@
   function richLine(text, esc) { const live = !!(nameSrc && nameSrc()); const h = RICH_INLINE.reduce((a, [re, to]) => a.replace(re, to), esc(fill(String(text || '')))); return live ? h : tokChip(h); }
   /* 서식 표시를 뺀 글 (내보내기 txt · 편집기 노드 미리보기) */
   function plain(text) {
-    return fill(text).replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1').replace(/(^|[^:])\/\/(.+?)\/\//g, '$1$2').replace(/\(\((.+?)\)\)/g, '$1').replace(/%%(.+?)%%/g, '$1').replace(/^\s*::\s?/gm, '');
+    return fill(text).replace(/^\s*>>(?:\s+.*)?$/gm, '⋯').replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1').replace(/(^|[^:])\/\/(.+?)\/\//g, '$1$2').replace(/\(\((.+?)\)\)/g, '$1').replace(/%%(.+?)%%/g, '$1').replace(/^\s*::\s?/gm, '');
   }
   const RICH_CSS = `.rich p{margin:0}.rich p.gap{height:.6em}.rich p.ct,.rich ul.ct,.rich ol.ct{text-align:center;list-style-position:inside;padding-left:0}
 .rich ul,.rich ol{margin:2px 0;padding-left:20px}.rich hr{border:0;border-top:1px solid currentColor;opacity:.3;margin:10px 0}
-.rich .em{color:var(--hot);font-weight:700}.rich .dim{color:var(--mute)}
+.rich .em{color:var(--hot);font-weight:700}.rich .dim{color:var(--mute)}.rich p.rsplit{letter-spacing:.4em;margin:4px 0}
 .rich .hw{font-family:'NostalgicKimtang',var(--fs,'Gowun Batang'),serif;font-size:1.08em;font-weight:400;letter-spacing:0}
 .rich .tok{display:inline-block;padding:0 6px;margin:0 1px;border-radius:6px;border:1px dashed currentColor;font-size:.88em;line-height:1.35;opacity:.85}`;
 
@@ -393,7 +407,7 @@
       if (n.t === 'ifit') { id = itemHas(items, n.it, n.where === 'C' || n.where === 0 || n.where === 1 ? n.where : 'any', roles, clampN(n.n)) ? n.yes : n.no; continue; }
       if (n.t === 'ifv') { const d = dOf(n.v), hit = d ? (n.cases || []).find(c => varTest(c, d, vals[d.id])) : null; id = hit ? hit.next : n.els; continue; }
       if (n.t === 'prop') { const pd = propData(n, fv); events.push({ k: 'prop', kind: pd.kind, f: pd.f, label: (n.label || '').trim().slice(0, 30), role: n.to === 0 || n.to === 1 ? n.to : null }); id = n.next; continue; }
-      if (n.t === 'narr') { const tx = fv((n.text || '').trim()); if (tx) events.push({ k: 'narr', text: tx }); id = n.next; continue; }
+      if (n.t === 'narr') { const tx = fv((n.text || '').trim()); if (tx) events.push(n.look === 'body' ? { k: 'narr', text: tx, look: 'body' } : { k: 'narr', text: tx }); if (n.after === 'wait') events.push({ k: 'wait', sec: waitSec(n.sec) }); else if (n.after === 'tap') events.push({ k: 'tap', label: (n.label || '').trim() }); id = n.next; continue; }
       if (n.t === 'notice') { events.push({ k: 'notice', title: fv((n.title || '').trim()), body: fv(n.body || ''), rd: n.roleDesc ? [fv(n.r0 || ''), fv(n.r1 || '')] : null, tags: noticeTags(n) }); id = n.next; continue; }
       if (n.t === 'tap') { events.push({ k: 'tap', label: (n.label || '').trim() }); id = n.next; continue; }
       if (n.t === 'wait') { events.push({ k: 'wait', sec: waitSec(n.sec) }); id = n.next; continue; }
@@ -510,6 +524,7 @@
       if (!isStop(n)) return;
       const name = (n.name || '').trim();
       if (!name) add(id, t('ed_e_name'), true);
+      if (n.t === 'scene' && okLook(n.look) === 'card' && String(n.story || '').split('\n').some(l => SPLIT_RE.test(l))) add(id, t('ed_w_split_card', { 장면: nm(n) }), false);
       if (n.t === 'mission') {
         if (!(n.body || '').trim()) add(id, t('ed_e_mission', { 장면: nm(n) }), true);
         if (Array.isArray(n.parts)) { const a = (n.parts[0] || '').trim(), b = (n.parts[1] || '').trim(); if (!a || !b) add(id, t('ed_e_parts', { 장면: nm(n) }), true); else if (a === b) add(id, t('ed_e_parts_same', { 장면: nm(n) }), true); }
@@ -554,7 +569,8 @@
         scenes.push({ id, kind: 'choice', react: reactsOf(id, n), name, goal: n.goal || '', next: '', check: null, ok: null, no: null, opts: o.map((x, i) => ({ label: (x.label || '').trim(), next: linked(n, 'opt' + i), ...(x && x.need && iOf(x.need) ? { need: x.need } : {}) })) });
       } else {
         if (!linked(n, 'next')) add(id, t('ed_w_open', { 장면: nm(n) }), false);
-        scenes.push({ id, kind: n.t === 'mission' ? 'mission' : 'scene', react: reactsOf(id, n), name, goal: n.goal || '', story: n.t === 'scene' ? (n.story || '') : '', look: n.t === 'scene' ? okLook(n.look) : '', body: n.t === 'mission' ? (n.body || '') : '', parts: n.t === 'mission' && Array.isArray(n.parts) ? n.parts.map(x => String(x || '').trim()) : null, next: linked(n, 'next'), check: null, ok: null, no: null });
+        const sp0 = n.t === 'scene' && okLook(n.look) !== 'card' ? storyParts(n.story, n) : [];
+        scenes.push({ id, kind: n.t === 'mission' ? 'mission' : 'scene', react: reactsOf(id, n), name, goal: n.goal || '', story: n.t === 'scene' ? (n.story || '') : '', ...(sp0.length > 1 ? { sparts: sp0 } : {}), look: n.t === 'scene' ? okLook(n.look) : '', body: n.t === 'mission' ? (n.body || '') : '', parts: n.t === 'mission' && Array.isArray(n.parts) ? n.parts.map(x => String(x || '').trim()) : null, next: linked(n, 'next'), check: null, ok: null, no: null });
       }
     });
     const starts = ids.filter(id => N[id].t === 'start');
@@ -834,7 +850,7 @@ ${RICH_CSS}
     /* 서식바 + 글 칸 + 미리보기 */
     const RT = [['b', '<b>B</b>', 'ed_rt_b'], ['i', '<i>I</i>', 'ed_rt_i'], ['em', '<span style="color:var(--hot);font-weight:700">A</span>', 'ed_rt_em'], ['dim', '<span style="color:var(--mute)">A</span>', 'ed_rt_dim'], ['hw', '<span style="font-family:NostalgicKimtang,serif;font-size:15px">손</span>', 'ed_rt_hw'], ['|'],
       ['ul', '•', 'ed_rt_ul'], ['ol', '1.', 'ed_rt_ol'], ['ct', '≡', 'ed_rt_ct'], ['hr', '―', 'ed_rt_hr'], ['|'], ['you', '상대', 'ed_rt_you'], ['me', '나', 'ed_rt_me'], ['gong', '공', 'ed_rt_gong'], ['su', '수', 'ed_rt_su']];
-    const richField = (label, attrs, value, rows) => `<div class="rf"><span>${label}</span><div class="rtb" role="toolbar" aria-label="${tH('ed_rt_bar')}">${RT.map(b => b[0] === '|' ? '<span class="sep"></span>' : `<button type="button" data-rt="${b[0]}" title="${tH(b[2])}" aria-label="${tH(b[2])}">${b[1]}</button>`).join('')}</div><textarea data-rich ${attrs} rows="${rows || 4}">${esc(value || '')}</textarea><span class="ed-pvl">${tH('ed_rt_preview')}</span><div class="ed-pv rich" data-empty="${tH('ed_rt_empty')}">${rich(value, esc)}</div></div>`;
+    const richField = (label, attrs, value, rows, extra) => `<div class="rf"><span>${label}</span><div class="rtb" role="toolbar" aria-label="${tH('ed_rt_bar')}">${(extra ? RT.concat([['|'], ['split', '⋯', 'ed_rt_split']]) : RT).map(b => b[0] === '|' ? '<span class="sep"></span>' : `<button type="button" data-rt="${b[0]}" title="${tH(b[2])}" aria-label="${tH(b[2])}">${b[1]}</button>`).join('')}</div><textarea data-rich ${attrs} rows="${rows || 4}">${esc(value || '')}</textarea><span class="ed-pvl">${tH('ed_rt_preview')}</span><div class="ed-pv rich" data-empty="${tH('ed_rt_empty')}">${rich(value, esc)}</div></div>`;
     const vList = () => varDefs(data), vDef = vid => vList().find(x => x.id === vid);
     const iList = () => itemDefs(data), iDef = x => iList().find(y => y.id === x), iName = x => { const d = iDef(x); return d ? d.name || '?' : t('ed_item_none'); };
     const isel = (attrs, cur, none) => `<select ${attrs}>${none ? `<option value="">${tH(none)}</option>` : ''}${iList().map(v => `<option value="${esc(v.id)}"${v.id === cur ? ' selected' : ''}>${esc(v.name || '?')}</option>`).join('')}${cur && !iDef(cur) ? `<option value="${esc(cur)}" selected>${tH('ed_item_gone')}</option>` : ''}</select>`;
@@ -871,7 +887,7 @@ ${RICH_CSS}
       else if (n.t === 'flip') body = `<div class="ed-b">${tH('ed_flip_line')}</div>`;
       else if (n.t === 'wait') body = `<div class="ed-b">${tH('ed_wait_line', { 초: waitSec(n.sec) })}</div>`;
       else if (n.t === 'tap') body = `<div class="ed-b">${tH('ed_tap_line', { 버튼: esc((n.label || '').trim() || t('tap_btn')) })}</div>`;
-      else if (n.t === 'narr') body = `<div class="ed-b" style="-webkit-line-clamp:4;font-style:italic">${(n.text || '').trim() ? esc(plain(n.text)) : tH('ed_narr_body')}</div>`;
+      else if (n.t === 'narr') body = `<div class="ed-b" style="-webkit-line-clamp:4;${n.look === 'body' ? '' : 'font-style:italic'}">${(n.text || '').trim() ? esc(plain(n.text)) : tH('ed_narr_body')}</div>${n.after === 'wait' ? `<div class="ed-b mute">${tH('ed_narr_then_wait', { 초: waitSec(n.sec) })}</div>` : n.after === 'tap' ? `<div class="ed-b mute">${tH('ed_tap_line', { 버튼: esc((n.label || '').trim() || t('tap_btn')) })}</div>` : ''}`;
       else if (n.t === 'secret') { const rl = roleNames(); body = `<div class="ed-b" style="-webkit-line-clamp:4">${[0, 1].map(r => (n['text' + r] || '').trim() ? `<b style="color:var(--ink)">${esc(rl[r])}</b> ${esc(plain(n['text' + r]))}` : '').filter(Boolean).join('<br>') || tH('ed_secret_body')}</div>`; }
       else if (n.t === 'system') { const rl = roleNames(), who = n.to === 0 || n.to === 1 ? rl[n.to] : t('ed_sys_both'), pg = sysPages(n); body = `<div class="ed-b" style="-webkit-line-clamp:4"><span style="color:var(--ink)">${esc(who)}${pg.length > 1 ? ' · ' + tH('ed_sys_pages', { 수: pg.length }) : ''}</span> · ${esc(plain(pg[0].body)) || tH('ed_sys_body')}</div>`; }
       else if (n.t === 'mission') body = `<div class="ed-b" style="-webkit-line-clamp:4">${Array.isArray(n.parts) ? `<span style="color:var(--ink)">${tH('ed_parts_line', { 가: esc(n.parts[0] || '?'), 나: esc(n.parts[1] || '?') })}</span> · ` : ''}${esc(plain(n.body)) || tH('ed_mission_body')}</div>`;
@@ -985,7 +1001,11 @@ ${(data.items || []).length ? `<label>${tH('ed_item_miss')}<input data-itmmiss m
       if (n.t === 'scene') {
         const lk = okLook(n.look);
         h += `<label>${tH('ed_f_look')}<select data-f="look">${LOOKS.map(k => `<option value="${k}"${k === lk ? ' selected' : ''}>${tH('ed_look_' + k)}</option>`).join('')}</select></label>`;
-        h += richField(tH('ed_f_story'), 'data-f="story"', n.story, 8);
+        h += richField(tH('ed_f_story'), 'data-f="story"', n.story, 8, true);
+        { const gm = n.sgm === 'tap' ? 'tap' : 'wait', gs = waitSec(n.sgs);
+          h += `<div class="ed-lab" style="margin-top:2px">${tH('ed_sg_head')}</div><div class="line" style="gap:8px;flex-wrap:wrap"><select data-f="sgm"><option value="wait"${gm === 'wait' ? ' selected' : ''}>${tH('ed_t_wait')}</option><option value="tap"${gm === 'tap' ? ' selected' : ''}>${tH('ed_t_tap')}</option></select>`
+            + (gm === 'wait' ? `<select data-f="sgs">${[1, 2, 3, 4, 5].map(x => `<option value="${x}"${x === gs ? ' selected' : ''}>${tH('ed_wait_opt', { 초: x })}</option>`).join('')}</select>` : `<input data-f="sgl" maxlength="20" value="${esc(n.sgl || '')}" placeholder="${tH('tap_btn')}">`)
+            + `</div><p class="mute" style="margin:0">${tH('ed_sg_tip')}</p>`; }
         h += richField(tH('ed_f_goal'), 'data-f="goal"', n.goal, 2);
         h += `<p class="mute" style="margin:0">${tH('ed_story_tip')}</p>`;
       }
@@ -1104,7 +1124,13 @@ ${Array.isArray(n.parts) ? `<div class="optrow">${[0, 1].map(i => `<input data-p
         h += `<label>${tH('ed_f_notice_tags')}<input data-f="tags" maxlength="160" value="${esc(n.tags || '')}" placeholder="${tH('ed_notice_tags_ph')}"></label>`;
         h += `${linkLine(t('ed_l_next'), id, 'next')}<p class="mute" style="margin:0">${tH('ed_notice_tip')}</p>`;
       }
-      if (n.t === 'narr') h += `${richField(tH('ed_f_narr'), 'data-f="text"', n.text, 4)}${linkLine(t('ed_l_next'), id, 'next')}<p class="mute" style="margin:0">${tH('ed_narr_tip')}</p>`;
+      if (n.t === 'narr') { const af = n.after === 'wait' || n.after === 'tap' ? n.after : '', sv = waitSec(n.sec);
+        h += `<label>${tH('ed_f_look')}<select data-f="look"><option value=""${n.look !== 'body' ? ' selected' : ''}>${tH('ed_narr_look_dim')}</option><option value="body"${n.look === 'body' ? ' selected' : ''}>${tH('ed_narr_look_body')}</option></select></label>`
+          + `${richField(tH('ed_f_narr'), 'data-f="text"', n.text, n.look === 'body' ? 6 : 4)}`
+          + `<label>${tH('ed_f_narr_after')}<select data-f="after"><option value=""${af === '' ? ' selected' : ''}>${tH('ed_narr_after_none')}</option><option value="wait"${af === 'wait' ? ' selected' : ''}>${tH('ed_t_wait')}</option><option value="tap"${af === 'tap' ? ' selected' : ''}>${tH('ed_t_tap')}</option></select></label>`
+          + (af === 'wait' ? `<label>${tH('ed_f_wait')}<select data-f="sec">${[1, 2, 3, 4, 5].map(x => `<option value="${x}"${x === sv ? ' selected' : ''}>${tH('ed_wait_opt', { 초: x })}</option>`).join('')}</select></label>` : '')
+          + (af === 'tap' ? `<label>${tH('ed_f_tap')}<input data-f="label" maxlength="20" value="${esc(n.label || '')}" placeholder="${tH('tap_btn')}"></label>` : '')
+          + `${linkLine(t('ed_l_next'), id, 'next')}<p class="mute" style="margin:0">${tH('ed_narr_tip')}</p>`; }
       if (n.t === 'secret') {
         const rl = roleNames();
         h += (data.roles || []).length ? '' : `<p class="mute" style="margin:0;color:var(--hot)">${tH('ed_secret_noroles')}</p>`;
@@ -1392,6 +1418,9 @@ ${Array.isArray(n.parts) ? `<div class="optrow">${[0, 1].map(i => `<input data-p
       } else if (kind === 'you' || kind === 'me' || kind === 'gong' || kind === 'su') {
         const tk = { you: '[상대]', me: '[나]', gong: '[공]', su: '[수]' }[kind];
         nv = v.slice(0, a) + tk + v.slice(z); na = nz = a + tk.length;
+      } else if (kind === 'split') {
+        const pre = a > 0 && v[a - 1] !== '\n' ? '\n' : '', post = v[a] && v[a] !== '\n' ? '\n' : '';
+        nv = v.slice(0, a) + pre + '>>' + post + (post ? '' : '\n') + v.slice(z); na = nz = a + pre.length + 3;
       } else if (kind === 'hr') {
         const pre = a > 0 && v[a - 1] !== '\n' ? '\n' : '', post = v[a] && v[a] !== '\n' ? '\n' : '';
         nv = v.slice(0, a) + pre + '---' + post + (post ? '' : '\n') + v.slice(z); na = nz = a + pre.length + 4;
@@ -1573,6 +1602,9 @@ ${Array.isArray(n.parts) ? `<div class="optrow">${[0, 1].map(i => `<input data-p
       if (f === 'sec') v = waitSec(v);
       if (f === 'dw' || f === 'hintAt' || f === 'failAt') { v = Math.max(0, Math.min(f === 'dw' ? 8 : 20, Math.round(Number(v)) || 0)); }
       if ((f === 'dw' || f === 'dset' || f === 'ds') && N()[sel.id].t === 'lock') { N()[sel.id].ah = []; }
+      if (f === 'sgm' && N()[sel.id].t === 'scene') { N()[sel.id].sgm = v === 'tap' ? 'tap' : 'wait'; check = compile(data, t); rerenderNode(sel.id); renderState(); clearTimeout(draftT); draftT = setTimeout(() => changed(false), 400); renderIns(); return; }
+      if (f === 'sgs') v = waitSec(v);
+      if ((f === 'look' || f === 'after') && N()[sel.id].t === 'narr') { const nn = N()[sel.id]; if (f === 'look') nn.look = v === 'body' ? 'body' : ''; else { nn.after = v === 'wait' || v === 'tap' ? v : ''; if (nn.after === 'wait' && !nn.sec) nn.sec = 2; } check = compile(data, t); rerenderNode(sel.id); renderWires(); renderState(); clearTimeout(draftT); draftT = setTimeout(() => changed(false), 400); renderIns(); return; }
       if (f === 'reveal' && N()[sel.id].t === 'choice') { N()[sel.id].reveal = v === 'end' ? 'end' : 'now'; rerenderNode(sel.id); clearTimeout(draftT); draftT = setTimeout(() => changed(false), 400); renderIns(); return; }
       if (f === 'pkind' && N()[sel.id].t === 'prop') { N()[sel.id].pkind = okKind(v); check = compile(data, t); rerenderNode(sel.id); renderState(); clearTimeout(draftT); draftT = setTimeout(() => changed(false), 400); renderIns(); return; }
       if (f === 'who' && N()[sel.id].t === 'check') { N()[sel.id].who = okWho(v); check = compile(data, t); rerenderNode(sel.id); renderState(); clearTimeout(draftT); draftT = setTimeout(() => changed(false), 400); renderIns(); return; }
@@ -1734,5 +1766,5 @@ ${Array.isArray(n.parts) ? `<div class="optrow">${[0, 1].map(i => `<input data-p
     return { load, refresh, isDirty: dirty, currentId: () => doc.id, fit, focus: () => root.focus({ preventScroll: true }) };
   }
 
-  window.YullEditor = { splitPaths, itemStart, itemHas, slotOfRole, richLine, PROP_KINDS, bandKey, varDefs, varVals, fillVars, compile, fromText, blank, readSrc, create, layout, graph, walk, reach, chkKey, clueLabel, sysPages, rich, plain, fill, setNames, icon, lockOk, lockKey, leadNotices, RICH_CSS };
+  window.YullEditor = { storyParts, splitPaths, itemStart, itemHas, slotOfRole, richLine, PROP_KINDS, bandKey, varDefs, varVals, fillVars, compile, fromText, blank, readSrc, create, layout, graph, walk, reach, chkKey, clueLabel, sysPages, rich, plain, fill, setNames, icon, lockOk, lockKey, leadNotices, RICH_CSS };
 })();

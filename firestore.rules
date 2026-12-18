@@ -1,5 +1,5 @@
 rules_version = '2';
-// 역극 테이블 · Firestore 접근 규칙 (4-23: 계정, 초대 코드, 캐릭터, 시나리오, 방, 도배 방지)
+// 역극 테이블 · Firestore 접근 규칙 (4-25: 계정, 초대 코드, 캐릭터, 시나리오, 방, 도배 방지)
 // Firebase 콘솔 → Firestore Database → 규칙 탭에 전체를 붙여넣고 게시.
 service cloud.firestore {
   match /databases/{db}/documents {
@@ -586,7 +586,8 @@ service cloud.firestore {
             ||
             // 장면 시작: 방을 만들 때, 또는 장면이 바뀌는 거래 안에서만
             (d().t == 'scene'
-              && d().keys().hasOnly(['t', 'id', 'node', 'name', 'goal', 'opts', 'mission', 'icon', 'look', 'story', 'lock', 'sx', 'by', 'at'])
+              && d().keys().hasOnly(['t', 'id', 'node', 'name', 'goal', 'opts', 'mission', 'icon', 'look', 'story', 'lock', 'sx', 'cont', 'by', 'at'])
+              && (!('cont' in d()) || d().cont == true)
               && (!('sx' in d()) || d().sx in ['now', 'end'])
               && (!('lock' in d()) || d().lock is map)
               && (!('look' in d()) || d().look in ['rail', 'chap'])
@@ -638,8 +639,9 @@ service cloud.firestore {
                   || (after().state.ended == true && get(roomPath()).data.state.ended == false)))            ||
             // 연결 문구: 시스템 창과 같은 때에만 (카드 없이 글만)
             (d().t == 'narr'
-              && d().keys().hasOnly(['t', 'id', 'text', 'by', 'at'])
-              && fits(d().text, 1000)
+              && d().keys().hasOnly(['t', 'id', 'text', 'look', 'goal', 'by', 'at'])
+              && fits(d().text, 1000) && (!('look' in d()) || d().look == 'body')
+              && (!('goal' in d()) || (fits(d().goal, 4000) && d().get('look', '') == 'body'))
               && (!exists(roomPath())
                   || get(roomPath()).data.state.scene != after().state.scene
                   || (after().state.ended == true && get(roomPath()).data.state.ended == false)))

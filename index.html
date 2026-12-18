@@ -176,6 +176,8 @@ nav > button[aria-selected=true],#menuBtn.on{color:var(--ink);border-bottom:3px 
 .narr{max-width:560px;margin:2px auto;padding:2px 12px;text-align:center;color:var(--mute);font-family:'Gowun Batang',serif;font-size:14.5px;line-height:1.75}
 .narr.in{animation:narrin .6s ease-out var(--d,0ms) both}
 .narr .em{color:var(--hot)}
+.narr.nbody{max-width:none;margin:0;padding:0;text-align:left;font:inherit;color:inherit}
+.scn.rail.nbody .srl i{margin-top:0;opacity:.35;background:var(--p1)}
 @keyframes narrin{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.narr{animation:none}}
 .posl .pd{width:14px;height:14px;border-radius:50%;flex:none;border:2px solid var(--p2);background:linear-gradient(90deg,var(--p2) 50%,transparent 50%)}
@@ -1102,6 +1104,7 @@ function entry(e,live){
     let cls='';
     if(live&&NARRHID.has(e.id)){NARRHID.delete(e.id);NARRT.set(e.id,Date.now())}
     const t0=live?NARRT.get(e.id):0,el=Date.now()-(t0||0);if(t0&&el<600)cls=` in" style="--d:-${el}ms`;
+    if(e.look==='body')return`<section class="scn rail nbody narr${cls}"><div class="srl" aria-hidden="true"><i></i></div><div class="stx"><div class="sbody rich">${YullEditor.rich(e.text||'',esc)}</div>${e.goal?`<div class="stag"><b>${tH('goal_tag')}</b><div class="rich">${YullEditor.rich(e.goal,esc)}</div></div>`:''}</div></section>`;
     return`<div class="narr rich${cls}">${YullEditor.rich(e.text||'',esc)}</div>`}
   if(e.t==='prop')return propHTML(e,live);
   if(e.t==='item'){const wh=e.to==='C'?t('item_where_c'):t('bag_me');
@@ -1208,7 +1211,7 @@ document.addEventListener('pointerup',e=>{if(!swipe)return;const dx=e.clientX-sw
 /* 장면 (카드 없이): rail = 여백 세로선 · chap = 장 표제 · 본문 들여쓰기 · 긴 장면은 뒤에 무언가 뜨면 접힘 */
 const FOLD_H=230,FOLDOPEN=new Set(),FOLDED=new Set();
 function sceneHTML(e,live){
-  const body=e.story||e.goal||'',tag=e.story&&e.goal?`<div class="stag"><b>${tH('goal_tag')}</b><div class="rich">${YullEditor.rich(e.goal,esc)}</div></div>`:'';
+  const body=e.story||e.goal||'',tag=e.story&&e.goal&&!e.cont?`<div class="stag"><b>${tH('goal_tag')}</b><div class="rich">${YullEditor.rich(e.goal,esc)}</div></div>`:'';
   const ic=YullEditor.icon(e.icon||''),txt=`<div class="sbody rich">${YullEditor.rich(body,esc)}</div>${tag}`;
   const fold=live?`<div class="sfold" data-fold="${esc(e.id)}">${txt}</div><button class="sfbtn" data-fold-t="${esc(e.id)}" hidden></button>`:txt;
   if(e.look==='chap')return`<section class="scn chap">${ic?`<div class="sic">${ic}</div>`:''}<span class="slab">${tH('scene_label')}</span><h3>${NT(e.name)}</h3><div class="sorn" aria-hidden="true"><i></i><b></b><i></i></div>${fold}</section>`;
@@ -1336,7 +1339,7 @@ const visible0=(log,role,slot)=>log.filter(e=>e.t==='item'&&(e.to==='A'||e.to===
 const icOf=v=>v.icon?{icon:v.icon}:{};
 const eventLogs=w=>w.events.map(v=>v.k==='clue'?{t:'clue',id:uid(),name:v.name.slice(0,30),text:(v.text||'').slice(0,2000),...icOf(v)}
   :v.k==='secret'?{t:'secret',id:uid(),role:v.role,text:v.text.slice(0,2000),...icOf(v)}
-  :v.k==='narr'?{t:'narr',id:uid(),text:v.text.slice(0,1000)}
+  :v.k==='narr'?(v.look==='body'?{t:'narr',id:uid(),text:v.text.slice(0,1000),look:'body'}:{t:'narr',id:uid(),text:v.text.slice(0,1000)})
   :v.k==='notice'?{t:'notice',id:uid(),title:(v.title||'').slice(0,40),body:(v.body||'').slice(0,4000),...(v.rd?{rd:v.rd.map(x=>String(x||'').slice(0,800))}:{}),...(v.tags&&v.tags.length?{tags:v.tags}:{})}
   :v.k==='tap'?{t:'tap',id:uid(),label:(v.label||'').slice(0,20)}
   :v.k==='flip'?{t:'flip'}
@@ -1351,6 +1354,10 @@ const FRESH={A:false,B:false},NONE={A:null,B:null};
 /* 한 거래에서 쓴 기록은 시각이 같아서, 문서 이름 순서로 차례를 지킴 */
 const seqIds=logs=>{if(logs.length<2)return logs;const base=Date.now().toString(36),r=Math.random().toString(36).slice(2,6);return logs.map((e,i)=>e.t==='dice'?e:{...e,id:base+String(i).padStart(2,'0')+r})};
 async function act(fn){try{return await RAPI().step(ROOM.id,rd=>{const res=fn(rd);if(res)res.logs=seqIds(res.logs||[]);return res})}catch(e){toast(errText(e));return null}}
+/* 본문을 나눈 장면: 첫 조각은 장면 카드에, 나머지는 멈춤/버튼 + 본문 모양 문구로 · 지향점은 마지막 조각 아래에 */
+const sceneLogs=(sc,items,roles)=>{const b=sceneLog(sc,items,roles);if(!sc.sparts||!b.look)return[b];const P=sc.sparts,out=[{...b,story:P[0].text.slice(0,6000),cont:true}];
+  P.slice(1).forEach((p,i)=>{const g=p.gate||{k:'wait',sec:2},last=i===P.length-2;out.push(g.k==='tap'?{t:'tap',id:uid(),label:(g.label||'').slice(0,20)}:{t:'wait',id:uid(),sec:Math.min(5,Math.max(1,Math.round(g.sec)||2))});
+    out.push({t:'narr',id:uid(),text:p.text.slice(0,1000),look:'body',...(last&&sc.goal?{goal:sc.goal.slice(0,4000)}:{})})});return out};
 const sceneLog=(sc,items,roles)=>({t:'scene',id:uid(),node:sc.id,...(sc.icon?{icon:sc.icon}:{}),name:sc.name.slice(0,40),goal:sc.goal.slice(0,4000),...(sc.kind==='choice'&&sc.secret?{sx:sc.secret.reveal}:{}),...(sc.kind==='choice'&&!sc.secret?{opts:sc.opts.filter(o=>!o.need||YullEditor.itemHas(items,o.need,'any',roles,1)).map(o=>o.label.slice(0,60))}:{}),...(sc.kind==='mission'?{mission:(sc.body||'').slice(0,2000)}:{}),...(sc.kind==='lock'?{lock:{m:sc.lock.mode,f:sc.lock.failAt,...(sc.lock.clue1?{c1:sc.lock.clue1.slice(0,1000)}:{}),...(sc.lock.clue2?{c2:sc.lock.clue2.slice(0,1000)}:{})}}:{}),...(sc.kind==='scene'&&sc.look&&sc.look!=='card'?{look:sc.look,...(sc.story?{story:sc.story.slice(0,6000)}:{})}:{})});
 /* 포지션(공수): 글의 [공]·[수]를 그 순간의 자리([#A]/[#B])로 바꿔 기록에 박음 → 나중에 뒤집혀도 지난 기록은 그대로
    리버시블이면 이번 이동에서 [공]·[수]가 나올 때 동전으로 정하고 한 줄 남김 · 뒤집기 노드는 지나는 순간 자리를 바꿈 */
@@ -1392,7 +1399,7 @@ function moveTo(rd,ptr,extra,roles,pos0,pre){
     return{state:{scene:w.split,ready:{...FRESH},check:null,ended:false,clues:cx.clues.slice(0,60),pick:{...NONE},duel:{...NONE},roles:rl,cast:null,pos:pz0.pos,tries:0,...varState(ps,cx.vars),...(rd.state.alt?{alt:rd.state.alt}:{}),...itemState(ps,cx.items),sp},logs:pz0.logs}}
   if(w.end)raw.push(w.endInfo?{t:'end',id:uid(),name:(w.endName||t('end_default')).slice(0,60),kind:w.endInfo.kind.slice(0,14),body:w.endInfo.body.slice(0,3000),...(w.endInfo.icon?{icon:w.endInfo.icon}:{})}
     :{t:'sys',id:uid(),text:(w.endName?t('end_named',{엔딩:w.endName}):t('end_sys')).slice(0,200)});
-  else{sc=ps.scenes.find(x=>x.id===w.stop);raw.push(varFill(ps,sceneLog(sc,w.items,rl),w.vars));rk=rollerPick(sc,rd.state.alt);if(rk)raw.push(rk.log)}
+  else{sc=ps.scenes.find(x=>x.id===w.stop);raw.push(...sceneLogs(sc,w.items,rl).map(e=>varFill(ps,e,w.vars)));rk=rollerPick(sc,rd.state.alt);if(rk)raw.push(rk.log)}
   const pz=posify(raw,pos0!==undefined?pos0:(rd.state.pos||null)),logs=pz.logs;
   if(w.end)return{state:{...(({used,sp,...o})=>o)(rd.state),ready:{...FRESH},ended:true,clues:w.clues.slice(0,60),roles:rl,pos:pz.pos,...varState(ps,w.vars),...itemState(ps,w.items)},logs};
   return{state:{scene:sc.id,ready:{...FRESH},check:null,ended:false,clues:w.clues.slice(0,60),pick:{...NONE},duel:{...NONE},roles:rl,cast:rk?rk.cast:null,pos:pz.pos,tries:0,...varState(ps,w.vars),...(rd.state.alt?{alt:rd.state.alt}:{}),...itemState(ps,w.items)},logs};
@@ -1400,7 +1407,7 @@ function moveTo(rd,ptr,extra,roles,pos0,pre){
 /* 갈라진 길: 한 사람의 길을 다음 멈춤(장면·판정·선택·잠긴 문) 또는 합류까지 · 기록은 그 사람 것(sp)으로 표시 */
 function subWalk(ps,ptr,cx,slot,sg,extra){
   const w=walkV(ps,ptr,[...(cx.clues||[]),...(extra||[])],cx.vars,cx.items,cx.roles),tag=e=>({...e,sp:slot,sg}),logs=eventLogs(w).filter(e=>e.t!=='flip').map(tag);let at='';
-  if(w.stop){const sc=ps.scenes.find(x=>x.id===w.stop);if(sc){logs.push(tag(varFill(ps,sceneLog(sc,w.items,cx.roles),w.vars)));at=sc.id}}
+  if(w.stop){const sc=ps.scenes.find(x=>x.id===w.stop);if(sc){logs.push(...sceneLogs(sc,w.items,cx.roles).map(e=>tag(varFill(ps,e,w.vars))));at=sc.id}}
   else if(w.join){at=w.join;logs.push(tag({t:'sys',id:uid(),text:t('sp_arrived').slice(0,200)}))}
   return{at,logs,vars:w.vars,items:w.items,clues:w.clues.slice(0,60)};
 }
@@ -1666,7 +1673,7 @@ function roomStart(ps){
   const gate=ps.roles.length===2||!!ps.pos,first=ps.scenes.find(x=>x.id===w0.stop);
   const lead=gate?eventLogs({events:walkV(ps,ps.startPtr,[],null,{},null).events.slice(0,YullEditor.leadNotices(ps.nodes,ps.startPtr).ids.length)}):[];
   const rk0=gate?null:rollerPick(first,null);
-  return{logs:seqIds(gate?posify(lead,null).logs:[...eventLogs(w0),varFill(ps,sceneLog(first,w0.items,null),w0.vars),...(rk0?[rk0.log]:[])]),
+  return{logs:seqIds(gate?posify(lead,null).logs:[...eventLogs(w0),...sceneLogs(first,w0.items,null).map(e=>varFill(ps,e,w0.vars)),...(rk0?[rk0.log]:[])]),
     state:{scene:gate?'^':first.id,ready:{...FRESH},check:null,ended:false,clues:gate?[]:w0.clues.slice(0,60),pick:{...NONE},duel:{...NONE},roles:{...NONE},cast:rk0?rk0.cast:null,pos:null,tries:0,...varState(ps,gate?null:w0.vars),...(gate?{}:itemState(ps,w0.items))}};
 }
 function startTest(src,pidA,pidB){
@@ -2102,7 +2109,7 @@ function plain0(s,ooc){
   const F=YullEditor.fill;
   const L=[`[${s.title}] ${day(s.started)}`];
   s.log.forEach(e=>{
-    if(e.t==='scene')L.push('',`── ${e.mission!=null?t('mission_label')+' · ':''}${F(e.name)} ──`,...(e.story?[P(e.story)]:[]),...(e.goal?[(e.story?t('goal_tag')+' · ':'')+P(e.goal)]:[]),...(e.mission?[P(e.mission)]:[]),...(e.opts?e.opts.map((o,i)=>`  ${i+1}. ${F(o)}`):[]),'');
+    if(e.t==='scene')L.push('',`── ${e.mission!=null?t('mission_label')+' · ':''}${F(e.name)} ──`,...(e.story?[P(e.story)]:[]),...(e.goal&&!e.cont?[(e.story?t('goal_tag')+' · ':'')+P(e.goal)]:[]),...(e.mission?[P(e.mission)]:[]),...(e.opts?e.opts.map((o,i)=>`  ${i+1}. ${F(o)}`):[]),'');
     else if(e.t==='sys')L.push(`* ${e.text}`,'');
     else if(e.t==='pick')L.push(`* ${t('log_pick',{선택:F(e.label)})}`,'');
     else if(e.t==='split')L.push(`* ${t('sp_log_split')}`,'');
@@ -2119,7 +2126,7 @@ function plain0(s,ooc){
     else if(e.t==='use'){const pl=s.players||{},nm=(pl[e.who]&&((pl[e.who].nick||'').trim()||pl[e.who].name))||e.pname||e.who;L.push(t('txt_item_use',{이름:nm,아이템:e.name}),...(e.text?[P(e.text)]:[]),...(e.miss?[P(e.miss)]:[]),'')}
     else if(e.t==='give'){const pl=s.players||{},nm=w=>w==='C'?t('item_give_c'):(pl[w]&&((pl[w].nick||'').trim()||pl[w].name))||w;L.push(t('txt_item_give',{보낸:nm(e.from),받은:nm(e.to),아이템:e.name}),'')}
     else if(e.t==='prop'){if(e.peek){L.push(`* ${t('prop_peek_txt')}`,'')}else{const f=e.f||{},pl=x=>P(x||'');L.push(`[${t('ed_prop_'+e.kind)}]`,...[f.to,f.title,f.org,f.date,f.name,f.clock].filter(Boolean).map(pl),...(f.body?[pl(f.body)]:[]),...(f.lines?[pl(f.lines)]:[]),...(f.notes?[pl(f.notes)]:[]),...[f.from,f.stamp].filter(Boolean).map(pl),'')}}
-    else if(e.t==='narr')L.push(P(e.text),'');
+    else if(e.t==='narr')L.push(P(e.text),...(e.goal?[t('goal_tag')+' · '+P(e.goal)]:[]),'');
     else if(e.t==='tap'||e.t==='wait'){}
     else if(e.t==='open')L.push(`══ ${e.title||''} ══`,...(Array.isArray(e.cast)&&e.cast.length?[e.cast.join('  /  ')]:[]),'');
     else if(e.t==='system')sysPagesOf(e).forEach(p=>L.push(`[${t('sys_label')}${p.title?' · '+F(p.title):''}]`,P(p.body),''));
