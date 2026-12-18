@@ -117,6 +117,10 @@ async function real() {
     watchOoc: (rid, cb) => F.onSnapshot(F.query(F.collection(db, 'rooms', rid, 'ooc'), F.orderBy('at')),
       q => cb(q.docs.map(x => { const v = x.data({ serverTimestamps: 'estimate' }); return { ...v, id: x.id, at: ms(v.at) || Date.now() }; }))),
     getOoc: async rid => (await F.getDocs(F.query(F.collection(db, 'rooms', rid, 'ooc'), F.orderBy('at')))).docs.map(x => { const v = x.data(); return { ...v, id: x.id, at: ms(v.at) }; }),
+    /* 입력 중 표시: 자리(A/B)마다 문서 하나 · ch = 'ic' 캐릭터 대사 · 'ooc' 잡담 · '' 멈춤 */
+    watchTyping: (rid, cb) => F.onSnapshot(F.collection(db, 'rooms', rid, 'typing'),
+      q => { const o = {}; q.docs.forEach(x => { const v = x.data({ serverTimestamps: 'estimate' }); o[x.id] = { ch: v.ch || '', by: v.by, at: ms(v.at) || 0 }; }); cb(o); }, () => {}),
+    setTyping: (rid, slot, ch) => F.setDoc(F.doc(db, 'rooms', rid, 'typing', slot), { ch, by: auth.currentUser.uid, at: F.serverTimestamp() }),
     /* 대사·자유 주사위: 도배 방지 기록과 한 번에 저장 */
     addLog: (rid, e) => {
       const me = auth.currentUser.uid, now = F.serverTimestamp(), b = F.writeBatch(db);
@@ -247,6 +251,8 @@ function mock() {
     getLog: async id => clone(db.logs[id] || []),
     watchOoc: (id, cb) => watch(() => clone(db.oocs[id] || []), cb),
     getOoc: async id => clone(db.oocs[id] || []),
+    watchTyping: (id, cb) => watch(() => clone((db.typing || {})[id] || {}), cb),
+    setTyping: async (id, slot, ch) => { db = load(); db.typing = db.typing || {}; (db.typing[id] = db.typing[id] || {})[slot] = { ch, by: session, at: Date.now() }; put(); },
     /* 서버 규칙과 같은 제한: 0.8초 간격, 같은 잡담 연속 두 번까지 */
     addLog: async (id, e) => {
       db = load(); const rt = (db.rates[id] || {})[session], now = Date.now();
