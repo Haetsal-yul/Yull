@@ -578,6 +578,7 @@ input[type=range]{width:120px;padding:0;border:0;background:transparent;accent-c
 .oc b{font-size:13px;display:block}
 #ooc .foot{padding:12px 16px;border-top:1px solid var(--line);display:grid;gap:6px}
 #oocSend{flex:none;white-space:nowrap}
+#ooc.muted #oocIn{opacity:.55}#ooc.muted #oocWho{color:var(--hot)}.fab.muted{opacity:.55}
 </style>
 <section id="play" class="view on">
   <div class="wrap" id="lobby" hidden>
@@ -967,7 +968,7 @@ function saveV(){try{localStorage.setItem(VKEY,JSON.stringify(V))}catch(e){}}
 /* ===== 방 상태 ===== */
 let ROOM=null,ROOMLOG=[],ROOMOOC=[],MYROOMS=[],SCENARIOS=[],PROFS=new Map(),seenLog=new Set(),logLoaded=false;
 let unRoom=null,unLog=null,unOoc=null,unMyRooms=null,unScen=null;
-const curS=()=>ROOM?{id:ROOM.id,title:ROOM.title,src:ROOM.src,started:ROOM.createdAt,scene:ROOM.state.scene,ready:ROOM.state.ready||{A:false,B:false},check:ROOM.state.check,ended:ROOM.state.ended,clues:ROOM.state.clues||[],pick:ROOM.state.pick||{A:null,B:null},duel:ROOM.state.duel||{A:null,B:null},roles:ROOM.state.roles||{A:null,B:null},cast:ROOM.state.cast||null,pos:ROOM.state.pos||null,myRole:speaker&&ROOM.state.roles?ROOM.state.roles[speaker]:null,tries:ROOM.state.tries||0,items:ROOM.state.items||null,vars:ROOM.state.vars||null,sp:ROOM.state.sp||null,log:ROOMLOG,ooc:ROOMOOC,sound:ROOM.sound||{},players:ROOM.players,code:ROOM.code}:null;
+const curS=()=>ROOM?{id:ROOM.id,title:ROOM.title,src:ROOM.src,started:ROOM.createdAt,scene:ROOM.state.scene,ready:ROOM.state.ready||{A:false,B:false},check:ROOM.state.check,ended:ROOM.state.ended,clues:ROOM.state.clues||[],pick:ROOM.state.pick||{A:null,B:null},duel:ROOM.state.duel||{A:null,B:null},roles:ROOM.state.roles||{A:null,B:null},cast:ROOM.state.cast||null,pos:ROOM.state.pos||null,myRole:speaker&&ROOM.state.roles?ROOM.state.roles[speaker]:null,tries:ROOM.state.tries||0,items:ROOM.state.items||null,vars:ROOM.state.vars||null,sp:ROOM.state.sp||null,mute:!!ROOM.state.mute,log:ROOMLOG,ooc:ROOMOOC,sound:ROOM.sound||{},players:ROOM.players,code:ROOM.code}:null;
 /* 시나리오 읽기: 노드 형식이면 편집기 해석, 예전 글 형식이면 장면 이름을 id로 사용 */
 const SCEN=new Map();
 function scen(src){
@@ -1337,7 +1338,8 @@ const visible0=(log,role,slot)=>log.filter(e=>e.t==='item'&&(e.to==='A'||e.to===
   .map(e=>e.t==='prop'&&e.role!=null&&e.role!==role?{t:'prop',id:e.id,kind:e.kind,role:e.role,peek:true}:e);
 /* 지나간 순서대로 기록 항목 만들기 (단서 · 비밀 쪽지 · 시스템 창) */
 const icOf=v=>v.icon?{icon:v.icon}:{};
-const eventLogs=w=>w.events.map(v=>v.k==='clue'?{t:'clue',id:uid(),name:v.name.slice(0,30),text:(v.text||'').slice(0,2000),...icOf(v)}
+const muteOf=(w,m0)=>{let m=!!m0;(w.events||[]).forEach(v=>{if(v.k==='mute')m=!!v.on});return m};
+const eventLogs=w=>w.events.filter(v=>v.k!=='mute').map(v=>v.k==='clue'?{t:'clue',id:uid(),name:v.name.slice(0,30),text:(v.text||'').slice(0,2000),...icOf(v)}
   :v.k==='secret'?{t:'secret',id:uid(),role:v.role,text:v.text.slice(0,2000),...icOf(v)}
   :v.k==='narr'?(v.look==='body'?{t:'narr',id:uid(),text:v.text.slice(0,1000),look:'body'}:{t:'narr',id:uid(),text:v.text.slice(0,1000)})
   :v.k==='notice'?{t:'notice',id:uid(),title:(v.title||'').slice(0,40),body:(v.body||'').slice(0,4000),...(v.rd?{rd:v.rd.map(x=>String(x||'').slice(0,800))}:{}),...(v.tags&&v.tags.length?{tags:v.tags}:{})}
@@ -1396,13 +1398,13 @@ function moveTo(rd,ptr,extra,roles,pos0,pre){
     const n=ps.nodes[w.split],sg=uid(),sp={g:sg};let cx={vars:w.vars,items:w.items,clues:w.clues,roles:rl};raw.push({t:'split',id:uid(),sg});
     ['A','B'].forEach(slot=>{const r=rl[slot],res=subWalk(ps,n['p'+(r===1?1:0)],cx,slot,sg,[]);raw.push(...res.logs);cx={...cx,vars:res.vars,items:res.items,clues:res.clues};sp[slot]={s:res.at,c:null,k:0}});
     const pz0=posify(raw,pos0!==undefined?pos0:(rd.state.pos||null));
-    return{state:{scene:w.split,ready:{...FRESH},check:null,ended:false,clues:cx.clues.slice(0,60),pick:{...NONE},duel:{...NONE},roles:rl,cast:null,pos:pz0.pos,tries:0,...varState(ps,cx.vars),...(rd.state.alt?{alt:rd.state.alt}:{}),...itemState(ps,cx.items),sp},logs:pz0.logs}}
+    return{state:{scene:w.split,ready:{...FRESH},check:null,ended:false,clues:cx.clues.slice(0,60),pick:{...NONE},duel:{...NONE},roles:rl,cast:null,pos:pz0.pos,tries:0,...varState(ps,cx.vars),...(rd.state.alt?{alt:rd.state.alt}:{}),...itemState(ps,cx.items),...(muteOf(w,rd.state.mute)?{mute:true}:{}),sp},logs:pz0.logs}}
   if(w.end)raw.push(w.endInfo?{t:'end',id:uid(),name:(w.endName||t('end_default')).slice(0,60),kind:w.endInfo.kind.slice(0,14),body:w.endInfo.body.slice(0,3000),...(w.endInfo.icon?{icon:w.endInfo.icon}:{})}
     :{t:'sys',id:uid(),text:(w.endName?t('end_named',{엔딩:w.endName}):t('end_sys')).slice(0,200)});
   else{sc=ps.scenes.find(x=>x.id===w.stop);raw.push(...sceneLogs(sc,w.items,rl).map(e=>varFill(ps,e,w.vars)));rk=rollerPick(sc,rd.state.alt);if(rk)raw.push(rk.log)}
   const pz=posify(raw,pos0!==undefined?pos0:(rd.state.pos||null)),logs=pz.logs;
-  if(w.end)return{state:{...(({used,sp,...o})=>o)(rd.state),ready:{...FRESH},ended:true,clues:w.clues.slice(0,60),roles:rl,pos:pz.pos,...varState(ps,w.vars),...itemState(ps,w.items)},logs};
-  return{state:{scene:sc.id,ready:{...FRESH},check:null,ended:false,clues:w.clues.slice(0,60),pick:{...NONE},duel:{...NONE},roles:rl,cast:rk?rk.cast:null,pos:pz.pos,tries:0,...varState(ps,w.vars),...(rd.state.alt?{alt:rd.state.alt}:{}),...itemState(ps,w.items)},logs};
+  if(w.end)return{state:{...(({used,sp,mute,...o})=>o)(rd.state),ready:{...FRESH},ended:true,clues:w.clues.slice(0,60),roles:rl,pos:pz.pos,...varState(ps,w.vars),...itemState(ps,w.items)},logs};
+  return{state:{scene:sc.id,ready:{...FRESH},check:null,ended:false,clues:w.clues.slice(0,60),pick:{...NONE},duel:{...NONE},roles:rl,cast:rk?rk.cast:null,pos:pz.pos,tries:0,...varState(ps,w.vars),...(rd.state.alt?{alt:rd.state.alt}:{}),...itemState(ps,w.items),...(muteOf(w,rd.state.mute)?{mute:true}:{})},logs};
 }
 /* 갈라진 길: 한 사람의 길을 다음 멈춤(장면·판정·선택·잠긴 문) 또는 합류까지 · 기록은 그 사람 것(sp)으로 표시 */
 function subWalk(ps,ptr,cx,slot,sg,extra){
@@ -1637,8 +1639,14 @@ async function send(){
   catch(e){box.value=v;growMsg();sendErr(e)}
 }
 const oocLast={at:0,text:'',rep:0};
+/* 잡담 막힘: [잡담 막기]를 지난 뒤, 또는 '갈라진 동안 잡담 막기'를 켠 갈라지기에서 갈라져 있는 동안 · 엔딩 뒤에는 늘 열림 */
+const oocMuted=s=>{if(!s||s.ended)return false;if(s.mute)return true;if(!s.sp)return false;const n=scen(s.src).nodes[s.scene];return!!(n&&n.t==='split'&&n.mu)};
+let muteWas=null;
+function oocLock(s){const m=oocMuted(s),inp=$('#oocIn'),b=$('#oocSend');if(!inp)return;inp.disabled=m;b.disabled=m;inp.placeholder=m?t('ooc_muted_ph'):t('ooc_placeholder');
+  $('#oocWho').textContent=m?t('ooc_muted'):t('ooc_rule',{이름:slotName(speaker)});$('#ooc').classList.toggle('muted',m);$('#oocBtn').classList.toggle('muted',m);
+  const key=s?s.id+':'+m:null;if(muteWas&&key&&muteWas.split(':')[0]===s.id&&muteWas!==key)toast(t(m?'ooc_muted_now':'ooc_open_now'));muteWas=key}
 async function sendOoc(){
-  const inp=$('#oocIn'),v=inp.value.trim(),s=curS();if(!v||!s||!speaker)return;
+  const inp=$('#oocIn'),v=inp.value.trim(),s=curS();if(!v||!s||!speaker)return;if(oocMuted(s)){toast(t('ooc_muted'));return}
   const L=oocLast,now=Date.now();
   if(now-L.at<1000){toast(t('ooc_too_fast'));return}
   if(v===L.text){if(L.rep>=1){toast(t('ooc_repeat'));return}L.rep++}else L.rep=0;
@@ -1674,7 +1682,7 @@ function roomStart(ps){
   const lead=gate?eventLogs({events:walkV(ps,ps.startPtr,[],null,{},null).events.slice(0,YullEditor.leadNotices(ps.nodes,ps.startPtr).ids.length)}):[];
   const rk0=gate?null:rollerPick(first,null);
   return{logs:seqIds(gate?posify(lead,null).logs:[...eventLogs(w0),...sceneLogs(first,w0.items,null).map(e=>varFill(ps,e,w0.vars)),...(rk0?[rk0.log]:[])]),
-    state:{scene:gate?'^':first.id,ready:{...FRESH},check:null,ended:false,clues:gate?[]:w0.clues.slice(0,60),pick:{...NONE},duel:{...NONE},roles:{...NONE},cast:rk0?rk0.cast:null,pos:null,tries:0,...varState(ps,gate?null:w0.vars),...(gate?{}:itemState(ps,w0.items))}};
+    state:{scene:gate?'^':first.id,ready:{...FRESH},check:null,ended:false,clues:gate?[]:w0.clues.slice(0,60),pick:{...NONE},duel:{...NONE},roles:{...NONE},cast:rk0?rk0.cast:null,pos:null,tries:0,...varState(ps,gate?null:w0.vars),...(gate?{}:itemState(ps,w0.items)),...(!gate&&muteOf(w0,false)?{mute:true}:{})}};
 }
 function startTest(src,pidA,pidB){
   const ps=scen(src);
@@ -1710,6 +1718,7 @@ function testPanel(s){if(!ROOM||!ROOM.local||!testTools)return'';
     ${items?`<h5>${tH('ed_items')}</h5><div class="ttgrid">${items}</div>`:''}
     ${clues?`<h5>${tH('tt_clues')}</h5><div class="ttclues">${clues}</div>`:''}
     ${roles||pos?`<h5>${tH('tt_who')}</h5>${roles}${pos}`:''}
+    <label class="ttc" style="margin-top:6px"><input type="checkbox" data-ttmute${st.mute?' checked':''}>${tH('tt_mute')}${oocMuted(curS())&&!st.mute?` <span class="small">(${tH('ed_split_mu')})</span>`:''}</label>
     <p class="small" style="margin:6px 0 0">${tH('tt_tip')}</p></div>`}
 /* 시험용 읽기 통로: ?mock 일 때만 */
 if(/[?&]mock\b/.test(location.search))window.__yull={room:()=>ROOM&&JSON.parse(JSON.stringify(ROOM)),txt:async()=>{const v=await viewedSession();return v?plain(v,false):''},html:async()=>{const v=await viewedSession();return v?htmlDoc(v,false):''}};
@@ -2022,12 +2031,12 @@ function renderOoc(){
   const s=curS(),f=$('#oocFeed');
   f.innerHTML=s&&s.ooc.length?s.ooc.map(o=>{return`<div class="oc">${av(o.pk,o.name,'','sm')}<div><b>${esc(o.name)} <span class="small">${hm(o.at)}</span></b>${esc(o.text)}</div></div>`}).join(''):`<p class="small">${tH('ooc_empty')}</p>`;
   f.scrollTop=f.scrollHeight;
-  $('#oocWho').textContent=t('ooc_rule',{이름:slotName(speaker)});
+  $('#oocWho').textContent=t('ooc_rule',{이름:slotName(speaker)});oocLock(s);
   if(s){V.oocSeen[s.id]=s.ooc.length;saveV()}
   renderDot();
 }
 function renderPlay(){
-  const inRoom=!!ROOM;
+  const inRoom=!!ROOM;try{oocLock(curS())}catch(e){}
   $('#lobby').hidden=inRoom;$('#play .feedwrap').hidden=!inRoom;$('#drawer').hidden=!inRoom;
   document.documentElement.style.setProperty('--dh',(inRoom?$('#drawer').offsetHeight:0)+'px');
   if(!inRoom){renderLobby();renderDot();applySound();return}
@@ -2327,6 +2336,7 @@ $('#stage').addEventListener('change',e=>{if(!ROOM||!ROOM.local)return;const el=
   if(el.dataset.ttvar){const ps=scen(ROOM.src),d=(ps.vars||[]).find(x=>x.id===el.dataset.ttvar);if(!d)return;testSet(st=>{st.vars=YullEditor.varVals(ps.vars,st.vars);st.vars[d.id]=d.kind==='flag'?el.checked:Math.max(-99,Math.min(99,Math.round(Number(el.value))||0));return st})}
   if(el.dataset.ttih){const id=el.dataset.ttih;testSet(st=>{st.items=st.items||{};if(!el.value)delete st.items[id];else st.items[id]={h:el.value,n:(st.items[id]&&st.items[id].n)||1};return st})}
   if(el.dataset.ttin){const id=el.dataset.ttin;testSet(st=>{if(st.items&&st.items[id])st.items[id].n=Math.max(1,Math.min(99,Math.round(Number(el.value))||1));return st})}
+  if(el.matches('[data-ttmute]')){const on=el.checked;testSet(st=>{if(on)st.mute=true;else delete st.mute;return st});return}
   if(el.dataset.ttclue){const c=el.dataset.ttclue;testSet(st=>{const s0=new Set(st.clues||[]);if(el.checked)s0.add(c);else s0.delete(c);st.clues=[...s0].slice(0,60);return st})}});
 $('#duelPop').addEventListener('click',e=>{if(e.target.closest('#duelOk')||e.target===$('#duelPop')){clearTimeout(duelT);$('#duelPop').hidden=true}});
 $('#lbCreate').addEventListener('click',createRoom);

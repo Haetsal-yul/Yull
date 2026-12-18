@@ -1,5 +1,5 @@
 rules_version = '2';
-// 역극 테이블 · Firestore 접근 규칙 (4-25: 계정, 초대 코드, 캐릭터, 시나리오, 방, 도배 방지)
+// 역극 테이블 · Firestore 접근 규칙 (4-26: 계정, 초대 코드, 캐릭터, 시나리오, 방, 도배 방지)
 // Firebase 콘솔 → Firestore Database → 규칙 탭에 전체를 붙여넣고 게시.
 service cloud.firestore {
   match /databases/{db}/documents {
@@ -222,6 +222,12 @@ service cloud.firestore {
       }
       // 갈라진 길: sp = {g: 갈림 id, A: {s: 지금 장면, c: 혼자 굴린 판정, k: 잠긴 문 틀린 횟수}, B: …}
       function spOf(s) { return s.get('sp', null); }
+      // 잡담 막힘: [잡담 막기]를 지난 뒤(mute) · '갈라진 동안 잡담 막기'(mu)를 켠 갈라지기에서 갈라져 있는 동안 · 엔딩 뒤에는 열림
+      function muteOf(s) { return s.get('mute', false) == true; }
+      function oocMuted(r) {
+        return r.state.ended != true && (muteOf(r.state)
+          || (spOf(r.state) != null && r.state.scene in r.graph && r.graph[r.state.scene].get('mu', false) == true));
+      }
       function subShape(x) {
         return x is map && x.keys().hasOnly(['s', 'c', 'k']) && x.s is string && x.s.size() <= 40 && x.k is int && x.k >= 0 && x.k <= 50
           && (x.c == null || (x.c is map && x.c.keys().hasOnly(['id', 'total', 'ok', 'band'])));
@@ -277,8 +283,8 @@ service cloud.firestore {
           );
       }
       function stateShape(s) {
-        return s.keys().hasOnly(['scene', 'ready', 'check', 'ended', 'clues', 'pick', 'duel', 'roles', 'cast', 'pos', 'tries', 'vars', 'alt', 'items', 'used', 'sp'])
-          && spShape(s)
+        return s.keys().hasOnly(['scene', 'ready', 'check', 'ended', 'clues', 'pick', 'duel', 'roles', 'cast', 'pos', 'tries', 'vars', 'alt', 'items', 'used', 'sp', 'mute'])
+          && spShape(s) && (!('mute' in s) || s.mute == true)
           && itemsOf(s) is map && itemsOf(s).size() <= 40
           && (usedOf(s) == null || (usedOf(s) is string && usedOf(s).size() <= 20))
           && (altOf(s) == null || altOf(s) == 'A' || altOf(s) == 'B')
@@ -291,7 +297,7 @@ service cloud.firestore {
           && s.ready.keys().hasOnly(['A', 'B']) && s.pick.keys().hasOnly(['A', 'B']) && s.duel.keys().hasOnly(['A', 'B']);
       }
       function stays(s0, s1) {
-        return s1.scene == s0.scene && s1.ended == false && s1.clues == s0.clues && varsOf(s1) == varsOf(s0) && usedOf(s1) == usedOf(s0) && spOf(s1) == spOf(s0);
+        return s1.scene == s0.scene && s1.ended == false && s1.clues == s0.clues && varsOf(s1) == varsOf(s0) && usedOf(s1) == usedOf(s0) && spOf(s1) == spOf(s0) && muteOf(s1) == muteOf(s0);
       }
       function okRole(v) { return v == 0 || v == 1; }
       function rolled(v) { return v is int && v >= 1 && v <= 20; }
@@ -798,7 +804,7 @@ service cloud.firestore {
       // 잡담: 쓰기만 가능, 도배 방지 기록과 같은 거래에서만
       match /ooc/{eid} {
         allow read: if inRoom();
-        allow create: if inRoom()
+        allow create: if inRoom() && !oocMuted(get(roomPath()).data)
           && request.resource.data.keys().hasOnly(['id', 'who', 'pk', 'name', 'text', 'by', 'at'])
           && request.resource.data.by == request.auth.uid
           && request.resource.data.at == request.time
