@@ -1691,7 +1691,7 @@ function testRestart(){if(!ROOM||!ROOM.local)return;const ps=scen(ROOM.src),st=r
   LOCAL.start({...JSON.parse(JSON.stringify(ROOM)),state:st.state,hidden:[],createdAt:Date.now()},st.logs);LSPK='A';speaker='A';openRoom(LOCAL_ID)}
 async function testJump(id){if(!ROOM||!ROOM.local||!id)return;const ps=scen(ROOM.src),sc=ps.scenes.find(x=>x.id===id)||(ps.nodes[id]&&ps.nodes[id].t==='split'?{id,name:t('ed_t_split')}:null);if(!sc)return;
   await LOCAL.step(LOCAL_ID,rd=>{const st=rd.state,rl=st.roles&&st.roles.A!=null?st.roles:(ps.roles.length===2?{A:0,B:1}:st.roles);
-    const m=moveTo({...rd,state:{...(({sp,...o})=>o)(st),roles:rl,scene:st.scene==='^'?id:st.scene,ended:false}},id,[],rl,undefined,[{t:'sys',id:uid(),text:t('tt_jumped',{장면:sc.name||id}).slice(0,200)}]);m.state.ended=false;return m})}
+    const m=moveTo({...rd,state:{...(({sp,...o})=>o)(st),roles:rl,scene:st.scene==='^'?id:st.scene,ended:false}},id,[],rl,st.pos||(ps.pos?{g:'A',r:!!ps.pos.rev}:null),[{t:'sys',id:uid(),text:t('tt_jumped',{장면:sc.name||id}).slice(0,200)}]);m.state.ended=false;return m})}
 function testPanel(s){if(!ROOM||!ROOM.local||!testTools)return'';
   const ps=scen(s.src),st=ROOM.state||{},rl=st.roles||{},nick=w=>esc(slotNick(w));
   const inPath=new Set(Object.keys(ps.nodes).filter(k=>ps.nodes[k].t==='split').flatMap(k=>{const P=YullEditor.splitPaths(ps.nodes,k);return P?P.flatMap(p=>p.nodes):[]}));
