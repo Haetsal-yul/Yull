@@ -8,7 +8,7 @@
 const TEXT={
   /* 상단 */
   app_title:'율 테이블',
-  nav_play:'플레이', nav_menu:'메뉴', nav_chars:'캐릭터', nav_write:'시나리오', nav_log:'기록', nav_look:'내 화면', nav_acct:'계정', nav_admin:'관리자',
+  nav_play:'플레이', nav_menu:'메뉴', nav_chars:'캐릭터', nav_write:'시나리오', nav_log:'기록', nav_look:'내 화면', nav_acct:'계정', nav_admin:'관리자', nav_me:'내 정보', room_out:'나가기', acct_links:'관리자 메뉴', go_write:'시나리오 편집기', go_admin:'관리자 · 초대 코드', acct_links_note:'관리자 계정에만 보임',
 
   /* 플레이 · 장면 카드 */
   scene_label:'',

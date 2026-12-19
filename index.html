@@ -61,23 +61,49 @@ header h1{margin:0;font:700 26px/1.05 "Gowun Batang",serif}
 [data-site=plum] .brand .bmark,[data-site=olive] .brand .bmark{fill:#D9B8D3}
 [data-site=film] .brand .bmark{fill:var(--ink)}
 .gatebox .brand{justify-content:center}.gatebox .brand .bmark{width:38px;height:38px}
-nav{display:flex;gap:6px;flex-wrap:wrap}
+/* 리디자인 2단계 · 메뉴바: 글자 탭 + 움직이는 밑줄 */
+body.locked .tabbar{display:none!important}
+.mo-only{display:none}
+header .wrap{flex-wrap:nowrap;gap:0;height:68px;padding-block:0}
+header .brand h1{font:500 15px/1 "IBM Plex Sans KR",sans-serif;letter-spacing:.02em}
+@media(min-width:721px){header .brand h1.hscen{display:none!important}}
+header .brand h1.hscen{font:700 15px/1.2 "Gowun Batang",serif;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header .brand .bmark{width:20px;height:20px}
+.tabs{position:relative;display:flex;margin-left:48px;align-self:stretch}
+.tabs button,.tabbar button{background:transparent;border:0;border-radius:0;color:var(--mute);font:400 14px "IBM Plex Sans KR",sans-serif;letter-spacing:.02em;cursor:pointer;min-height:0}
+.tabs button{height:68px;padding:0 14px}
+.tabs button:hover,.tabbar button:hover{color:var(--ink)}
+.tabs button[aria-current=page],.tabbar button[aria-current=page]{color:var(--ink)}
+.tabs .ul{position:absolute;left:0;bottom:-1px;height:2px;width:0;background:var(--hot);pointer-events:none}
+.tabs .ul.go{transition:transform .28s cubic-bezier(.3,.7,.2,1),width .28s cubic-bezier(.3,.7,.2,1)}
+.hright{margin-left:auto;display:flex;align-items:center;gap:18px}
+.hlink,.hout{background:transparent;border:0;border-radius:0;padding:6px 0;min-height:0;font:400 13px "IBM Plex Sans KR",sans-serif;color:var(--mute);cursor:pointer}
+.hlink:hover{color:var(--ink)}
+.hout{display:flex;align-items:center;gap:6px;color:var(--ink)}
+.hbar{width:1px;height:14px;background:var(--line)}
+.hme{display:flex;align-items:center;gap:8px;background:transparent;border:0;border-radius:0;padding:0;min-height:0;font:400 13px "IBM Plex Sans KR",sans-serif;color:var(--mute);cursor:pointer}
+.hme i{width:30px;height:30px;border-radius:50%;background:var(--p3);color:var(--on);font:600 13px/30px "IBM Plex Sans KR",sans-serif;text-align:center;font-style:normal;flex:none}
+.hme:hover span{color:var(--ink)}
+.tabbar{display:none}
+.helpwrap{position:relative}
+@media(max-width:720px){
+  header .wrap{height:56px;padding-inline:18px}
+  .tabs,.hlink,.helpwrap,#hMeId,.hbar{display:none!important}
+  .hright{gap:14px}
+  .tabbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:17;background:var(--head);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+  .tabbar button{position:relative;flex:1;height:56px}
+  .tabbar button[aria-current=page]::before{content:"";position:absolute;top:-1px;left:30%;right:30%;height:2px;background:var(--hot)}
+  body.tabbar-on main,body.tabbar-on>section,body.tabbar-on .view{padding-bottom:calc(56px + env(safe-area-inset-bottom))}
+  body.tabbar-on #toast{bottom:calc(56px + 24px + env(safe-area-inset-bottom))}
+  body.inroom .tabbar{display:none}
+  .mo-only{display:grid}
+  #hApp.pc-only{display:none}
+}
 select{border-radius:10px}
 /* 버튼 모양 규칙: 이동 = 밑줄 · 게임 행동 = 깎은 모서리(.cut) · 대화와 상태 = 알약(기본) */
-nav > button,#menuBtn{background:transparent;border:0;border-bottom:2px solid var(--line);border-radius:0;padding:0 8px;color:var(--mute)}
-nav > button:hover,#menuBtn:hover{color:var(--ink)}
-nav > button[aria-selected=true],#menuBtn.on{color:var(--ink);border-bottom:3px solid var(--ink);font-weight:600}
 .cut{border:0;border-radius:0;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px);background:var(--fill);color:var(--ink);padding:0 18px}
 .cut.hot{background:var(--hot);color:var(--on)}
 .cut:focus-visible{outline:none;box-shadow:inset 0 0 0 3px var(--ink)}.cut.hot:focus-visible{box-shadow:inset 0 0 0 3px var(--on)}
-.menu{position:relative}
-#menuBtn{display:flex;align-items:center;gap:8px}
-#menuBtn[aria-expanded=true] svg{transform:rotate(180deg)}
-#menuList{position:absolute;right:0;top:calc(100% + 6px);min-width:180px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px;display:grid;gap:2px;z-index:25;box-shadow:0 12px 30px #0006}
-#menuList[hidden]{display:none!important}
-#menuList button{border:0;background:transparent;text-align:start;width:100%;border-radius:8px}
-#menuList button:hover,#menuList button:focus-visible{background:var(--feed)}
-#menuList button[aria-current=page]{color:var(--hot);font-weight:600}
 /* 장면 (카드 없이) */
 .scn{position:relative;padding:4px 0}
 .scn h3{margin:0;color:var(--ink)}
@@ -364,26 +390,18 @@ nav > button[aria-selected=true],#menuBtn.on{color:var(--ink);border-bottom:3px 
 #toast{position:fixed;left:50%;bottom:calc(var(--dh,0px) + 84px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:30;max-width:90vw;display:none}
 </style>
 <header><div class="wrap">
-  <div class="brand"><svg class="bmark" viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="3" width="10" height="19" rx="5"/><rect x="17" y="10" width="10" height="19" rx="5"/></svg><h1 data-t="app_title"></h1></div>
-  <nav>
-    <button data-v="play" aria-selected="true" data-t="nav_play"></button>
-    <div class="menu">
-      <button id="menuBtn" aria-haspopup="true" aria-expanded="false" aria-controls="menuList"><span id="menuLabel"></span><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-      <div id="menuList" role="menu" hidden>
-        <button role="menuitem" data-v="chars" data-t="nav_chars"></button>
-        <button role="menuitem" data-v="write" data-t="nav_write" hidden></button>
-        <button role="menuitem" data-v="log" data-t="nav_log"></button>
-        <button role="menuitem" data-v="look" data-t="nav_look"></button>
-        <button role="menuitem" data-v="acct" data-t="nav_acct"></button>
-        <button role="menuitem" data-v="admin" data-t="nav_admin" hidden></button>
-      </div>
-    </div>
+  <div class="brand"><svg class="bmark" viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="3" width="10" height="19" rx="5"/><rect x="17" y="10" width="10" height="19" rx="5"/></svg><h1 id="hApp" data-t="app_title"></h1><h1 id="hScen" class="hscen" hidden></h1></div>
+  <nav id="tabs" class="tabs" aria-label="주 메뉴"><button data-v="play" data-t="nav_play"></button><button data-v="chars" data-t="nav_chars"></button><button data-v="log" data-t="nav_log"></button><button data-v="look" data-t="nav_look"></button><span class="ul" aria-hidden="true"></span></nav>
+  <div class="hright">
+    <button id="hOut" class="hout" hidden><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v14h-5M10 8l-4 4 4 4M6 12h10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-t="room_out"></span></button><span id="hBar" class="hbar" hidden></span>
     <div class="helpwrap">
-      <button id="helpBtn" class="helpbtn" aria-expanded="false" aria-controls="help" data-ta="help_btn">?</button>
+      <button id="helpBtn" class="hlink" aria-expanded="false" aria-controls="help" data-t="help_btn"></button>
       <div id="help" class="helpbox" hidden role="region" aria-labelledby="helpTitle"><div class="hh"><b id="helpTitle" data-t="help_title"></b><button id="helpClose" data-t="help_close"></button></div><p data-t="help_body"></p></div>
     </div>
-  </nav>
+    <button id="hMe" class="hme" data-go="acct"><span id="hMeId"></span><i id="hMeI" aria-hidden="true"></i></button>
+  </div>
 </div></header>
+<nav id="tabbar" class="tabbar" aria-label="주 메뉴"><button data-tv="play" data-t="nav_play"></button><button data-tv="chars" data-t="nav_chars"></button><button data-tv="log" data-t="nav_log"></button><button data-tv="look" data-t="nav_look"></button></nav>
 <div id="toast" role="status"></div>
 <div id="duelPop" hidden></div>
 <div id="cropPop" hidden></div>
@@ -766,6 +784,15 @@ body.locked #gate{display:flex}
     <p style="margin:0"><span class="small" data-t="g_id"></span><br><b id="acctId" style="font-size:20px"></b></p>
     <p class="small" style="margin:0" data-t="acct_note"></p>
     <div class="row"><button id="logout" data-t="acct_logout"></button></div>
+  </div>
+  <div class="panel" id="acctLinks" hidden>
+    <h3 data-t="acct_links"></h3>
+    <div class="row"><button data-v="write" data-go="write" data-t="go_write"></button><button data-v="admin" data-go="admin" data-t="go_admin"></button></div>
+    <p class="small" style="margin:0" data-t="acct_links_note"></p>
+  </div>
+  <div class="panel mo-only" id="acctHelp">
+    <h3 data-t="help_title"></h3>
+    <p class="small" style="margin:0;white-space:pre-line" data-t="help_body"></p>
   </div>
   <div class="panel">
     <h3 data-t="pw_title"></h3>
@@ -2107,7 +2134,7 @@ function renderOoc(){
   renderDot();
 }
 function renderPlay(){
-  const inRoom=!!ROOM;try{oocLock(curS());renderTyping()}catch(e){}
+  const inRoom=!!ROOM;try{headState()}catch(e){}try{oocLock(curS());renderTyping()}catch(e){}
   $('#lobby').hidden=inRoom;$('#play .feedwrap').hidden=!inRoom;$('#drawer').hidden=!inRoom;
   document.documentElement.style.setProperty('--dh',(inRoom?$('#drawer').offsetHeight:0)+'px');
   if(!inRoom){renderLobby();renderDot();applySound();return}
@@ -2284,10 +2311,8 @@ function renderLook(){
 function show(v){
   document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on',x.id===v));
   document.body.classList.toggle('vw-write',v==='write');
-  $('nav > [data-v=play]').setAttribute('aria-selected',v==='play');
-  $('#menuList').querySelectorAll('[data-v]').forEach(b=>{if(b.dataset.v===v)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
-  $('#menuLabel').textContent=t(v==='play'?'nav_menu':'nav_'+v);
-  $('#menuBtn').classList.toggle('on',v!=='play');setMenu(false);
+  VIEW=v;document.querySelectorAll('#tabs [data-v],#tabbar [data-tv]').forEach(b=>{if((b.dataset.v||b.dataset.tv)===v)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+  moveUl();setHelp(false);headState();
   document.documentElement.style.setProperty('--dh',(v==='play'?$('#drawer').offsetHeight:0)+'px');
   ({play:renderPlay,chars:renderChars,write:renderWrite,log:renderLog,look:renderLook,acct:renderAcct,admin:renderAdmin})[v]();
 }
@@ -2337,7 +2362,7 @@ async function onUser(u){
     if(!info){await FBAPI.signOut();setGate('in',t('g_err_half'));return}
     ME={uid:u.uid,id:info.id,admin:await FBAPI.isAdmin(u.uid)};
   }catch(e){setGate('error',errText(e));return}
-  $('#menuList [data-v=write]').hidden=!ME.admin;$('#menuList [data-v=admin]').hidden=!ME.admin;
+  $('#acctLinks').hidden=!ME.admin;headState();
   unwatchProf=FBAPI.watchProfiles(ME.uid,list=>{
     S.profiles=list.sort((a,b)=>a.id.localeCompare(b.id)).map(p=>({id:p.id,name:p.name,nick:p.nick||'',color:p.color,img:p.img||''}));
     S.profiles.forEach(p=>PROFS.set(ME.uid+'/'+p.id,p));
@@ -2384,14 +2409,24 @@ async function renderAdmin(){
 }
 
 /* events */
-document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)show(b.dataset.v)});
-function setMenu(open){const l=$('#menuList');l.hidden=!open;$('#menuBtn').setAttribute('aria-expanded',open);if(open)(l.querySelector('[aria-current=page]')||l.querySelector('button')).focus()}
-$('#menuBtn').addEventListener('click',e=>{e.stopPropagation();setMenu($('#menuList').hidden)});
-document.addEventListener('click',e=>{if(!$('#menuList').hidden&&!e.target.closest('.menu'))setMenu(false);if(!$('#help').hidden&&!e.target.closest('.helpwrap'))setHelp(false)});
-$('#menuList').addEventListener('keydown',e=>{const it=[...$('#menuList').querySelectorAll('button')],i=it.indexOf(document.activeElement);
-  if(e.key==='Escape'){setMenu(false);$('#menuBtn').focus()}
-  else if(e.key==='ArrowDown'){e.preventDefault();it[(i+1)%it.length].focus()}
-  else if(e.key==='ArrowUp'){e.preventDefault();it[(i-1+it.length)%it.length].focus()}});
+/* 메뉴바: 탭 · 밑줄 · 계정 아이콘 · 나가기 */
+let VIEW='play';
+function moveUl(){const ul=$('#tabs .ul'),b=$('#tabs [aria-current=page]');if(!ul)return;
+  if(!b||!b.offsetWidth){ul.style.width='0px';return}
+  ul.style.width=Math.max(0,b.offsetWidth-28)+'px';ul.style.transform=`translateX(${b.offsetLeft+14}px)`;
+  if(!ul.classList.contains('go'))requestAnimationFrame(()=>requestAnimationFrame(()=>ul.classList.add('go')))}
+function headState(){const inRoom=!!ROOM&&VIEW==='play';
+  $('#hOut').hidden=!inRoom;$('#hBar').hidden=!inRoom;document.body.classList.toggle('inroom',inRoom);
+  document.body.classList.toggle('tabbar-on',!inRoom&&!document.body.classList.contains('locked'));
+  let tt='';if(inRoom){try{tt=scen(ROOM.src).title||''}catch(e){}}
+  $('#hScen').textContent=tt;$('#hScen').hidden=!inRoom||!tt;$('#hApp').classList.toggle('pc-only',inRoom&&!!tt);
+  const id=(ME&&ME.id)||'';$('#hMeId').textContent=id;$('#hMeI').textContent=(id[0]||'·').toUpperCase();$('#hMe').setAttribute('aria-label',t('nav_me')+(id?' · '+id:''));
+  if(VIEW==='acct')$('#hMe').setAttribute('aria-current','page');else $('#hMe').removeAttribute('aria-current')}
+document.querySelectorAll('#tabs [data-v],#tabbar [data-tv]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.v||b.dataset.tv)));
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g)show(g.dataset.go)});
+$('#hOut').addEventListener('click',()=>{closeRoom();show('play')});
+addEventListener('resize',()=>moveUl());if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>moveUl());
+document.addEventListener('click',e=>{if(!$('#help').hidden&&!e.target.closest('.helpwrap'))setHelp(false)});
 $('#failCopy').addEventListener('click',async()=>{if(!LASTFAIL)return;const txt=JSON.stringify(LASTFAIL,null,1);try{await navigator.clipboard.writeText(txt);toast(t('fail_copied'))}catch(x){prompt(t('fail_copy_manual'),txt)}});
 $('#failX').addEventListener('click',()=>{LASTFAIL=null;renderFailBar()});
 /* 규칙 점검: 거절된 방 상태 전/후로 규칙 조각을 하나씩 서버에 물어봄 → 결과를 오류 정보에 붙임 */
@@ -2545,7 +2580,7 @@ $('#faSel').addEventListener('change',e=>{V.fa=e.target.value;saveV();applyLook(
 matchMedia('(prefers-color-scheme: light)').addEventListener?.('change',()=>{if(V.site==='auto')applyLook()});
 const themeWatch=new MutationObserver(()=>{if(V.site==='auto')applyLook()});themeWatch.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 applyText();
-$('#menuLabel').textContent=t('nav_menu');
+
 S=S&&typeof S==='object'?S:{};
 LOCAL_PROFILES=(Array.isArray(S.profiles)?S.profiles:[]).filter(p=>p&&p.name&&!/^p[0-9]$/.test(p.id));
 S={profiles:[],slots:{}};
