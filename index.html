@@ -2813,7 +2813,8 @@ async function renderLog(){
 
 /* look */
 const sysLight=()=>{const th=document.documentElement.dataset.theme;return th==='light'||(th!=='dark'&&matchMedia('(prefers-color-scheme: light)').matches)};
-const siteNow=()=>V.site==='auto'?(sysLight()?'day':'plum'):V.site;
+const siteNow=()=>{if(V.site!=='auto'&&!SITES.some(s=>s[0]===V.site))V.site='auto';   /* 지운 테마(민트·세피아·코코아)를 쓰던 사람은 기기 설정 따르기로 */
+  return V.site==='auto'?(sysLight()?'day':'plum'):V.site};
 function applyLook(){
   document.documentElement.dataset.site=siteNow();
   ['#stage','#feed','#vfeed','#fpv'].forEach(s=>{$(s).dataset.card=V.card;$(s).dataset.paper=V.paper});
