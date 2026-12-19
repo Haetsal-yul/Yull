@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#4B2447">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Nanum+Myeongjo:wght@400;700&family=Noto+Serif+KR:wght@400;700&family=Hahmlet:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;500;600&family=Nanum+Pen+Script&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Nanum+Myeongjo:wght@400;700&family=Noto+Serif+KR:wght@400;700&family=Hahmlet:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 [hidden]{display:none!important}
 /* 사이트 테마: 자정 플럼(기본) · 라이트 · 먹과 한지 · 올리브 다방 · 흑백 필름 · 벚꽃 우유 · 민트 소다 · 세피아 사진 · 코코아 밤 */
@@ -1288,7 +1288,7 @@ const SAMPLE=`제목: 마지막 열차
 ## 새벽
 지향점: 날이 밝는다. 밤사이 한 말을 없던 일로 할지, 이어갈지 정하기.`;
 const COLORS=['#ff7a6b','#b49cf0','#6fd3c1','#f2c45a','#7fb2ff','#f28cc0'];
-const FONTS=[['Gowun Batang','고운바탕'],['Nanum Myeongjo','나눔명조'],['Noto Serif KR','본명조 (Noto Serif KR)'],['Hahmlet','함렛'],['Gowun Dodum','고운돋움'],['IBM Plex Sans KR','IBM Plex Sans KR'],['Nanum Pen Script','나눔손글씨 펜']];
+const FONTS=[['Gowun Batang','고운바탕'],['Noto Serif KR','본명조 (Noto Serif KR)'],['Gowun Dodum','고운돋움'],['IBM Plex Sans KR','IBM Plex Sans KR']];   /* 나눔명조 · 함렛은 목록에서만 뺌 (소품 카드 · 방 카드 숫자에 그대로 씀) */
 const SITE_GROUPS=[['site_g_dark',['plum','deep','graphite','indigo']],['site_g_light',['day','baekja','apricot','lime']],['site_g_sepia',['photo','lamp']]];
 const SITES=[['plum','site_dark','#1b1424','#f3eef8','#e78174','#eee9f3'],['day','site_light','#f6f3fa','#efe8f7','#b8574a','#231a2e'],['deep','site_deep','#081523','#e8f1fc','#ef8f7c','#e5ecf5'],['graphite','site_graphite','#101419','#edf0f4','#e8b36a','#e9ebee'],['indigo','site_indigo','#0c112a','#ebf0fe','#7fd1c4','#e7ebf6'],['baekja','site_baekja','#f5f7f9','#e9edf2','#8a3b5c','#181b1f'],['apricot','site_apricot','#fff2ec','#fce6db','#b23f2f','#26160e'],['lime','site_lime','#f4f7ea','#e9efd6','#9a4a2a','#191c0c'],['photo','site_photo','#f6efe8','#f0e4d7','#6e5236','#23180d'],['lamp','site_lamp','#1c1107','#f7eee7','#e5a85c','#f0eae4']];
 const PAPERS=['soft','bold','line'];
@@ -1406,7 +1406,7 @@ let S=null,V={site:'auto',card:'glass',fs:'Gowun Batang',fa:'Gowun Dodum',oocSee
 try{S=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
 try{Object.assign(V,JSON.parse(localStorage.getItem(VKEY)||'{}'))}catch(e){}
 {const OLD={hanji:'baekja',film:'graphite',sakura:'apricot',olive:'lamp',mint:'lime',sepia:'photo',cocoa:'lamp'};if(OLD[V.site])V.site=OLD[V.site]}   /* 지운 테마를 쓰던 사람은 가장 비슷한 새 테마로 */
-if(V.site!=='auto'&&!SITES.some(x=>x[0]===V.site))V.site='auto';if(!CARDS.some(x=>x[0]===V.card))V.card='glass';if(!PAPERS.includes(V.paper))V.paper='soft';delete V.skin;if(!V.vol||typeof V.vol!=='object')V.vol={music:.6,amb:.6};if(!V.audioMap||typeof V.audioMap!=='object')V.audioMap={};if(!V.oocSeen||typeof V.oocSeen!=='object')V.oocSeen={};
+if(V.site!=='auto'&&!SITES.some(x=>x[0]===V.site))V.site='auto';if(!FONTS.some(f=>f[0]===V.fs))V.fs='Gowun Batang';if(!FONTS.some(f=>f[0]===V.fa))V.fa='Gowun Dodum';if(!CARDS.some(x=>x[0]===V.card))V.card='glass';if(!PAPERS.includes(V.paper))V.paper='soft';delete V.skin;if(!V.vol||typeof V.vol!=='object')V.vol={music:.6,amb:.6};if(!V.audioMap||typeof V.audioMap!=='object')V.audioMap={};if(!V.oocSeen||typeof V.oocSeen!=='object')V.oocSeen={};
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast(t('toast_storage'))}}
 function saveV(){try{localStorage.setItem(VKEY,JSON.stringify(V))}catch(e){}}
 /* ===== 방 상태 ===== */
@@ -2783,7 +2783,7 @@ function htmlDoc(s,ooc){
   const css=[...document.querySelectorAll('style')].map(x=>x.textContent).join('\n');
   EXPV={ended:!!s.ended,role:s.myRole,roles:expRoles(s)};let body;try{body=withNames(s.players,()=>s.log.map(e=>entry(e,false)).join(''))}finally{EXPV=null}
   const o=ooc&&s.ooc.length?`<h2 style="font:700 22px 'Gowun Batang',serif;margin:40px 0 12px">${tH('ooc_title')}</h2>`+s.ooc.map(x=>`<p class="small">${hm(x.at)} ${esc(x.name)}: ${esc(x.text)}</p>`).join(''):'';
-  return`<!DOCTYPE html><html lang="ko" data-site="${esc(siteNow())}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(s.title)}</title><link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Nanum+Myeongjo:wght@400;700&family=Noto+Serif+KR:wght@400;700&family=Hahmlet:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;500;600&family=Nanum+Pen+Script&display=swap" rel="stylesheet"><style>${css}</style><style>:root{--fs:"${esc(V.fs)}";--fa:"${esc(V.fa)}"}main{max-width:760px;margin:0 auto;padding:32px 20px;display:flex;flex-direction:column;gap:18px}</style></head><body><main data-card="${esc(V.card)}" data-paper="${esc(V.paper)}" style="--notch:var(--bg)"><h1 style="font:700 36px/1.1 'Gowun Batang',serif;margin:0">${esc(s.title)}</h1><p class="small">${day(s.started)}</p>${body}${o}</main></body></html>`;
+  return`<!DOCTYPE html><html lang="ko" data-site="${esc(siteNow())}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(s.title)}</title><link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Nanum+Myeongjo:wght@400;700&family=Noto+Serif+KR:wght@400;700&family=Hahmlet:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet"><style>${css}</style><style>:root{--fs:"${esc(V.fs)}";--fa:"${esc(V.fa)}"}main{max-width:760px;margin:0 auto;padding:32px 20px;display:flex;flex-direction:column;gap:18px}</style></head><body><main data-card="${esc(V.card)}" data-paper="${esc(V.paper)}" style="--notch:var(--bg)"><h1 style="font:700 36px/1.1 'Gowun Batang',serif;margin:0">${esc(s.title)}</h1><p class="small">${day(s.started)}</p>${body}${o}</main></body></html>`;
 }
 let dl=null;
 (async()=>{try{dl=await window.claude?.use?.('downloads')}catch(e){}})();
