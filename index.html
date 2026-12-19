@@ -842,7 +842,7 @@ header .brand h1.hscenh{margin:0}
 .k-next{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-left:48px;max-width:560px;width:calc(100% - 48px)}
 @media(max-width:560px){.k-next{margin-left:0;width:100%}}
 .k-next .k-hot{margin-left:0}
-.k-faces{display:flex;gap:6px}
+.k-faces{display:flex;gap:6px;animation:narrin .3s ease both}
 .k-face{width:26px;height:26px;border-radius:50%;overflow:hidden;opacity:.4;box-shadow:0 0 0 1px var(--line);transition:opacity .2s,box-shadow .2s}
 .k-face.on{opacity:1;box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--hot)}
 .k-face img,.k-face i{display:block;width:100%;height:100%;object-fit:cover}
@@ -2098,7 +2098,8 @@ function stageCards(s){
       return`<span class="k-face${on?' on':''}" role="img" aria-label="${st}" title="${st}">${p.img?`<img src="${esc(p.img)}" alt="">`:`<i style="background:${esc(col(p.color))}"></i>`}</span>`};
     const lbl=isM?'k_go_mis':last?'k_go_end':'k_go_next';
     const btn=speaker?`<button class="k-hot${me?' k-off':''}" data-ready="${speaker}" aria-pressed="${me}">${tH(me?'k_go_cancel':lbl)}</button>`:'';
-    out+=`<div class="k-next"><span class="k-faces">${face('A')}${face('B')}</span>${btn}</div>`}
+    /* 아무도 안 눌렀으면 얼굴 없이 버튼만 · 누가 누르면 두 사람 얼굴이 나타남 */
+    out+=`<div class="k-next">${s.ready.A||s.ready.B?`<span class="k-faces">${face('A')}${face('B')}</span>`:''}${btn}</div>`}
   return out;
 }
 function soloCard(s){
