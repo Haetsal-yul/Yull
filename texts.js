@@ -100,7 +100,7 @@ const TEXT={
   /* 내 화면 */
   look_site:'사이트 테마', look_font:'글꼴',
   site_auto:'기기 설정 따르기', site_auto_note:'기기가 라이트면 라이트 모드, 다크면 다크 모드',
-  site_dark:'자정 플럼', site_light:'낮', site_hanji:'먹과 한지', site_olive:'올리브 다방', site_film:'흑백 필름', site_sakura:'벚꽃',
+  site_dark:'자정 플럼', site_light:'낮', site_deep:'심해', site_graphite:'흑연', site_indigo:'인디고 별밤', site_baekja:'백자 청화', site_apricot:'살구', site_lime:'라임 그늘', site_photo:'바랜 사진', site_lamp:'등잔불', site_g_dark:'어두운', site_g_light:'밝은', site_g_sepia:'세피아',
   look_note:'카드 앞뒷면과 캐릭터 색도 테마를 따라 바뀜 · 테마와 글꼴은 내 화면에만 적용', look_in_use:' · 사용 중', look_card:'피드 카드 모양', look_pv_act:'(창구 유리에 손을 짚는다)', look_pv_say:'누구 계세요? …불은 켜져 있는데.',
   font_say:'대사 글꼴', font_act:'지문 글꼴', default_tag:' (기본)',
   preview_text:'(손전등을 들어 선반 위를 비춘다.) 여기 상자 하나 있어요. 좀 잡아줄래요?',
