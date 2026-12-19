@@ -693,7 +693,7 @@ label.f{display:grid;gap:4px;font-size:13px;color:var(--mute)}
     <button id="pimport" hidden></button>
   </section>
   <aside class="mside">
-    <div class="cprev"><span class="cbig" id="cbig"></span><div class="cpinfo"><span class="mlab" id="ftitle"></span><span class="mnote" data-t="char_card_note"></span></div></div>
+    <div class="cprev"><span class="cbig" id="cbig"></span><div class="cpinfo"><span class="mlab" id="ftitle"></span></div></div>
     <label class="f"><span data-t="char_name"></span><input id="pname" maxlength="20"></label>
     <label class="f"><span data-t="char_nick"></span><input id="pnick" maxlength="8"></label>
     <div class="f small"><span data-t="char_color"></span><div class="sw" id="pcol"></div></div>
@@ -939,6 +939,108 @@ header .brand h1.hscenh{margin:0}
 }
 @media(max-width:720px){.cgrid .cslot:has(> .cempty2){display:none}}
 
+/* ===== 리디자인 6단계 (2) · 계정 · 관리자 · 편집기 · 로그인 ===== */
+.alay{display:flex;gap:64px;max-width:1240px;margin:0 auto;padding:40px max(16px,4vw) 48px;box-sizing:border-box}
+.anav{flex:0 0 220px;display:flex;flex-direction:column;gap:2px}
+.ansp{height:10px}
+.alink{display:flex;align-items:center;gap:10px;height:44px;min-height:44px;padding:0 12px;border:0;border-radius:3px;background:transparent;color:var(--mute);font:400 14px "IBM Plex Sans KR",sans-serif;text-align:start;box-shadow:none;cursor:pointer}
+.alink:hover{color:var(--ink)}
+.alink[aria-current=page]{color:var(--ink);box-shadow:inset 2px 0 0 var(--hot);background:color-mix(in srgb,var(--hot) 6%,transparent)}
+.anote{margin-top:18px;font:400 11px/1.6 "IBM Plex Sans KR",sans-serif;color:var(--mute);max-width:12em}
+.adm-only{display:none!important}
+body.is-admin .alink.adm-only{display:flex!important}body.is-admin .anote.adm-only{display:block!important}
+.asec{flex:1;min-width:0;max-width:560px;display:flex;flex-direction:column;gap:28px}
+.asec.wide{max-width:none;gap:18px}
+.ablk.mo-only{display:none}
+@media(max-width:720px){.ablk.mo-only{display:flex}}
+.ablk{display:flex;flex-direction:column;gap:12px;margin:0}
+.aline{padding-top:24px;border-top:1px solid var(--line)}
+.ah{margin:0;font:500 13px "IBM Plex Sans KR",sans-serif;letter-spacing:.04em;color:var(--ink)}
+.arow{display:flex;align-items:center;gap:14px}
+.aav{flex:none;width:44px;height:44px;border-radius:50%;background:var(--p3);color:var(--bg);display:flex;align-items:center;justify-content:center;font:700 18px/1 "IBM Plex Sans KR",sans-serif;font-style:normal}
+.aid{display:flex;flex-direction:column;min-width:0}.aid b{font:500 20px "IBM Plex Sans KR",sans-serif;overflow-wrap:anywhere}
+.arow .lbcancel{margin-left:auto}
+.anote2{margin:0}
+.f2{display:flex;flex-direction:column;gap:6px;width:100%}
+.f2>span{font:400 12px "IBM Plex Sans KR",sans-serif;color:var(--mute)}
+.f2 input{width:100%;height:46px;min-height:46px;box-sizing:border-box;padding:0 14px;border:0;border-radius:3px;background:var(--felt);box-shadow:inset 0 0 0 1px var(--line);color:var(--ink);font:400 15px "IBM Plex Sans KR",sans-serif}
+.f2 input:focus{outline:none;box-shadow:inset 0 0 0 1.5px var(--hot)}
+.f2[hidden]{display:none}
+.k-hot.k-big{margin-left:0;height:44px;min-height:44px;padding:0 18px;font-weight:500;font-size:13px;display:inline-flex;align-items:center;gap:8px;box-shadow:0 1px 0 color-mix(in srgb,var(--hot) 60%,#000)}
+.invf{display:flex;gap:10px;align-items:flex-end}.invf .f2{flex:1}
+.itab{display:flex;flex-direction:column;margin-top:8px}
+.ith,.itr{display:grid;grid-template-columns:150px minmax(0,1fr) 140px 90px 150px;gap:16px;align-items:center}
+.ith{padding-bottom:8px;border-bottom:1px solid var(--ink);font:400 12px "IBM Plex Sans KR",sans-serif;color:var(--mute)}
+.itr{min-height:44px;padding:12px 0;border-bottom:1px solid var(--line);font:400 13px "IBM Plex Sans KR",sans-serif}
+.itr code{font:500 15px "IBM Plex Sans KR",sans-serif;letter-spacing:.12em;background:none;padding:0}
+.itr .mute{color:var(--mute)}.itr>span:nth-child(4){font-size:12px}
+.ist{color:var(--mute)}.ist em{font-style:normal;color:var(--p2)}.ist small{display:block;font-size:11px}
+.iact{display:flex;align-items:center;gap:12px;justify-content:flex-end}
+.ilink{min-height:32px;padding:0 2px;border:0;background:transparent;color:var(--mute);font:400 12px "IBM Plex Sans KR",sans-serif;text-decoration:underline;text-underline-offset:3px;box-shadow:none}
+.iempty{padding:14px 0;margin:0}
+@media(max-width:900px){
+  .alay{flex-direction:column;gap:20px;padding:20px 16px 32px}
+  .anav{flex:none;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px}
+  .anav .anid,.anav .ansp,.anav .anote{display:none!important}
+  .alink[aria-current=page]{box-shadow:inset 0 -2px 0 var(--hot)}
+  .ith{display:none}
+  .itr{grid-template-columns:1fr auto;gap:4px 12px}
+  .itr code{grid-column:1}.itr .iact{grid-column:2;grid-row:1/span 3}
+  .invf{flex-direction:column;align-items:stretch}
+}
+@media(max-width:900px){body:not(.is-admin) .anav{display:none}body.is-admin .anav .anote{display:none!important}}
+@media(max-width:720px){.arow{flex-wrap:wrap}body.is-admin .alink.pc-ed{display:none!important}}
+/* 로그인 */
+#gate{gap:110px}
+.gcard{flex:none;width:360px;box-sizing:border-box;padding:9px;border-radius:6px;background:var(--card-edge);box-shadow:var(--card-shadow),0 30px 60px rgba(0,0,0,.35)}
+.gcin{display:block;border-radius:3px;overflow:hidden}.gcin svg{display:block;width:100%;height:auto;aspect-ratio:100/160}
+.gatebox{width:min(360px,100%);gap:18px}
+.gatebox .brand{justify-content:flex-start;gap:10px}.gatebox .brand .bmark{width:26px;height:26px}
+.gatebox h1{font:500 20px "IBM Plex Sans KR",sans-serif}
+.gtag{margin:0}
+.gtabs{gap:28px;border-bottom:1px solid var(--line)}
+.gtabs button{position:relative;height:44px;min-height:44px;padding:0;border:0;border-radius:0;background:transparent;color:var(--mute);font:400 15px "IBM Plex Sans KR",sans-serif;box-shadow:none}
+.gtabs button[aria-pressed=true]{color:var(--ink);border:0;font-weight:400}
+.gtabs button[aria-pressed=true]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--hot)}
+#gateForm{display:flex;flex-direction:column;gap:14px}
+.k-hot.gsub{margin:4px 0 0;height:50px;min-height:50px;font:500 15px "IBM Plex Sans KR",sans-serif;box-shadow:0 1px 0 color-mix(in srgb,var(--hot) 60%,#000)}
+@media(max-width:900px){#gate{gap:0}.gcard{display:none}}
+/* 편집기: 구조 그대로, 부품만 */
+@media(min-width:900px){body.vw-write>header,body.vw-write .tabbar{display:none!important}}
+#write .ed-bar{min-height:60px;padding:8px 24px;gap:12px;background:var(--bg)}
+#write .ed .ed-back{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0;border:0;background:transparent;box-shadow:none;color:var(--mute);font:400 13px "IBM Plex Sans KR",sans-serif;border-radius:0}
+#write .ed .ed-back:hover{color:var(--ink)}
+#write .ed-hd{font:500 15px "IBM Plex Sans KR",sans-serif;white-space:nowrap}
+#write .ed-hn{font:400 12px "IBM Plex Sans KR",sans-serif;color:var(--mute);white-space:nowrap;margin-right:6px}
+#write .ed button{border-radius:3px;border:0;background:transparent;box-shadow:inset 0 0 0 1px var(--line);color:var(--ink);font-weight:500}
+#write .ed button.primary,#write .ed .ed-saveb{background:var(--hot);color:var(--on);box-shadow:0 1px 0 color-mix(in srgb,var(--hot) 60%,#000)}
+#write .ed-bar>button:not(.ed-back),#write .ed-bar .ed-menu>button{min-height:36px;padding:0 13px}
+#write .ed-bar .ed-title{max-width:240px;min-width:120px}
+@media(max-width:1499px){#write .ed-hn{display:none}}
+@media(max-width:1339px){#write .ed-hd{display:none}}
+#write .ed-bar select,#write .ed-ins select{border-radius:3px;background:var(--felt);border:0;box-shadow:inset 0 0 0 1px var(--line)}
+#write .ed-bar select{min-height:36px;max-width:200px}
+#write .ed-bar .ed-title{border-radius:3px;font:700 16px/1.2 "Gowun Batang",serif}
+#write .ed-chip{border-radius:3px;border:0;box-shadow:inset 0 0 0 1px var(--line)}
+#write .ed-pal{background:var(--bg);padding:18px 16px}
+#write .ed-item{border-radius:3px;border:0;background:transparent;box-shadow:inset 0 0 0 1px var(--line);height:36px}
+#write .ed-item:hover{box-shadow:inset 0 0 0 1px var(--mute)}
+#write .ed-item.fut{box-shadow:none;outline:1px dashed var(--line);outline-offset:-1px}
+#write .ed-icons button{border-radius:3px}
+#write .ed-pal button{border-radius:3px;min-height:36px;justify-content:flex-start;text-align:start;font-weight:400;cursor:grab}
+#write .ed-cv{background-color:var(--felt)}
+#write .ed-n{border-radius:4px;border:0;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line),0 8px 18px rgba(0,0,0,.3)}
+#write .ed-n .ed-h{border-radius:4px 4px 0 0;height:30px;font-size:12px;letter-spacing:.04em}
+#write .ed-n.ed-t-start .ed-h{border-radius:4px}
+#write .ed-ins{background:var(--bg);padding:18px 20px}
+#write .ed-ins input,#write .ed-ins textarea{border-radius:3px;border:0;background:var(--felt);box-shadow:inset 0 0 0 1px var(--line)}
+#write .ed-ins input:focus,#write .ed-ins textarea:focus{outline:none;box-shadow:inset 0 0 0 1.5px var(--hot)}
+#write .ed-ins .pgbox,#write .ed-ins .ed-pv,#write .ed-ins .iss button{border-radius:3px}
+#write .ed-ins input[type=checkbox],#write .ed-ins input[type=radio]{box-shadow:none;accent-color:var(--hot)}
+#write .ed-zoom button{background:var(--panel)}
+#write .ed-mini{border-radius:4px}
+#write .ed-pop,#write .ed-quick{border-radius:4px}
+
 /* ===== 리디자인 4단계 · 메인(테이블)과 팝업 ===== */
 .lobby{display:flex;gap:36px;max-width:1240px;margin:0 auto;padding:28px max(16px,4vw) 40px;box-sizing:border-box}
 .lobby[hidden]{display:none}
@@ -1057,64 +1159,65 @@ header .brand h1.hscenh{margin:0}
 .k-act .pill.on{box-shadow:none}
 </style>
 <section id="gate" aria-live="polite">
+  <div class="gcard" id="gCard" aria-hidden="true"></div>
   <div class="gatebox">
     <div class="brand"><svg class="bmark" viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="3" width="10" height="19" rx="5"/><rect x="17" y="10" width="10" height="19" rx="5"/></svg><h1 data-t="app_title"></h1></div>
+    <p class="small gtag" data-t="g_tagline"></p>
     <p id="gateMsg" class="small" style="margin:0"></p>
-    <div class="gtabs" id="gateTabs"><button data-g="in" aria-pressed="true" data-t="g_signin"></button><button data-g="up" aria-pressed="false" data-t="g_signup"></button></div>
+    <div class="gtabs" id="gateTabs" role="tablist"><button type="button" data-g="in" aria-pressed="true" data-t="g_signin"></button><button type="button" data-g="up" aria-pressed="false" data-t="g_tab_up"></button></div>
     <form id="gateForm" novalidate>
-      <label class="f"><span data-t="g_id"></span><input id="gId" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="16"></label>
-      <label class="f"><span data-t="g_pw"></span><input id="gPw" type="password" autocomplete="current-password" maxlength="64"></label>
-      <label class="f" id="gPw2Row" hidden><span data-t="g_pw2"></span><input id="gPw2" type="password" autocomplete="new-password" maxlength="64"></label>
-      <label class="f" id="gInvRow" hidden><span data-t="g_invite"></span><input id="gInv" autocapitalize="characters" spellcheck="false" maxlength="8"></label>
+      <label class="f2"><span data-t="g_id"></span><input id="gId" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="16"></label>
+      <label class="f2"><span data-t="g_pw"></span><input id="gPw" type="password" autocomplete="current-password" maxlength="64"></label>
+      <label class="f2" id="gPw2Row" hidden><span data-t="g_pw2"></span><input id="gPw2" type="password" autocomplete="new-password" maxlength="64"></label>
+      <label class="f2" id="gInvRow" hidden><span data-t="g_invite"></span><input id="gInv" autocapitalize="characters" spellcheck="false" maxlength="8"></label>
       <p id="gErr" class="err" role="alert"></p>
-      <button class="primary" id="gSubmit" type="submit"></button>
+      <button class="k-hot gsub" id="gSubmit" type="submit"></button>
     </form>
     <p class="small" id="gNote" style="margin:0"></p>
   </div>
 </section>
 
-<section id="acct" class="view"><div class="wrap two">
-  <div class="panel">
-    <h3><span data-t="acct_title"></span> <span id="acctBadge" class="badge" hidden data-t="acct_admin"></span></h3>
-    <p style="margin:0"><span class="small" data-t="g_id"></span><br><b id="acctId" style="font-size:20px"></b></p>
-    <p class="small" style="margin:0" data-t="acct_note"></p>
-    <div class="row"><button id="logout" data-t="acct_logout"></button></div>
-  </div>
-  <div class="panel" id="acctLinks" hidden>
-    <h3 data-t="acct_links"></h3>
-    <div class="row"><button data-v="write" data-go="write" data-t="go_write"></button><button data-v="admin" data-go="admin" data-t="go_admin"></button></div>
-    <p class="small" style="margin:0" data-t="acct_links_note"></p>
-  </div>
-  <div class="panel mo-only" id="acctHelp">
-    <h3 data-t="help_title"></h3>
-    <p class="small" style="margin:0;white-space:pre-line" data-t="help_body"></p>
-  </div>
-  <div class="panel">
-    <h3 data-t="pw_title"></h3>
-    <form id="pwForm" novalidate style="display:grid;gap:10px">
+<section id="acct" class="view"><div class="alay">
+  <nav class="anav" aria-label="계정 메뉴"><span class="mlab anid"></span><span class="ansp"></span>
+    <button class="alink" data-go="acct" aria-current="page"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg><span data-t="acct_title"></span></button>
+    <button class="alink adm-only" data-go="admin"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/></svg><span data-t="go_admin"></span></button>
+    <button class="alink adm-only pc-ed" data-go="write"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg><span data-t="go_write"></span></button>
+    <span class="anote adm-only" data-t="acct_links_note"></span>
+  </nav>
+  <div class="asec">
+    <div class="ablk"><h2 class="ah" data-t="acct_title"></h2>
+      <div class="arow"><i class="aav" id="acctAv" aria-hidden="true"></i><div class="aid"><b id="acctId"></b><span class="small" id="acctSub"></span></div><button id="logout" class="lbcancel" data-t="acct_logout"></button></div>
+      <p class="small anote2" data-t="acct_note"></p>
+    </div>
+    <form id="pwForm" class="ablk aline" novalidate>
+      <h2 class="ah" data-t="pw_title"></h2>
       <input type="text" autocomplete="username" id="pwUser" hidden>
-      <label class="f"><span data-t="pw_old"></span><input id="pwOld" type="password" autocomplete="current-password" maxlength="64"></label>
-      <label class="f"><span data-t="pw_new"></span><input id="pwNew" type="password" autocomplete="new-password" maxlength="64"></label>
-      <label class="f"><span data-t="g_pw2"></span><input id="pwNew2" type="password" autocomplete="new-password" maxlength="64"></label>
+      <label class="f2"><span data-t="pw_old"></span><input id="pwOld" type="password" autocomplete="current-password" maxlength="64"></label>
+      <label class="f2"><span data-t="pw_new6"></span><input id="pwNew" type="password" autocomplete="new-password" maxlength="64"></label>
+      <label class="f2"><span data-t="pw_new2"></span><input id="pwNew2" type="password" autocomplete="new-password" maxlength="64"></label>
       <p id="pwErr" class="err" role="alert"></p>
-      <div class="row"><button class="primary" type="submit" data-t="pw_save"></button></div>
+      <div><button class="k-hot k-big" type="submit" data-t="pw_save"></button></div>
     </form>
+    <div class="ablk aline mo-only" id="acctHelp"><h2 class="ah" data-t="help_title"></h2><p class="small" style="margin:0;white-space:pre-line" data-t="help_body"></p></div>
   </div>
 </div></section>
 
-<section id="admin" class="view"><div class="wrap two">
-  <div class="panel">
-    <h3 data-t="inv_title"></h3>
+<section id="admin" class="view"><div class="alay">
+  <nav class="anav" aria-label="계정 메뉴"><span class="mlab anid"></span><span class="ansp"></span>
+    <button class="alink" data-go="acct"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg><span data-t="acct_title"></span></button>
+    <button class="alink adm-only" data-go="admin" aria-current="page"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/></svg><span data-t="go_admin"></span></button>
+    <button class="alink adm-only pc-ed" data-go="write"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg><span data-t="go_write"></span></button>
+    <span class="anote adm-only" data-t="acct_links_note"></span>
+  </nav>
+  <div class="asec wide">
+    <h2 class="ah" data-t="inv_title"></h2>
     <p class="small" style="margin:0" data-t="inv_note"></p>
-    <form id="invForm" class="row" novalidate style="flex-wrap:nowrap">
-      <input id="invNote" maxlength="40" data-tp="inv_memo">
-      <button class="primary" type="submit" data-t="inv_make" style="flex:none"></button>
+    <form id="invForm" class="invf" novalidate>
+      <label class="f2"><span data-t="inv_memo_lab"></span><input id="invNote" maxlength="40" data-tp="inv_memo_ph"></label>
+      <button class="k-hot k-big" type="submit"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span data-t="inv_make"></span></button>
     </form>
-    <div id="invList" style="display:grid;gap:8px"></div>
-  </div>
-  <div class="panel">
-    <h3 data-t="adm_help_title"></h3>
-    <p class="small" style="margin:0;white-space:pre-line" data-t="adm_help"></p>
+    <div class="itab" role="table" aria-label="초대 코드 목록"><div class="ith" role="row"><span role="columnheader" data-t="inv_h_code"></span><span role="columnheader" data-t="inv_h_memo"></span><span role="columnheader" data-t="inv_h_st"></span><span role="columnheader" data-t="inv_h_day"></span><span role="columnheader"></span></div><div id="invList"></div></div>
+    <div class="ablk aline"><h2 class="ah" data-t="adm_help_title"></h2><p class="small" style="margin:0;white-space:pre-line" data-t="adm_help"></p></div>
   </div>
 </div></section>
 
@@ -2614,6 +2717,7 @@ function renderWrite(){
       onDelete:async id=>{try{await FBAPI.deleteScenario(id)}catch(e){toast(errText(e));throw e}}});
     const last=[...SCENARIOS].sort((a,b)=>b.updatedAt-a.updatedAt)[0];
     ED.load(last||null);
+    const bar=$('#edHost .ed-bar');if(bar)bar.insertAdjacentHTML('afterbegin',`<button type="button" class="ed-back" data-go="acct"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>${tH('ed_back')}</button><span class="ed-hd">${tH('ed_head')}</span><span class="ed-hn">${tH('ed_head_note')}</span>`);
   }else ED.refresh();
   ED.focus();
 }
@@ -2755,7 +2859,7 @@ function errText(e){
 }
 function lock(on){document.body.classList.toggle('locked',on)}
 function setGate(mode,msg){
-  gateMode=mode;
+  gateMode=mode;{const gc=$('#gCard');if(gc&&!gc.firstChild)gc.innerHTML=`<span class="gcin">${cardBack(160)}</span>`}
   const up=mode==='up'||mode==='admin';
   $('#gateTabs').hidden=mode==='admin'||mode==='loading'||mode==='error';
   $('#gateForm').hidden=mode==='loading'||mode==='error';
@@ -2782,7 +2886,7 @@ async function onUser(u){
     if(!info){await FBAPI.signOut();setGate('in',t('g_err_half'));return}
     ME={uid:u.uid,id:info.id,admin:await FBAPI.isAdmin(u.uid)};
   }catch(e){setGate('error',errText(e));return}
-  $('#acctLinks').hidden=!ME.admin;headState();
+  document.body.classList.toggle('is-admin',!!ME.admin);document.querySelectorAll('.anid').forEach(e=>e.textContent=ME.id);headState();
   unwatchProf=FBAPI.watchProfiles(ME.uid,list=>{
     S.profiles=list.sort((a,b)=>a.id.localeCompare(b.id)).map(p=>({id:p.id,name:p.name,nick:p.nick||'',color:p.color,img:p.img||''}));
     S.profiles.forEach(p=>PROFS.set(ME.uid+'/'+p.id,p));
@@ -2816,15 +2920,16 @@ async function gateSubmit(){
   $('#gSubmit').disabled=false;
 }
 function renderAcct(){
-  if(!ME)return;$('#acctId').textContent=ME.id;$('#acctBadge').hidden=!ME.admin;$('#pwUser').value=ME.id;$('#pwErr').textContent='';
+  if(!ME)return;$('#acctId').textContent=ME.id;$('#acctAv').textContent=(ME.id[0]||'·').toUpperCase();$('#acctSub').textContent=ME.admin?t('acct_admin'):'';$('#pwUser').value=ME.id;$('#pwErr').textContent='';
 }
 const newCode=()=>{const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r=new Uint32Array(8);crypto.getRandomValues(r);return[...r].map(x=>A[x%A.length]).join('')};
 let invDelArm=null;
 async function renderAdmin(){
   if(!ME||!ME.admin)return;
   const box=$('#invList');
-  if(!INVITES.length){box.innerHTML=`<p class="small">${tH('inv_empty')}</p>`;return}
-  box.innerHTML=INVITES.map(v=>`<div class="inv${v.usedBy?' used':''}"><code>${esc(v.code)}</code><span class="meta">${v.note?esc(v.note)+' · ':''}${v.usedBy?tH('inv_used',{아이디:`<span data-uid="${esc(v.usedBy)}"></span>`,날짜:v.usedAt?day(v.usedAt):''}):tH('inv_open',{날짜:v.createdAt?day(v.createdAt):''})}</span>${v.usedBy?'':`<button data-copy="${esc(v.code)}">${tH('copy_code')}</button><button data-delinv="${esc(v.code)}">${tH(invDelArm===v.code?'del_confirm':'del')}</button>`}</div>`).join('');
+  if(!INVITES.length){box.innerHTML=`<p class="small iempty">${tH('inv_empty')}</p>`;return}
+  const md=x=>{const d=new Date(x);return t('inv_md',{월:d.getMonth()+1,일:d.getDate()})};
+  box.innerHTML=INVITES.map(v=>`<div class="itr${v.usedBy?' used':''}" role="row"><code role="cell">${esc(v.code)}</code><span role="cell" class="${v.note?'':'mute'}">${v.note?esc(v.note):tH('inv_nomemo')}</span><span role="cell" class="ist">${v.usedBy?tH('inv_st_used',{아이디:`<span data-uid="${esc(v.usedBy)}"></span>`})+(v.usedAt?`<small>${esc(day(v.usedAt))}</small>`:''):`<em>${tH('inv_st_open')}</em>`}</span><span role="cell" class="mute">${v.createdAt?esc(md(v.createdAt)):''}</span><span role="cell" class="iact">${v.usedBy?'':`<button class="lbcancel" data-copy="${esc(v.code)}">${tH('copy_code')}</button><button class="ilink" data-delinv="${esc(v.code)}">${tH(invDelArm===v.code?'del_confirm':'del')}</button>`}</span></div>`).join('');
   box.querySelectorAll('[data-uid]').forEach(async el=>{try{el.textContent=await FBAPI.userId(el.dataset.uid)||'?'}catch(e){el.textContent='?'}});
 }
 

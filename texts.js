@@ -59,7 +59,7 @@ const TEXT={
   ooc_repeat:'같은 말 3회 연속 전송 불가',
 
   /* 캐릭터 */
-  chars_title:'내 캐릭터', chars_count:'{개수} / 10', chars_count2:'{개수} / 10 · 카드 모양은 만든 순서대로 자동', chars_max:'캐릭터는 최대 10개', char_new_short:'새 캐릭터', char_card_lab:'카드 {번호} · {이름}', char_card_note:'이름 색이 바뀌면 카드 색면도 같이 바뀜', photo_title:'얼굴 사진', photo_where:'플레이 화면에서만 보임', photo_change:'바꾸기',
+  chars_title:'내 캐릭터', chars_count:'{개수} / 10', chars_count2:'{개수} / 10', chars_max:'캐릭터는 최대 10개', char_new_short:'새 캐릭터', char_card_lab:'카드 {번호} · {이름}', photo_title:'얼굴 사진', photo_where:'플레이 화면에서만 보임', photo_change:'바꾸기',
   char_new:'새 캐릭터 만들기', char_edit:'캐릭터 편집', char_new_title:'새 캐릭터',
   photo_pick:'사진 고르기', photo_remove:'사진 빼기',
   char_name:'이름', char_nick:'애칭 · 준비 상태에 표시되는 짧은 이름, 비우면 이름 사용', char_color:'이름 색 · 사진이 없을 때 얼굴 원 색', color_aria:'색 {번호}',
@@ -124,6 +124,7 @@ const TEXT={
   g_err_half:'가입이 끝나지 않은 계정 · 관리자에게 문의', g_err_load:'서버 연결 실패 · {내용}',
 
   /* 계정 */
+  g_tagline:'두 사람이 이어 쓰는 텍스트 어드벤처 · 최대 2인', g_tab_up:'초대 코드로 가입', pw_new6:'새 비밀번호 · 6자 이상', pw_new2:'새 비밀번호 확인', inv_memo_lab:'메모 · 누구에게 줄지', inv_memo_ph:'예: 친구 이름', inv_h_code:'코드', inv_h_memo:'메모', inv_h_st:'상태', inv_h_day:'만든 날', inv_st_open:'미사용', inv_st_used:'{아이디} 가입', inv_nomemo:'메모 없음', inv_md:'{월}월 {일}일', ed_back:'계정', ed_head:'시나리오 편집기', ed_head_note:'PC 전용 · 관리자',
   acct_title:'계정', acct_admin:'관리자', acct_logout:'로그아웃',
   acct_note:'비밀번호를 잊으면 찾을 방법 없음 · 관리자가 새 초대 코드를 주면 새 계정으로 가입 (캐릭터와 기록은 옮겨지지 않음)',
   pw_title:'비밀번호 바꾸기', pw_old:'지금 비밀번호', pw_new:'새 비밀번호', pw_save:'바꾸기', pw_done:'비밀번호 변경 완료',
