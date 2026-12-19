@@ -838,6 +838,14 @@ header .brand h1.hscenh{margin:0}
 }
 @media (prefers-reduced-motion:reduce){#ooc,#play .feedwrap,.pside,#drawer.dock,.fab.chatf{transition:none!important}}
 #oocWho:empty{display:none}
+/* 다음으로: 마지막 카드 아래 오른쪽 · 버튼 + 두 사람 얼굴 */
+.k-next{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-left:48px;max-width:560px;width:calc(100% - 48px)}
+@media(max-width:560px){.k-next{margin-left:0;width:100%}}
+.k-next .k-hot{margin-left:0}
+.k-faces{display:flex;gap:6px}
+.k-face{width:26px;height:26px;border-radius:50%;overflow:hidden;opacity:.4;box-shadow:0 0 0 1px var(--line);transition:opacity .2s,box-shadow .2s}
+.k-face.on{opacity:1;box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--hot)}
+.k-face img,.k-face i{display:block;width:100%;height:100%;object-fit:cover}
 /* 판정 결과: 판정 카드 자리에 결과 카드가 겹쳐 내려앉음 */
 .card.judge.res .k-row{margin-top:10px}
 .stackin{animation:stackin .56s cubic-bezier(.2,.7,.2,1) var(--ed,0ms) both}
@@ -2084,10 +2092,13 @@ function stageCards(s){
   const wait=(sc.check&&(!s.check||rolling))||mHide||coinWait;
   if(mHide)return out+kc(KI.wait,tH('mission_arrived'),tH('hint_mission_open'),'');
   if(coinWait)return out+kc(KI.wait,NT(sc.name),tH('hint_coin'),'');
-  if(!wait){const last=gr&&gr.k==='s'&&gr.to.length===1&&gr.to[0]==='',me=s.ready[speaker];
-    const ppl=['A','B'].map(x=>kp(x,!!s.ready[x],s.ready[x]?tH(isM?'k_mis_on':'k_ready_on'):tH('check_none'))).join('');
-    const btn=speaker?`<button class="k-hot${me?' k-off':''}" data-ready="${speaker}" aria-pressed="${!!me}">${tH(me?(isM?'k_mis_cancel':'k_ready_cancel'):(isM?'mis_on':'ready_on'))}</button>`:'';
-    out+=kc(KI.ok,tH(isM?'k_mis_lab':'k_next_lab'),tH(isM?'k_mis_body':last?'k_last_body':'k_next_body'),`<div class="k-who">${ppl}</div>${btn}`)}
+  if(!wait){const last=gr&&gr.k==='s'&&gr.to.length===1&&gr.to[0]==='',me=!!s.ready[speaker];
+    /* 다음으로: 카드 없이 버튼 + 두 사람 얼굴(사진, 없으면 이름 색 원) · 둘 다 누르면 넘어감 */
+    const face=w=>{const p=slotP(w)||{},on=!!s.ready[w],st=tH(on?'k_face_on':'k_face_off',{이름:esc(slotNick(w))});
+      return`<span class="k-face${on?' on':''}" role="img" aria-label="${st}" title="${st}">${p.img?`<img src="${esc(p.img)}" alt="">`:`<i style="background:${esc(col(p.color))}"></i>`}</span>`};
+    const lbl=isM?'k_go_mis':last?'k_go_end':'k_go_next';
+    const btn=speaker?`<button class="k-hot${me?' k-off':''}" data-ready="${speaker}" aria-pressed="${me}">${tH(me?'k_go_cancel':lbl)}</button>`:'';
+    out+=`<div class="k-next"><span class="k-faces">${face('A')}${face('B')}</span>${btn}</div>`}
   return out;
 }
 function soloCard(s){
