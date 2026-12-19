@@ -59,10 +59,10 @@ const TEXT={
   ooc_repeat:'같은 말 3회 연속 전송 불가',
 
   /* 캐릭터 */
-  chars_title:'캐릭터 프로필', chars_count:'{개수} / 10',
+  chars_title:'내 캐릭터', chars_count:'{개수} / 10', chars_count2:'{개수} / 10 · 카드 모양은 만든 순서대로 자동', chars_max:'캐릭터는 최대 10개', char_new_short:'새 캐릭터', char_card_lab:'카드 {번호} · {이름}', char_card_note:'이름 색이 바뀌면 카드 색면도 같이 바뀜', photo_title:'얼굴 사진', photo_where:'플레이 화면에서만 보임', photo_change:'바꾸기',
   char_new:'새 캐릭터 만들기', char_edit:'캐릭터 편집', char_new_title:'새 캐릭터',
   photo_pick:'사진 고르기', photo_remove:'사진 빼기',
-  char_name:'이름', char_nick:'애칭 · 준비 상태에 표시되는 짧은 이름, 비우면 이름 사용', char_color:'색 (사진이 없을 때 동그라미 색, 이름 글자색)', color_aria:'색 {번호}',
+  char_name:'이름', char_nick:'애칭 · 준비 상태에 표시되는 짧은 이름, 비우면 이름 사용', char_color:'이름 색 · 사진이 없을 때 얼굴 원 색', color_aria:'색 {번호}',
   save:'저장', del:'삭제', del_confirm:'한 번 더 누르면 삭제',
   photo_note:'사진은 고른 위치대로 잘라 160px로 줄여 저장 · 장당 약 10KB · 원본은 저장하지 않아서, 다른 캐릭터로 넘어가거나 새로고침한 뒤 위치를 바꾸려면 사진을 다시 고르기',
   toast_saved:'저장 완료', toast_name:'이름 입력 필요', toast_max:'캐릭터는 최대 10개',
@@ -86,7 +86,7 @@ const TEXT={
   err_goal:'"{장면}"의 지향점 비어 있음',
 
   /* 기록 */
-  log_pick_title:'세션 선택', past:'지난 세션', log_empty:'기록 없음',
+  log_pick_title:'세션 선택', past:'지난 판', log_hide_note:'지워도 내 목록에서만 숨김 · 상대 기록은 남음', log_hide:'숨기기', log_scenes:'{수}장면', rd_scene:'장면 {번호} / {전체}', log_empty:'기록 없음',
   ex_txt:'txt로 저장', ex_html:'html로 저장', copy:'텍스트 복사', with_ooc:'잡담 포함',
   st_end:'끝남', st_now:'진행 중', st_stop:'중단됨',
   ses_tag:'{날짜} · {상태} · 장면 {장면}개 · 메시지 {메시지}개 · 잡담 {잡담}개',
@@ -98,10 +98,10 @@ const TEXT={
   toast_storage:'브라우저 저장 공간 부족으로 저장 실패',
 
   /* 내 화면 */
-  look_site:'사이트 테마', look_card:'카드 모양', look_font:'글꼴',
+  look_site:'사이트 테마', look_font:'글꼴',
   site_auto:'기기 설정 따르기', site_auto_note:'기기가 라이트면 라이트 모드, 다크면 다크 모드',
-  site_dark:'다크 모드', site_light:'라이트 모드', site_hanji:'먹과 한지', site_olive:'올리브 다방', site_film:'흑백 필름', site_sakura:'벚꽃 우유',
-  look_note:'카드 색은 테마를 따라감 · 테마, 카드, 글꼴은 내 화면에만 적용',
+  site_dark:'자정 플럼', site_light:'낮', site_hanji:'먹과 한지', site_olive:'올리브 다방', site_film:'흑백 필름', site_sakura:'벚꽃',
+  look_note:'카드 앞뒷면과 캐릭터 색도 테마를 따라 바뀜 · 테마와 글꼴은 내 화면에만 적용', look_in_use:' · 사용 중', look_card:'피드 카드 모양', look_pv_act:'(창구 유리에 손을 짚는다)', look_pv_say:'누구 계세요? …불은 켜져 있는데.',
   font_say:'대사 글꼴', font_act:'지문 글꼴', default_tag:' (기본)',
   preview_text:'(손전등을 들어 선반 위를 비춘다.) 여기 상자 하나 있어요. 좀 잡아줄래요?',
 
