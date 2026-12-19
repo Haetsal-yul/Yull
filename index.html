@@ -66,7 +66,7 @@ body.locked .tabbar{display:none!important}
 .mo-only{display:none}
 header .wrap{flex-wrap:nowrap;gap:0;height:68px;padding-block:0}
 header .brand h1{font:500 15px/1 "IBM Plex Sans KR",sans-serif;letter-spacing:.02em}
-@media(min-width:721px){header .brand .hscenh{display:none!important}}
+@media(min-width:1240px){header .brand .hscenh{display:none!important}}
 header .brand h1.hscen{font:700 15px/1.2 "Gowun Batang",serif;letter-spacing:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 header .brand .bmark{width:20px;height:20px}
 .tabs{position:relative;display:flex;margin-left:48px;align-self:stretch}
@@ -838,6 +838,18 @@ header .brand h1.hscenh{margin:0}
 }
 @media (prefers-reduced-motion:reduce){#ooc,#play .feedwrap,.pside,#drawer.dock,.fab.chatf{transition:none!important}}
 #oocWho:empty{display:none}
+/* 판정 결과: 판정 카드 자리에 결과 카드가 겹쳐 내려앉음 */
+.card.judge.res .k-row{margin-top:10px}
+.stackin{animation:stackin .56s cubic-bezier(.2,.7,.2,1) var(--ed,0ms) both}
+@keyframes stackin{0%{opacity:0;transform:translateY(46px) scale(.97);box-shadow:0 0 0 1px var(--line),0 -10px 0 -3px color-mix(in srgb,var(--ink) 14%,transparent)}55%{opacity:1;transform:translateY(-4px) scale(1.005)}100%{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.stackin{animation:none}}
+/* 721~1239px: 왼쪽 제목 자리가 없으니 휴대폰처럼 메뉴바 로고 옆 제목 · 누르면 정보 */
+@media(min-width:721px) and (max-width:1239px){
+  body.inroom #hApp{display:none}
+  body.inroom header .brand .hscenh{display:block!important}
+  .hscen{max-width:220px}
+  .scenpop:not([hidden]){display:grid;gap:6px;position:fixed;left:0;right:0;top:var(--hh,69px);z-index:16;background:var(--bg);border-bottom:1px solid var(--line);padding:12px max(24px,calc((100vw - 780px)/2)) 14px}
+}
 .k-act .pill{border-radius:3px;min-height:36px;padding:4px 12px 4px 14px}
 .k-act .opt{border-radius:3px}
 .k-act .pill.on{box-shadow:none}
@@ -1193,6 +1205,8 @@ function av(pid,name,color,cls){
   const n=(p&&p.name)||name||'?';
   return`<span class="av ${cls||''}" style="background:${col((p&&p.color)||color)}" aria-hidden="true">${esc([...n][0]||'?')}</span>`;
 }
+const diceWho=e=>{const P=e._pair?[[e._pair.who,e._pair.total],[e.who,e.total]]:[[e.who,e.total]];
+  return`<div class="k-row"><div class="k-who">${P.map(([w,v])=>kp(w,true,String(Number(v)))).join('')}</div></div>`};
 function entry(e,live){
   if(e.t==='scene'&&e.mission!=null&&live&&!MREV.has(e.id))return`<div class="mgate"><button class="hot cut" data-mrev="${esc(e.id)}">${tH('mission_open')}</button><small>${tH('mission_arrived')}</small></div>`;
   if(e.t==='scene'&&e.mission!=null){
@@ -1255,7 +1269,7 @@ function entry(e,live){
     if(hide)return`<div class="card judge done" data-r="free"><div class="ic"><div class="die"><span class="shd"></span><div class="body">${DIE}<span class="num">?</span></div></div></div><div class="tx"><span class="lab">${tH('judge_label',{이름:esc(e.name),목표:Number(e.target)})}</span><span class="res">${tH('k_peer_rolled')}</span></div></div>`;
     const res=e.wait?`<span class="res">${tH('judge_wait')}</span>`
       :chk?`<span class="res ${e.ok?'ok':'bad'}">${e.best!=null&&!e.one?tH('judge_best',{숫자:Number(e.best)})+' · ':''}${e.bl!=null?esc(e.bl):tH(e.ok?'success':'fail')}</span>`:`<span class="res">${Number(e.total)}</span>`;
-    return`<div class="card judge${a?'':' done'}" data-r="${chk?(e.ok?'ok':'bad'):'free'}"${a?` data-anim="${esc(e.id)}"`:''}><div class="ic"><div class="die"><span class="shd"></span><div class="body">${DIE}<span class="num" data-v="${Number(e.total)}">${a?'':Number(e.total)}</span></div></div></div><div class="tx"><span class="lab">${e.target!=null?tH('judge_label',{이름:esc(e.name),목표:Number(e.target)}):tH('dice_label',{이름:esc(e.name)})}</span>${res}${e.text?`<div class="goal out rich">${YullEditor.rich(e.text,esc)}</div>`:''}</div>${CR}</div>`}
+    return`<div class="card judge${a?'':' done'}${chk?' res':''}" data-r="${chk?(e.ok?'ok':'bad'):'free'}"${a?` data-anim="${esc(e.id)}"`:''}><div class="ic"><div class="die"><span class="shd"></span><div class="body">${DIE}<span class="num" data-v="${Number(e.total)}">${a?'':Number(e.total)}</span></div></div></div><div class="tx"><span class="lab">${chk?tH('k_chk_lab'):e.target!=null?tH('judge_label',{이름:esc(e.name),목표:Number(e.target)}):tH('dice_label',{이름:esc(e.name)})}</span>${res}${e.text?`<div class="goal out rich">${YullEditor.rich(e.text,esc)}</div>`:''}${chk?diceWho(e):''}</div>${CR}</div>`}
   if(e.t==='msg'){
     const k=e.pk||e.pid,c=col((prof(k)||{}).color||e.color),nm=e.name||(prof(k)||{}).name;
     return`<div class="msg">${av(k,e.name,e.color)}<div><span class="nm" style="color:${c}">${esc(nm)}<time>${hm(e.at)}</time></span>${segs(e.text).map(g=>`<p class="${g.k}">${esc(g.text)}</p>`).join('')}</div></div>`}
@@ -2061,16 +2075,12 @@ function stageCards(s){
   if(sc.kind==='lock')return kc(YullEditor.icon(sc.icon||'lock'),NT(sc.name),tH('hint_lock'),lockHTML(s,sc),'k-wide');
   const coinWait=isM&&sc.parts&&(!s.cast||[...COINANIM].some(([id,t0])=>Date.now()-t0<COIN_MS));
   let out='';
-  if(sc.check){const w=chkW(s),du=s.duel||NONE,lab=tH('k_chk_lab');
-    if(!s.check||rolling){
-      const rollers=w===0||w===1?['A','B']:w>=4?[s.cast||'A']:['A','B'].filter(x=>!s.roles||s.roles.A==null||s.roles[x]===w-2);
-      const ppl=rollers.map(x=>kp(x,du[x]!=null,du[x]!=null?tH('k_rolled'):tH('check_none'))).join('');
-      const mine=du[speaker]!=null,can=rollerOk(w,s,speaker);
-      const btn=rolling?`<span class="k-st">${tH('check_rolling')}</span>`:!can?`<span class="k-st">${tH('roll_check_role_wait',{역할:esc(w>=4?slotNick(s.cast||other(speaker)):scen(s.src).roles[w-2]||'')})}</span>`:mine?`<span class="k-st">${tH('roll_check_wait')}</span>`:`<button id="rollchk" class="k-hot">${tH('k_roll')}</button>`;
-      out+=kc(KI.die,lab,chkBody(s,sc),`<div class="k-who">${ppl}</div>${btn}`)}
-    else{const bnd=sc.check.bands,bres=bnd&&bnd[s.check.band],res=bres?esc(bres.label||(bres.a===bres.z?String(bres.a):`${bres.a}~${bres.z}`)):tH(s.check.ok?'success':'fail');
-      const two=du.A!=null&&du.B!=null;
-      out+=kc(KI.die,`${lab} · <span class="${bres||s.check.ok?'k-ok':'k-bad'}">${res}</span>`,tH(two?'k_res_high':'k_res_one',{숫자:`<b class="k-n">${s.check.total}</b>`}),`<div class="k-who">${['A','B'].filter(x=>du[x]!=null).map(x=>kp(x,true,String(du[x]))).join('')}</div>`)}}
+  if(sc.check&&!s.check){const w=chkW(s),du=s.duel||NONE,lab=tH('k_chk_lab');
+    const rollers=w===0||w===1?['A','B']:w>=4?[s.cast||'A']:['A','B'].filter(x=>!s.roles||s.roles.A==null||s.roles[x]===w-2);
+    const ppl=rollers.map(x=>kp(x,du[x]!=null,du[x]!=null?tH('k_rolled'):tH('check_none'))).join('');
+    const mine=du[speaker]!=null,can=rollerOk(w,s,speaker);
+    const btn=!can?`<span class="k-st">${tH('roll_check_role_wait',{역할:esc(w>=4?slotNick(s.cast||other(speaker)):scen(s.src).roles[w-2]||'')})}</span>`:mine?`<span class="k-st">${tH('roll_check_wait')}</span>`:`<button id="rollchk" class="k-hot">${tH('k_roll')}</button>`;
+    out+=kc(KI.die,lab,chkBody(s,sc),`<div class="k-who">${ppl}</div>${btn}`)}
   const wait=(sc.check&&(!s.check||rolling))||mHide||coinWait;
   if(mHide)return out+kc(KI.wait,tH('mission_arrived'),tH('hint_mission_open'),'');
   if(coinWait)return out+kc(KI.wait,NT(sc.name),tH('hint_coin'),'');
@@ -2088,8 +2098,7 @@ function soloCard(s){
   if(sc.kind==='scene')return kc(ic,NT(sc.name),tH('sp_mine'),`<button class="k-hot" data-solo-next${busy}>${tH('sp_next')}</button>`);
   if(sc.kind==='check'){const body=sc.check.bands?tH('k_band_solo',{구간:bandTxt(sc)}):tH('k_chk_solo',{목표:`<b class="k-n">${sc.check.target}</b>`});
     if(!sub.c)return kc(KI.die,tH('k_chk_lab'),body,`<div class="k-who">${kp(me,false,tH('check_none'))}</div><button class="k-hot" data-solo-roll${busy}>${tH('k_roll')}</button>`);
-    const bnd=sc.check.bands,bres=bnd&&bnd[sub.c.band],res=bres?esc(bres.label||(bres.a===bres.z?String(bres.a):`${bres.a}~${bres.z}`)):tH(sub.c.ok?'success':'fail');
-    return kc(KI.die,rolling?tH('k_chk_lab'):`${tH('k_chk_lab')} · <span class="${bres||sub.c.ok?'k-ok':'k-bad'}">${res}</span>`,rolling?tH('check_rolling'):tH('k_res_one',{숫자:`<b class="k-n">${sub.c.total}</b>`}),rolling?'':`<div class="k-who">${kp(me,true,String(sub.c.total))}</div><button class="k-hot" data-solo-next${busy}>${tH('sp_next')}</button>`)}
+    return rolling?'':kc(KI.ok,tH('k_next_lab'),tH('sp_mine'),`<button class="k-hot" data-solo-next${busy}>${tH('sp_next')}</button>`)}
   if(sc.kind==='choice')return kc(ic,NT(sc.name),tH('sp_choice'),`<div class="choice"><div class="opts">${(sc.opts||[]).map((o,i)=>o.need&&!YullEditor.itemHas(s.items,o.need,'any',s.roles,1)?'':`<button class="opt" data-solo-opt="${i}"${busy}><span class="ol">${NT(o.label)}</span></button>`).join('')}</div></div>`,'k-wide');
   if(sc.kind==='lock')return kc(ic,NT(sc.name),tH('hint_lock'),lockHTML({...s,scene:sc.id,tries:sub.k||0},sc),'k-wide');
   return'';
@@ -2213,13 +2222,16 @@ function showDuel(e){
 function renderFeed(){
   const s=curS(),f=$('#feed');if(!s){f.innerHTML='';return}
   const se=document.scrollingElement,atEnd=se.scrollHeight-se.scrollTop-innerHeight<120;
-  f.innerHTML=tapCut(visible(s.log,s.myRole,speaker)).map(e=>{const x=entry(e,true);return x&&e.id?x.replace(/^\s*<(\w+)/,`<$1 data-e="${esc(e.id)}"`):x}).join('')
-    ;
+  /* 판정이 끝나면 먼저 굴린 주사위 카드는 결과 카드 한 장으로 합침 (두 사람 숫자는 결과 카드 아래 줄에) */
+  const L0=tapCut(visible(s.log,s.myRole,speaker)),merged=new Set(),pair=new Map();let lastWait=null;
+  L0.forEach(e=>{if(e.t!=='dice')return;if(e.wait){lastWait=e;return}
+    if(e.target!=null&&e.best!=null&&!e.one&&lastWait&&lastWait.who!==e.who){merged.add(lastWait.id);pair.set(e.id,lastWait)}lastWait=null});
+  f.innerHTML=L0.filter(e=>!merged.has(e.id)).map(e=>{const x=entry(pair.has(e.id)?{...e,_pair:pair.get(e.id)}:e,true);return x&&e.id?x.replace(/^\s*<(\w+)/,`<$1 data-e="${esc(e.id)}"`):x}).join('');
   /* 새로 도착한 기록(가려졌다 열린 것 포함)은 부드럽게 떠오름 · 다시 그려도 이어서 */
   const now=Date.now();let fresh=false;
   f.querySelectorAll('[data-e]').forEach(el=>{const id=el.dataset.e;if(ENTHID.has(id)){ENTHID.delete(id);if(!reduce())ENTT.set(id,now)}
     const t0=ENTT.get(id);if(!t0||el.matches('.narr'))return;const el0=now-t0;if(el0>=ENT_MS)return;
-    el.classList.add('ent');el.style.setProperty('--ed',-el0+'ms');if(el0<160)fresh=true});
+    el.classList.add(el.matches('.judge.res')?'stackin':'ent');el.style.setProperty('--ed',-el0+'ms');if(el0<160)fresh=true});
   startAnims(f);applyFolds(f);
   const same=f.dataset.id===s.id;
   if(!same)requestAnimationFrame(()=>se.scrollTop=se.scrollHeight);
