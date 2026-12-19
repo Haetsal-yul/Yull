@@ -611,23 +611,30 @@ input[type=range]{width:120px;padding:0;border:0;background:transparent;accent-c
 #ooc.muted #oocIn{opacity:.55}#ooc.muted #oocWho{color:var(--hot)}.fab.muted{opacity:.55}
 </style>
 <section id="play" class="view on">
-  <div class="wrap" id="lobby" hidden>
-    <div class="two lobbygrid">
-      <div class="panel">
-        <h3 data-t="lb_new"></h3>
-        <label class="f"><span data-t="lb_scen"></span><select id="lbScen"></select></label>
-        <label class="f"><span data-t="lb_char"></span><select id="lbChar"></select></label>
-        <p class="small" id="lbNote" style="margin:0"></p>
-        <div class="row"><button class="primary" id="lbCreate" data-t="lb_create"></button><button id="lbGoChars" data-t="lb_go_chars" hidden></button></div>
-      </div>
-      <div class="panel">
-        <h3 data-t="lb_join"></h3>
-        <label class="f"><span data-t="lb_code"></span><input id="lbCode" maxlength="6" autocapitalize="characters" spellcheck="false" autocomplete="off"></label>
-        <label class="f"><span data-t="lb_char"></span><select id="lbChar2"></select></label>
-        <div class="row"><button class="primary" id="lbJoin" data-t="lb_enter"></button></div>
-      </div>
-    </div>
-    <div class="panel" style="margin-top:18px"><h3 data-t="lb_rooms"></h3><div id="lbRooms" class="lib"></div></div>
+  <div class="lobby" id="lobby" hidden>
+    <section class="felt" aria-labelledby="feltLab"><span class="felt-lab" id="feltLab" data-t="lb_table"></span>
+      <div class="tcards" id="lbRooms"></div>
+    </section>
+    <aside class="lbside">
+      <section class="codebox">
+        <h2><label for="lbCode" data-t="lb_code_in"></label></h2>
+        <div class="cells" id="lbCells" aria-hidden="true"></div>
+        <input id="lbCode" class="cellin" maxlength="6" autocapitalize="characters" spellcheck="false" autocomplete="off" inputmode="latin">
+        <button id="lbJoin" class="lbtn" data-t="lb_enter"></button>
+      </section>
+      <section class="pastrow"><button id="lbPast" class="past"><span class="pstack" aria-hidden="true"><i></i><i></i><i></i></span><span class="pt"><b id="lbPastN"></b><small data-t="lb_past_sub"></small></span><span class="chev"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></section>
+      <section class="resume" id="lbResume" hidden aria-labelledby="lbResT"><span class="rlab" data-t="lb_resume"></span><div class="rtx"><span class="rtt" id="lbResT"></span><span class="rmeta" id="lbResMeta"></span></div><button id="lbResGo" class="rgo"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z" fill="currentColor"/></svg><span data-t="lb_resume_go"></span></button></section>
+    </aside>
+  </div>
+  <div id="lbPop" class="lbpop" hidden><div class="lbdim" data-pop-x></div>
+    <section class="lbdlg" role="dialog" aria-modal="true" aria-labelledby="popT">
+      <div class="lbhead"><div class="lbht"><span class="lblab" id="popLab"></span><h2 id="popT"></h2><span class="lbmeta" id="popMeta"></span></div><button class="lbx" data-pop-x data-ta="help_close"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></div>
+      <label class="f lbscen" id="popScen"><span data-t="lb_scen"></span><select id="lbScen"></select><small id="popScenMeta"></small></label>
+      <fieldset class="lbchars"><legend data-t="lb_bring"></legend><div class="ccards" id="popChars"></div></fieldset>
+      <select id="lbChar" hidden></select><select id="lbChar2" hidden></select>
+      <p class="small" id="lbNote" style="margin:0"></p>
+      <div class="lbfoot"><span id="popSum"></span><div class="lbbtns"><button class="lbcancel" data-pop-x data-t="lb_cancel"></button><button id="lbCreate" class="k-hot lbgo" data-t="lb_make"></button><button id="lbJoinGo" class="k-hot lbgo" data-t="lb_join_go"></button></div></div>
+    </section>
   </div>
   <aside id="pside" class="pside" hidden></aside>
   <div class="wrap feedwrap"><div id="feed" aria-live="polite"></div><div id="stage" class="acts"></div></div>
@@ -829,6 +836,7 @@ header .brand h1.hscenh{margin:0}
 .fab.chatf[hidden],.fab.chatf .dot[hidden]{display:none}
 .fab.chatf.dim{opacity:.35}
 @media(max-width:720px){.fab.chatf{right:16px;bottom:calc(var(--dh,70px) + 12px)}}
+@media(max-width:720px){#stage.acts{padding-bottom:calc(var(--dh,92px) + 68px)}}
 /* 잡담 창 (PC): 오른쪽에서 들어오고 제목·피드·입력줄이 한 덩어리로 왼쪽으로 밀림 */
 @media(min-width:721px){
   #ooc{transform:translateX(100%);box-shadow:none;transition:transform .34s cubic-bezier(.2,.7,.2,1)}
@@ -838,6 +846,98 @@ header .brand h1.hscenh{margin:0}
 }
 @media (prefers-reduced-motion:reduce){#ooc,#play .feedwrap,.pside,#drawer.dock,.fab.chatf{transition:none!important}}
 #oocWho:empty{display:none}
+
+/* ===== 리디자인 4단계 · 메인(테이블)과 팝업 ===== */
+.lobby{display:flex;gap:36px;max-width:1240px;margin:0 auto;padding:28px max(16px,4vw) 40px;box-sizing:border-box}
+.lobby[hidden]{display:none}
+.felt{flex:1;min-width:0;min-height:calc(100vh - var(--hh,69px) - 70px);box-sizing:border-box;border-radius:14px;background:var(--felt);box-shadow:inset 0 0 0 6px var(--rim),inset 0 0 0 7px var(--line);padding:38px 42px;display:flex;flex-direction:column}
+.felt-lab{font:500 11px "IBM Plex Sans KR",sans-serif;letter-spacing:.2em;color:var(--mute)}
+.tcards{margin:auto 0;display:flex;gap:22px;align-items:flex-end;flex-wrap:wrap;padding:24px 4px 44px}
+.tcard,.deck{flex:none;width:170px;aspect-ratio:5/8;box-sizing:border-box;border:0;cursor:pointer;min-height:0;font:inherit}
+.tcard{display:flex;padding:7px;border-radius:4px;background:var(--card-edge);color:var(--card-line);box-shadow:var(--card-shadow);text-align:start}
+.tcard .tin{flex:1;display:flex;flex-direction:column;gap:6px;border-radius:2px;background:var(--card-front);padding:16px 15px;outline:1px dashed color-mix(in srgb,var(--card-line) 32%,transparent);outline-offset:-5px}
+.tst{font:500 10px "IBM Plex Sans KR",sans-serif;letter-spacing:.16em;color:var(--card-mute)}
+.tno{margin-top:auto;font:300 60px/1 "Hahmlet",serif;letter-spacing:-.04em}
+.ttt{font:500 15px/1.35 "Gowun Batang",serif;word-break:keep-all;color:var(--card-line)}
+.tcard.sel,.tcard:hover,.tcard:focus-visible{outline:1.5px solid var(--hot);outline-offset:4px}
+.deck{position:relative;display:block;margin-left:34px;padding:0;background:none}
+.deck .dk{position:absolute;inset:0}
+.deck .dk i,.deck .dtop{position:absolute;inset:0;border-radius:4px;background:var(--card-edge)}
+.deck .dk i{box-shadow:0 1px 0 var(--card-back),0 0 0 1px color-mix(in srgb,var(--card-line) 8%,transparent)}
+.deck .dk i:nth-child(1){transform:translate(6px,-6px)}.deck .dk i:nth-child(2){transform:translate(3px,-3px)}
+.deck .dtop{box-sizing:border-box;padding:9px;box-shadow:var(--card-shadow);transition:transform .2s}
+.deck:hover .dtop,.deck:focus-visible .dtop{transform:translateY(-4px)}
+.deck:focus-visible{outline:1.5px solid var(--hot);outline-offset:6px}
+.cback{display:block;width:100%;height:100%;border-radius:2px}
+.dlab{position:absolute;left:-10px;right:-10px;top:calc(100% + 14px);display:flex;align-items:center;justify-content:center;gap:6px;font:500 13px "IBM Plex Sans KR",sans-serif;color:var(--ink)}
+.lbside{flex:0 0 300px;display:flex;flex-direction:column;gap:26px;min-height:calc(100vh - var(--hh,69px) - 70px)}
+.codebox{position:relative;display:flex;flex-direction:column;gap:14px}
+.codebox h2{margin:0;font:500 13px "IBM Plex Sans KR",sans-serif;letter-spacing:.04em;color:var(--ink)}
+.cells{display:flex;gap:6px}
+.cell{flex:none;width:42px;height:48px;box-sizing:border-box;border-radius:3px;border:1px dashed var(--mute);display:flex;align-items:center;justify-content:center;font:500 19px "IBM Plex Sans KR",sans-serif;color:var(--card-back)}
+.cell.on{border:0;background:var(--card-line);box-shadow:0 1px 0 color-mix(in srgb,var(--card-line) 45%,var(--bg))}
+.cell.cur{border:1.5px solid var(--hot)}
+.cellin{position:absolute;left:0;top:31px;width:282px;height:48px;opacity:0;font-size:16px;padding:0;border:0;min-height:0}
+.lbtn{width:100%;min-height:44px;border:0;border-radius:3px;background:var(--card-line);color:var(--card-back);box-shadow:0 1px 0 color-mix(in srgb,var(--card-line) 45%,var(--bg));font:500 13px "IBM Plex Sans KR",sans-serif;letter-spacing:.02em;cursor:pointer}
+.pastrow{border-top:1px solid var(--line);padding-top:22px}
+.past{display:flex;align-items:center;gap:14px;width:100%;min-height:44px;padding:0;border:0;border-radius:0;background:none;color:var(--ink);text-align:start;cursor:pointer}
+.pstack{position:relative;flex:none;width:52px;height:36px}
+.pstack i{position:absolute;width:46px;height:30px;border-radius:2px;background:var(--card-front);box-shadow:0 1px 0 var(--card-back),inset 0 0 0 4px var(--card-edge)}
+.pstack i:nth-child(1){left:0;top:6px}.pstack i:nth-child(2){left:3px;top:3px}.pstack i:nth-child(3){left:6px;top:0}
+.past .pt b{display:block;font:500 13px "IBM Plex Sans KR",sans-serif}.past .pt small{display:block;font:400 12px "IBM Plex Sans KR",sans-serif;color:var(--mute)}
+.past .chev{margin-left:auto;color:var(--mute)}
+.resume{margin-top:auto;display:flex;flex-direction:column;gap:14px;padding:22px;border-radius:4px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line)}
+.resume[hidden]{display:none}
+.rlab{font:500 11px "IBM Plex Sans KR",sans-serif;letter-spacing:.2em;color:var(--mute)}
+.rtx{display:flex;flex-direction:column;gap:6px}
+.rtt{font:500 20px/1.3 "Gowun Batang",serif;color:var(--ink)}
+.rmeta{display:flex;align-items:center;gap:8px;font:400 13px "IBM Plex Sans KR",sans-serif;color:var(--mute)}
+.rmeta i{flex:none;width:6px;height:6px;border-radius:50%;background:var(--p2)}
+.rgo{display:flex;align-items:center;justify-content:center;gap:10px;min-height:54px;border:0;border-radius:3px;background:var(--hot);color:var(--on);font:500 15px "IBM Plex Sans KR",sans-serif;letter-spacing:.02em;cursor:pointer}
+/* 팝업 */
+.lbpop{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:16px}
+.lbpop[hidden]{display:none}
+.lbdim{position:absolute;inset:0;background:color-mix(in srgb,#0c0811 72%,transparent)}
+.lbdlg{position:relative;width:min(620px,100%);max-height:calc(100vh - 32px);overflow-y:auto;box-sizing:border-box;padding:28px 30px;border-radius:6px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--line),0 30px 80px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:24px}
+.lbhead{display:flex;align-items:flex-start;gap:16px}
+.lbht{display:flex;flex-direction:column;gap:8px;min-width:0}
+.lblab{font:500 11px "IBM Plex Sans KR",sans-serif;letter-spacing:.2em;color:var(--mute)}
+.lbdlg h2{margin:0;font:500 24px/1.3 "Gowun Batang",serif;color:var(--ink)}
+.lbmeta{font:400 13px "IBM Plex Sans KR",sans-serif;color:var(--mute)}
+.lbx{margin-left:auto;flex:none;width:44px;height:44px;min-height:44px;padding:0;border:0;border-radius:0;background:transparent;color:var(--mute);display:flex;align-items:center;justify-content:center}
+.lbscen[hidden]{display:none}.lbscen small{font-size:12.5px;color:var(--mute)}
+.lbchars{margin:0;padding:0;border:0;min-width:0}
+.lbchars legend{padding:0;margin-bottom:14px;font:500 13px "IBM Plex Sans KR",sans-serif;letter-spacing:.04em;color:var(--ink)}
+.ccards{display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap;padding-top:10px}
+.ccard{flex:none;width:112px;min-height:0;padding:6px;border:0;border-radius:4px;background:var(--card-edge);box-shadow:var(--card-shadow);cursor:pointer;transition:transform .2s}
+.ccard.on{outline:1.5px solid var(--hot);outline-offset:4px;transform:translateY(-8px)}
+.cfront{position:relative;display:block;aspect-ratio:5/8;border-radius:2px;background:var(--card-front);overflow:hidden}
+.cin{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;padding:9px 8px;outline:1px dashed color-mix(in srgb,var(--card-line) 30%,transparent);outline-offset:-5px}
+.crn{font:500 11px "Hahmlet",serif;letter-spacing:.08em;color:var(--card-gold)}
+.cart{width:46%;aspect-ratio:1;margin:auto;border-radius:50%;background:var(--cc);opacity:.85}
+.cnm{align-self:stretch;text-align:start;font:500 12px/1.3 "Gowun Batang",serif;color:var(--card-line);word-break:keep-all}
+.cnm small{display:block;font:400 10px "IBM Plex Sans KR",sans-serif;color:var(--card-mute)}
+.cempty{display:flex;gap:16px;align-items:center}
+.cdash{flex:none;width:112px;aspect-ratio:5/8;box-sizing:border-box;border:1px dashed var(--mute);border-radius:4px}
+.cempty b{display:block;font:500 14px "IBM Plex Sans KR",sans-serif}.cempty small{display:block;margin:4px 0 10px;font-size:12.5px;color:var(--mute)}
+.lbfoot{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-top:18px;border-top:1px solid var(--line)}
+#popSum{font:400 13px "IBM Plex Sans KR",sans-serif;color:var(--mute)}
+.lbbtns{margin-left:auto;display:flex;gap:10px}
+.lbcancel{min-height:44px;padding:0 18px;border:0;border-radius:3px;background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);font:500 13px "IBM Plex Sans KR",sans-serif}
+.lbgo{height:44px;min-height:44px;margin-left:0}.lbgo[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){.ccard,.deck .dtop{transition:none}}
+@media(max-width:720px){
+  .lobby{flex-direction:column;gap:20px;padding:14px 12px 24px}
+  .felt{min-height:0;padding:20px 18px 6px}
+  .tcards{margin:0;flex-wrap:nowrap;overflow-x:auto;gap:14px;padding:12px 2px 44px}
+  .tcard,.deck{width:118px}.tno{font-size:44px}.tcard .tin{padding:12px 10px}.ttt{font-size:14px}
+  .deck{margin-left:10px}.dlab{font-size:12px;left:-20px;right:-20px}
+  .lbside{flex:none;min-height:0;gap:20px;padding:0 6px}
+  .cells{gap:5px}.cell{flex:1;width:auto}.cellin{width:100%}
+  .resume{margin-top:0;padding:16px 18px;flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px}
+  .resume .rlab{flex-basis:100%}.resume .rtx{flex:1;min-width:0}.resume .rgo{min-height:44px;padding:0 16px}
+  .lbdlg{padding:22px 18px;gap:20px}.ccard{width:96px}.cdash{width:96px}
+}
 /* 다음으로: 마지막 카드 아래 오른쪽 · 버튼 + 두 사람 얼굴 */
 .k-next{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-left:48px;max-width:560px;width:calc(100% - 48px)}
 @media(max-width:560px){.k-next{margin-left:0;width:100%}}
@@ -1981,8 +2081,8 @@ async function createRoom(){
   $('#lbCreate').disabled=true;
   try{
     let code=newRoomCode();for(let k=0;k<4&&await FBAPI.codeInfo(code);k++)code=newRoomCode();
-    const id=await FBAPI.createRoom({code,title:ps.title.slice(0,60),src:sc.src,sid:sc.id,graph:YullEditor.graph(ps),player:pl,state:st0.state},st0.logs);
-    openRoom(id);
+    const id=await FBAPI.createRoom({code,title:ps.title.slice(0,60),src:sc.src,sid:sc.id,graph:YullEditor.graph(ps),player:pl,state:st0.state,info:{t:ps.title.slice(0,60),h:((pl.nick||'').trim()||pl.name).slice(0,20)}},st0.logs);
+    closePop();openRoom(id);
   }catch(e){toast(errText(e))}
   $('#lbCreate').disabled=false;
 }
@@ -1990,23 +2090,85 @@ async function joinRoom(){
   const code=$('#lbCode').value.trim().toUpperCase(),pl=playerFor($('#lbChar2').value);
   if(!/^[A-Z0-9]{6}$/.test(code)){toast(t('lb_err_code'));return}if(!pl){toast(t('lb_err_char'));return}
   $('#lbJoin').disabled=true;
-  try{const id=await FBAPI.joinRoom(code,pl);$('#lbCode').value='';openRoom(id)}catch(e){toast(errText(e))}
-  $('#lbJoin').disabled=false;
+  $('#lbJoinGo').disabled=true;
+  try{const id=await FBAPI.joinRoom(code,pl);$('#lbCode').value='';drawCells();closePop();openRoom(id)}catch(e){closePop();toast(errText(e))}
+  $('#lbJoin').disabled=false;$('#lbJoinGo').disabled=false;
 }
 const roomList=()=>MYROOMS.filter(r=>!(r.hidden||[]).includes(ME.uid)).sort((a,b)=>b.createdAt-a.createdAt);
 function partnerName(r){const me=r.players&&r.players.A&&r.players.A.uid===ME.uid?'B':'A',p=r.players&&r.players[me];return p?p.name:''}
+/* ===== 리디자인 4단계 · 메인(테이블)과 팝업 ===== */
+const ROMAN=['I','II','III','IV','V','VI','VII','VIII','IX','X'];
+const cardNo=pid=>{const m=/^p(\d)$/.exec(pid||'');return m?+m[1]:0};
+/* 새 세션 카드 뒷면 · 달의 위상 (색은 모두 테마 변수) */
+function cardBack(){
+  const st=[[18,20],[82,140],[30,34],[70,126],[78,26],[22,134],[84,52],[16,108],[16,58],[84,102],[70,62],[30,98],[24,72],[76,88],[88,74],[12,86],[36,14],[64,146],[64,40],[36,120]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r=".7" style="fill:var(--card-line)" opacity=".7"/>`).join('');
+  return`<svg class="cback" viewBox="0 0 100 160" aria-hidden="true"><rect width="100" height="160" style="fill:var(--card-back)"/><rect x="4.5" y="4.5" width="91" height="151" rx="1.5" fill="none" style="stroke:var(--card-line)" stroke-width=".6" opacity=".8"/><rect x="8" y="8" width="84" height="144" fill="none" style="stroke:var(--card-line)" stroke-width=".5" stroke-dasharray=".6 2" opacity=".6"/>${st}
+  <line x1="50" y1="12" x2="50" y2="148" style="stroke:var(--card-line)" stroke-width=".3" opacity=".45"/>
+  <circle cx="50" cy="22" r="6" style="fill:var(--card-line)"/><circle cx="47" cy="22" r="6" style="fill:var(--card-back)"/>
+  <circle cx="50" cy="138" r="6" style="fill:var(--card-line)"/><circle cx="53" cy="138" r="6" style="fill:var(--card-back)"/>
+  <circle cx="50" cy="45" r="7" style="fill:var(--card-back);stroke:var(--card-line)" stroke-width=".5"/><path d="M50 38 A7 7 0 0 1 50 52 Z" style="fill:var(--card-line)"/>
+  <circle cx="50" cy="115" r="7" style="fill:var(--card-back);stroke:var(--card-line)" stroke-width=".5"/><path d="M50 122 A7 7 0 0 1 50 108 Z" style="fill:var(--card-line)"/>
+  <circle cx="50" cy="80" r="16" fill="none" style="stroke:var(--card-gold)" stroke-width=".5"/><circle cx="50" cy="80" r="13" style="fill:var(--card-gold)"/>
+  <circle cx="46" cy="76.5" r="2.4" style="fill:var(--card-back)" opacity=".18"/><circle cx="54" cy="83.5" r="2.4" style="fill:var(--card-back)" opacity=".18"/><circle cx="53" cy="74.5" r="1.2" style="fill:var(--card-back)" opacity=".18"/><circle cx="47" cy="85.5" r="1.2" style="fill:var(--card-back)" opacity=".18"/></svg>`}
+/* 캐릭터 카드 앞면 (작게) · 그림은 5단계에서 · 지금은 번호와 이름 */
+function charFront(p){const n=cardNo(p.id);
+  return`<span class="cfront"><span class="cin"><b class="crn">${ROMAN[n]||''}</b><span class="cart" style="--cc:${col(p.color)}"></span><span class="cnm">${esc(p.name)}${p.nick?`<small>${esc(p.nick)}</small>`:''}</span></span></span>`}
+const myRoomP=r=>{const w=r.players&&r.players.A&&r.players.A.uid===ME.uid?'A':'B';return(r.players&&r.players[w])||{}};
+const roomSt=r=>r.state&&r.state.ended?'end':r.players&&r.players.B?'now':'wait';
+const SCN=new Map();   /* 방마다 지금 장면 번호 (서버에서 센 값) */
+function sceneNo(r){const k=r.id+'|'+(r.state&&r.state.scene)+'|'+(r.state&&r.state.ended);const v=SCN.get(r.id);
+  if(!v||v.k!==k){SCN.set(r.id,{k,n:v?v.n:null});if(FBAPI.sceneCount)FBAPI.sceneCount(r.id).then(n=>{const c=SCN.get(r.id);if(c&&c.k===k){c.n=n;if(!ROOM&&$('#play').classList.contains('on'))renderLobby()}}).catch(()=>{})}
+  const c=SCN.get(r.id);return c&&c.n!=null?Math.max(1,c.n):null}
+const resumeRoom=()=>roomList().find(r=>roomSt(r)==='now');
+let unResTyp=null,resTypId=null,RESTYP={};
+function watchResume(r){const id=r&&r.id;if(id===resTypId)return;if(unResTyp)unResTyp();unResTyp=null;resTypId=id;RESTYP={};
+  if(id&&FBAPI.watchTyping)unResTyp=FBAPI.watchTyping(id,o=>{RESTYP={};Object.entries(o||{}).forEach(([k,v])=>{RESTYP[k]={...v,t:Date.now()}});if(!ROOM&&$('#play').classList.contains('on'))renderResume()})}
+function renderResume(){const r=resumeRoom(),box=$('#lbResume');box.hidden=!r;watchResume(r);if(!r)return;
+  $('#lbResT').textContent=r.title||t('untitled');
+  const w=r.players.A&&r.players.A.uid===ME.uid?'B':'A',pp=r.players[w]||{},nk=(pp.nick||'').trim()||pp.name||'';
+  const ty=RESTYP[w],typing=ty&&ty.ch&&ty.by&&Date.now()-(ty.t||0)<6000,n=sceneNo(r);
+  $('#lbResMeta').innerHTML=`<i></i>${[n?tH('lb_scene_n',{번호:n}):'',typing?tH('typing_other',{이름:esc(nk)}):tH('lb_with',{이름:esc(nk)})].filter(Boolean).join(' · ')}`}
+function drawCells(){const v=$('#lbCode').value,f=document.activeElement===$('#lbCode');
+  $('#lbCells').innerHTML=[0,1,2,3,4,5].map(i=>`<span class="cell${v[i]?' on':''}${f&&i===Math.min(v.length,5)?' cur':''}">${esc(v[i]||'')}</span>`).join('')}
 function renderLobby(){
-  const chars=S.profiles.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
-  const keep=(sel,html)=>{const el=$(sel),v=el.value;el.innerHTML=html;if([...el.options].some(o=>o.value===v))el.value=v};
-  keep('#lbChar',chars);keep('#lbChar2',chars);
-  const scs=[...SCENARIOS].sort((a,b)=>b.updatedAt-a.updatedAt);
-  keep('#lbScen',scs.map(s=>`<option value="${esc(s.id)}">${esc(s.title||t('untitled'))}</option>`).join(''));
-  const noChar=!S.profiles.length,noScen=!scs.length;
-  $('#lbNote').textContent=noChar?t('lb_need_char'):noScen?t(ME&&ME.admin?'lb_need_scen_admin':'lb_need_scen'):'';
-  $('#lbGoChars').hidden=!noChar;$('#lbCreate').disabled=noChar||noScen;$('#lbJoin').disabled=noChar;
-  const rs=roomList();
-  $('#lbRooms').innerHTML=rs.length?rs.map(r=>{const pn=partnerName(r),st=r.state&&r.state.ended?t('st_end'):r.players&&r.players.B?t('st_now'):t('st_wait');
-    return`<div class="it room"><span class="rt"><b>${esc(r.title||t('untitled'))}</b><small>${tH('lb_room_meta',{상대:esc(pn||t('lb_nobody')),상태:esc(st),날짜:day(r.createdAt)})}</small></span><button data-room="${esc(r.id)}">${tH('lb_open')}</button></div>`}).join(''):`<p class="small" style="margin:0">${tH('lb_no_rooms')}</p>`;
+  const rs=roomList(),res=resumeRoom();
+  const cards=rs.map(r=>{const st=roomSt(r),mp=myRoomP(r),n=sceneNo(r);
+    return`<button class="tcard${res&&res.id===r.id?' sel':''}" data-room="${esc(r.id)}"><span class="tin"><span class="tst">${tH(st==='end'?'st_end':st==='now'?'st_now':'st_wait')}</span><span class="tno" style="color:${col(mp.color)}">${n||'·'}</span><span class="ttt">${esc(r.title||t('untitled'))}</span></span></button>`}).join('');
+  $('#lbRooms').innerHTML=cards+`<button class="deck" id="lbNew"><span class="dk" aria-hidden="true"><i></i><i></i><span class="dtop">${cardBack()}</span></span><span class="dlab"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>${tH('lb_new_card')}</span></button>`;
+  const ended=rs.filter(r=>roomSt(r)==='end').length;$('#lbPastN').textContent=t('lb_past',{수:ended});
+  $('#lbJoin').disabled=false;drawCells();renderResume();if(!$('#lbPop').hidden)renderPop();
+}
+/* 팝업: 방 코드로 입장 · 새 세션 카드 만들기 · 캐릭터가 없을 때 */
+let POP={kind:null,pid:null,info:null,code:''};
+async function openPop(kind){
+  if(kind==='join'){const code=$('#lbCode').value.trim().toUpperCase();if(!/^[A-Z0-9]{6}$/.test(code)){toast(t('lb_err_code'));$('#lbCode').focus();return}
+    POP={kind,pid:POP.pid,info:null,code};$('#lbJoin').disabled=true;
+    try{POP.info=await FBAPI.codeInfo(code)}catch(e){POP.info=null}$('#lbJoin').disabled=false;
+    if(!POP.info){toast(t('lb_err_nocode'));return}}
+  else POP={kind,pid:POP.pid,info:null,code:''};
+  POP.back=document.activeElement;$('#lbPop').hidden=false;renderPop();
+  requestAnimationFrame(()=>{const f=$('#popChars [aria-pressed=true]')||$('#popChars button')||$('#lbPop .lbx');if(f)f.focus()});
+}
+function closePop(){$('#lbPop').hidden=true;POP.kind=null;if(POP.back&&POP.back.focus)POP.back.focus()}
+function renderPop(){if(!POP.kind)return;
+  const join=POP.kind==='join',ps=S.profiles;if(!ps.some(p=>p.id===POP.pid))POP.pid=ps[0]?ps[0].id:null;
+  const scs=[...SCENARIOS].sort((a,b)=>b.updatedAt-a.updatedAt),sel=$('#lbScen'),v=sel.value;
+  sel.innerHTML=scs.map(s=>`<option value="${esc(s.id)}">${esc(s.title||t('untitled'))}</option>`).join('');if([...sel.options].some(o=>o.value===v))sel.value=v;
+  $('#lbChar').innerHTML=$('#lbChar2').innerHTML=ps.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');$('#lbChar').value=$('#lbChar2').value=POP.pid||'';
+  const I=POP.info||{};
+  $('#popLab').textContent=join?t('lb_pop_join',{코드:POP.code}):t('lb_pop_new_lab');
+  $('#popT').textContent=join?(I.t||t('lb_pop_noinfo')):t('lb_new_card');
+  $('#popMeta').innerHTML=join?(I.h?tH('lb_pop_host',{이름:esc(I.h)}):tH('lb_pop_host_none')):tH('lb_pop_new_sub');
+  $('#popScen').hidden=join;
+  if(!join){const sc=SCENARIOS.find(x=>x.id===sel.value),p=sc?scen(sc.src):null;
+    $('#popScenMeta').textContent=p?[p.roles&&p.roles.length===2?t('lb_meta_roles'):'',p.pos?t('lb_meta_pos'):''].filter(Boolean).join(' · '):''}
+  $('#popChars').innerHTML=ps.length?ps.map(p=>`<button class="ccard${p.id===POP.pid?' on':''}" data-pick-char="${esc(p.id)}" aria-pressed="${p.id===POP.pid}" aria-label="${esc(p.name)}">${charFront(p)}</button>`).join('')
+    :`<div class="cempty"><span class="cdash" aria-hidden="true"></span><div><b>${tH('lb_nochar')}</b><small>${tH(join?'lb_nochar_join':'lb_nochar_new')}</small><button class="k-ln" data-go="chars">${tH('lb_go_chars')} ›</button></div></div>`;
+  const me=ps.find(p=>p.id===POP.pid),noScen=!scs.length;
+  $('#lbNote').textContent=!join&&noScen?t(ME&&ME.admin?'lb_need_scen_admin':'lb_need_scen'):'';
+  $('#popSum').textContent=me?t(join?'lb_sum_join':'lb_sum_new',{이름:me.name}):'';
+  $('#lbCreate').hidden=join;$('#lbJoinGo').hidden=!join;
+  $('#lbCreate').disabled=!me||noScen;$('#lbJoinGo').disabled=!me;
 }
 
 /* render */
@@ -2272,7 +2434,8 @@ function renderPlay(){
   const inRoom=!!ROOM;try{headState()}catch(e){}try{oocLock(curS());renderTyping()}catch(e){}
   $('#lobby').hidden=inRoom;$('#play .feedwrap').hidden=!inRoom;$('#drawer').hidden=!inRoom;
   document.documentElement.style.setProperty('--dh',(inRoom?$('#drawer').offsetHeight:0)+'px');
-  if(!inRoom){renderLobby();renderDot();applySound();return}
+  if(!inRoom){$('#pside').hidden=true;$('#scenPop').hidden=true;const lw=$('#lobby').dataset.on!=='1';$('#lobby').dataset.on='1';if(lw)scrollTo(0,0);renderLobby();renderDot();applySound();return}
+  $('#lobby').dataset.on='';
   renderStage();renderFeed();renderComposer();applySound();if(!$('#ooc').hidden)renderOoc();
 }
 
@@ -2592,10 +2755,19 @@ $('#play').addEventListener('change',e=>{if(!ROOM||!ROOM.local)return;const el=e
   if(el.dataset.ttclue){const c=el.dataset.ttclue;testSet(st=>{const s0=new Set(st.clues||[]);if(el.checked)s0.add(c);else s0.delete(c);st.clues=[...s0].slice(0,60);return st})}});
 $('#duelPop').addEventListener('click',e=>{if(e.target.closest('#duelOk')||e.target===$('#duelPop')){clearTimeout(duelT);$('#duelPop').hidden=true}});
 $('#lbCreate').addEventListener('click',createRoom);
-$('#lbJoin').addEventListener('click',joinRoom);
-$('#lbCode').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();joinRoom()}});
-$('#lbGoChars').addEventListener('click',()=>show('chars'));
-$('#lbRooms').addEventListener('click',e=>{const b=e.target.closest('[data-room]');if(b)openRoom(b.dataset.room)});
+$('#lbJoin').addEventListener('click',()=>openPop('join'));
+$('#lbCode').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();openPop('join')}});
+$('#lbRooms').addEventListener('click',e=>{const b=e.target.closest('[data-room]');if(b){openRoom(b.dataset.room);return}if(e.target.closest('#lbNew'))openPop('new')});
+$('#lbPast').addEventListener('click',()=>show('log'));
+$('#lbResGo').addEventListener('click',()=>{const r=resumeRoom();if(r)openRoom(r.id)});
+$('#lbCode').addEventListener('input',()=>{const i=$('#lbCode');i.value=i.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);drawCells()});
+$('#lbCode').addEventListener('focus',drawCells);$('#lbCode').addEventListener('blur',drawCells);
+$('#lbCells').addEventListener('click',()=>$('#lbCode').focus());
+$('#lbPop').addEventListener('click',e=>{if(e.target.closest('[data-pop-x]')){closePop();return}if(e.target.closest('[data-go]')){$('#lbPop').hidden=true;POP.kind=null;return}
+  const c=e.target.closest('[data-pick-char]');if(c){POP.pid=c.dataset.pickChar;renderPop();return}
+  if(e.target.closest('#lbJoinGo'))joinRoom()});
+$('#lbPop').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closePop()}});
+$('#lbScen').addEventListener('change',renderPop);
 $('#play').addEventListener('click',async e=>{
   if(e.target.closest('#leaveRoom')){closeRoom();renderPlay();return}
   const c=e.target.closest('[data-copycode]');if(c){try{await navigator.clipboard.writeText(c.dataset.copycode);toast(t('toast_copied'))}catch(x){toast(c.dataset.copycode)}}

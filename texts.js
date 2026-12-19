@@ -145,7 +145,7 @@ const TEXT={
   snd_play_fail:'재생할 수 없는 파일',
   snd_hint:'세션 전체에 반복 재생 · 고른 곡은 상대 화면에도 같은 위치로 재생',
   /* ===== 2-2 · 방 ===== */
-  lb_new:'새 방 만들기', lb_scen:'시나리오', lb_char:'내 캐릭터', lb_create:'방 만들기', lb_go_chars:'캐릭터 만들러 가기',
+  lb_table:'테이블 위', lb_code_in:'방 코드 입력', lb_past:'지난 판 {수}', lb_past_sub:'끝난 이야기 다시 읽기', lb_resume:'이어하기', lb_resume_go:'이어서 하기', lb_bring:'데려갈 캐릭터', lb_cancel:'취소', lb_make:'카드 만들기', lb_join_go:'이 캐릭터로 입장', lb_new_card:'새 세션 카드 만들기', lb_pop_join:'입장 · 방 코드 {코드}', lb_pop_new_lab:'새 세션 카드', lb_pop_noinfo:'방 정보는 입장 후 확인', lb_pop_host:'{이름} 대기 중 · 역할은 입장 후 선택', lb_pop_host_none:'역할은 입장 후 선택', lb_pop_new_sub:'만들면 방 코드가 나옴 · 상대에게 전달', lb_meta_roles:'역할 나눔', lb_meta_pos:'포지션 정하기', lb_nochar:'아직 만든 캐릭터 없음', lb_nochar_join:'입장하려면 캐릭터 1개 이상 필요', lb_nochar_new:'카드를 만들려면 캐릭터 1개 이상 필요', lb_sum_join:'{이름}(으)로 입장', lb_sum_new:'{이름}(으)로 카드 만들기', lb_scene_n:'장면 {번호}', lb_with:'상대 {이름}', lb_new:'새 방 만들기', lb_scen:'시나리오', lb_char:'내 캐릭터', lb_create:'방 만들기', lb_go_chars:'캐릭터 만들러 가기',
   lb_join:'방 코드로 입장', lb_code:'방 코드 (6자리)', lb_enter:'입장',
   lb_rooms:'내 방 목록', lb_open:'열기', lb_no_rooms:'아직 참여한 방 없음',
   lb_room_meta:'상대: {상대} · {상태} · {날짜}', lb_nobody:'대기 중',
@@ -385,7 +385,7 @@ const TEXT={
   var_on:'켜짐', var_off:'꺼짐',
   check_rule_first:'탐색 판정 · 먼저 굴린 한 명의 d20이 {목표} 이상이면 성공', check_rule_role:'탐색 판정 · {역할}만 d20을 굴려 {목표} 이상이면 성공',
   roll_check_role_wait:'{역할} 차례 · 굴리기를 기다리는 중',
-  err_log_only:'판정은 반영됐지만 주사위 기록은 서버가 거절했어요 · 서랍 위 [오류 정보 복사]를 눌러 보내 주세요', err_rule:'서버가 이 동작을 거절했어요 · 서랍 위 [오류 정보 복사]를 눌러 보내 주세요', fail_bar:'방금 동작이 서버에서 거절됐어요', fail_bar_self:'방금 동작을 진행 점검이 멈췄어요 (저장 안 됨)', fail_bar_peer:'상대 쪽에서 온 진행이 점검과 안 맞아요', err_self:'진행 점검에 걸려서 저장하지 않았어요 · 서랍 위 [오류 정보 복사]를 눌러 보내 주세요', err_peer:'상대 쪽 진행이 이상해 보여요 · 상대 앱이 최신인지 확인하고, 서랍 위 [오류 정보 복사]를 눌러 보내 주세요', fail_probe:'규칙 점검', fail_probing:'규칙을 조각별로 확인하는 중…', fail_probed:'점검 끝 · 거절된 조각: {결과} · [오류 정보 복사]로 보내 주세요', fail_copy:'오류 정보 복사', fail_close:'닫기', fail_copied:'오류 정보를 복사했어요', fail_copy_manual:'아래 글을 복사해 주세요', typing_other:'{이름} 입력 중', typing_me:'나 입력 중', tt_mute:'잡담 막힘', ooc_muted:'지금은 잡담을 쓸 수 없어요 · 이야기가 다시 열어 줄 때까지 기다려 주세요', ooc_muted_ph:'잡담이 막혀 있어요', ooc_muted_now:'잡담이 막혔어요', ooc_open_now:'잡담이 다시 열렸어요',
+  err_log_only:'판정은 반영됐지만 주사위 기록은 서버가 거절했어요 · 입력줄 위 [오류 정보 복사]를 눌러 보내 주세요', err_rule:'서버가 이 동작을 거절했어요 · 입력줄 위 [오류 정보 복사]를 눌러 보내 주세요', fail_bar:'방금 동작이 서버에서 거절됐어요', fail_bar_self:'방금 동작을 진행 점검이 멈췄어요 (저장 안 됨)', fail_bar_peer:'상대 쪽에서 온 진행이 점검과 안 맞아요', err_self:'진행 점검에 걸려서 저장하지 않았어요 · 입력줄 위 [오류 정보 복사]를 눌러 보내 주세요', err_peer:'상대 쪽 진행이 이상해 보여요 · 상대 앱이 최신인지 확인하고, 입력줄 위 [오류 정보 복사]를 눌러 보내 주세요', fail_probe:'규칙 점검', fail_probing:'규칙을 조각별로 확인하는 중…', fail_probed:'점검 끝 · 거절된 조각: {결과} · [오류 정보 복사]로 보내 주세요', fail_copy:'오류 정보 복사', fail_close:'닫기', fail_copied:'오류 정보를 복사했어요', fail_copy_manual:'아래 글을 복사해 주세요', typing_other:'{이름} 입력 중', typing_me:'나 입력 중', tt_mute:'잡담 막힘', ooc_muted:'지금은 잡담을 쓸 수 없어요 · 이야기가 다시 열어 줄 때까지 기다려 주세요', ooc_muted_ph:'잡담이 막혀 있어요', ooc_muted_now:'잡담이 막혔어요', ooc_open_now:'잡담이 다시 열렸어요',
   ed_t_mute:'잡담 막기', ed_t_unmute:'잡담 열기', ed_mute_line:'여기서부터 잡담을 쓸 수 없음', ed_unmute_line:'여기서부터 다시 잡담을 쓸 수 있음',
   ed_mute_tip:'지나가는 순간 두 사람 모두 잡담(OOC)을 보낼 수 없게 됨 · [잡담 열기]를 지나거나 엔딩에 닿으면 다시 열림 · 이야기 기록과 캐릭터 대사는 그대로 · 갈라진 길 안에는 둘 수 없음 (갈라지기 노드의 "갈라진 동안 잡담 막기"를 쓰세요)',
   ed_unmute_tip:'지나가는 순간 잡담(OOC)이 다시 열림 · 막혀 있지 않을 때는 아무 일도 하지 않음',

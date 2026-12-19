@@ -1,5 +1,5 @@
 rules_version = '2';
-// 역극 테이블 · Firestore 접근 규칙 (4-33: 계정, 초대 코드, 캐릭터, 시나리오, 방, 도배 방지)
+// 역극 테이블 · Firestore 접근 규칙 (4-34: 계정, 초대 코드, 캐릭터, 시나리오, 방, 도배 방지)
 // Firebase 콘솔 → Firestore Database → 규칙 탭에 전체를 붙여넣고 게시.
 service cloud.firestore {
   match /databases/{db}/documents {
@@ -100,7 +100,10 @@ service cloud.firestore {
       allow list: if false;
       allow create: if isMember()
         && code.matches('^[A-Z0-9]{6}$')
-        && request.resource.data.keys().hasOnly(['room', 'open', 'by'])
+        && request.resource.data.keys().hasOnly(['room', 'open', 'by', 't', 'h'])
+        // 4-34: 입장 팝업용 · 방 제목(t)과 방장 이름(h)을 코드 문서에 같이 적을 수 있음
+        && (!('t' in request.resource.data) || (request.resource.data.t is string && request.resource.data.t.size() <= 60))
+        && (!('h' in request.resource.data) || (request.resource.data.h is string && request.resource.data.h.size() <= 20))
         && request.resource.data.by == request.auth.uid
         && request.resource.data.open == true
         && getAfter(/databases/$(db)/documents/rooms/$(request.resource.data.room)).data.createdBy == request.auth.uid

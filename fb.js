@@ -84,13 +84,16 @@ async function real() {
 
     /* 방 */
     codeInfo: async code => { const s = await F.getDoc(d('codes', code)); return s.exists() ? s.data() : null; },
+    /* 방 카드의 '지금 장면 번호': 기록 중 장면 기록 수 (서버에서 세기만 · 내용은 안 읽음) */
+    sceneCount: async rid => { const q = F.query(F.collection(db, 'rooms', rid, 'log'), F.where('t', '==', 'scene'));
+      const c = await F.getCountFromServer(q); return c.data().count; },
     createRoom: async (r, firstLog) => {
       const me = auth.currentUser.uid, now = F.serverTimestamp(), ref = F.doc(F.collection(db, 'rooms'));
       const b = F.writeBatch(db);
       b.set(ref, { code: r.code, title: r.title, src: r.src, sid: r.sid, graph: r.graph, createdBy: me, members: [me],
         players: { A: r.player, B: null }, state: r.state,
         sound: { music: null, amb: null }, hidden: [], createdAt: now });
-      b.set(d('codes', r.code), { room: ref.id, open: true, by: me });
+      b.set(d('codes', r.code), { room: ref.id, open: true, by: me, ...(r.info || {}) });
       firstLog.forEach(e => b.set(F.doc(ref, 'log', e.id), { ...e, by: me, at: now }));
       b.set(F.doc(ref, 'rate', me), { log: now, ooc: now, oocText: '', oocRep: 0 });
       await b.commit();
@@ -230,11 +233,12 @@ function mock() {
     deleteScenario: async id => { delete db.scenarios[id]; put(); },
 
     codeInfo: async code => db.codes[code] || null,
+    sceneCount: async id => (db.logs[id] || []).filter(e => e.t === 'scene').length,
     createRoom: async (r, firstLog) => {
       await wait(); const id = rid(), now = Date.now();
       db.rooms[id] = { code: r.code, title: r.title, src: r.src, sid: r.sid, graph: r.graph, createdBy: session, members: [session], players: { A: r.player, B: null },
         state: clone(r.state), sound: { music: null, amb: null }, hidden: [], createdAt: now };
-      db.codes[r.code] = { room: id, open: true, by: session };
+      db.codes[r.code] = { room: id, open: true, by: session, ...(r.info || {}) };
       db.logs[id] = firstLog.map(e => ({ ...e, by: session, at: now })); db.oocs[id] = [];
       db.rates[id] = { [session]: { log: now, ooc: now, oocText: '', oocRep: 0 } };
       put(); return id;
