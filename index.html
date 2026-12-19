@@ -843,6 +843,7 @@ header .brand h1.hscenh{margin:0}
 @media(max-width:560px){.k-next{margin-left:0;width:100%}}
 .k-next .k-hot{margin-left:0}
 .k-faces{display:flex;gap:6px;animation:narrin .3s ease both}
+.k-rd{font-size:13px;color:var(--mute);animation:narrin .3s ease both}
 .k-face{width:26px;height:26px;border-radius:50%;overflow:hidden;animation:narrin .3s ease both;box-shadow:0 0 0 1px var(--line);transition:opacity .2s,box-shadow .2s}
 .k-face.on{opacity:1;box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px var(--hot)}
 .k-face img,.k-face i{display:block;width:100%;height:100%;object-fit:cover}
@@ -2098,9 +2099,9 @@ function stageCards(s){
       return`<span class="k-face${on?' on':''}" role="img" aria-label="${st}" title="${st}">${p.img?`<img src="${esc(p.img)}" alt="">`:`<i style="background:${esc(col(p.color))}"></i>`}</span>`};
     const lbl=isM?'k_go_mis':last?'k_go_end':'k_go_next';
     const btn=speaker?`<button class="k-hot${me?' k-off':''}" data-ready="${speaker}" aria-pressed="${me}">${tH(me?'k_go_cancel':lbl)}</button>`:'';
-    /* 누른 사람의 얼굴만 나타남 · 취소하면 사라짐 */
-    const fs=['A','B'].filter(w=>s.ready[w]);
-    out+=`<div class="k-next">${fs.length?`<span class="k-faces">${fs.map(face).join('')}</span>`:''}${btn}</div>`}
+    /* 누른 사람만 글자로: '서하 준비 완료' · 취소하면 사라짐 */
+    const fs=['A','B'].filter(w=>s.ready[w]),rk=isM?'k_rd_mis':last?'k_rd_end':'k_rd_next';
+    out+=`<div class="k-next">${fs.map(w=>`<span class="k-rd">${tH(rk,{이름:esc(slotNick(w))})}</span>`).join('')}${btn}</div>`}
   return out;
 }
 function soloCard(s){
