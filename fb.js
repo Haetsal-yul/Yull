@@ -174,7 +174,6 @@ async function real() {
       (res.logs || []).forEach(e => tx.set(F.doc(db, 'rooms', rid, 'log', e.id), { ...e, by: me, at: F.serverTimestamp() }));
       return true;
     }),
-    setSound: (rid, ch, val) => F.updateDoc(d('rooms', rid), { ['sound.' + ch]: val }),
     hideRoom: (rid, uid) => F.updateDoc(d('rooms', rid), { hidden: F.arrayUnion(uid) })
   };
 }
@@ -294,7 +293,6 @@ function mock() {
       (res.logs || []).forEach((e, i) => db.logs[id].push({ ...e, by: session, at: now + i }));
       put(); return true;
     },
-    setSound: async (id, ch, val) => { db.rooms[id].sound[ch] = val; put(); },
     hideRoom: async (id, uid) => { const r = db.rooms[id]; if (!r.hidden.includes(uid)) r.hidden.push(uid); put(); }
   };
 }

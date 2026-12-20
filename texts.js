@@ -139,12 +139,12 @@ const TEXT={
 
   /* 소리 (배경음 · 환경음) */
   
-  ch_music:'배경음', ch_amb:'환경음', 
   
   
-  snd_add:'{채널} 추가', snd_empty:'비어 있음', snd_added:'{개수}개 추가', snd_dup:'이미 있는 파일',
-  snd_store_fail:'브라우저 저장 실패 · 새로고침하면 사라짐', snd_default:'기본', snd_size:'{크기}MB',
-  snd_play_fail:'재생할 수 없는 파일',
+  
+  
+  
+  
   
   /* ===== 2-2 · 방 ===== */
   lb_table:'테이블 위', card_aria:'{이름} 캐릭터 카드', lb_st_now:'진행 중', lb_st_wait:'상대 대기', lb_st_end:'끝', lb_code_in:'방 코드 입력', lb_past:'지난 판 {수}', lb_past_sub:'끝난 이야기 다시 읽기', lb_resume:'이어하기', lb_resume_go:'이어서 하기', lb_bring:'데려갈 캐릭터', lb_cancel:'취소', lb_make:'카드 만들기', lb_join_go:'이 캐릭터로 입장', lb_new_card:'새 세션 카드 만들기', lb_pop_join:'입장 · 방 코드 {코드}', lb_pop_new_lab:'새 세션 카드', lb_pop_noinfo:'방 정보는 입장 후 확인', lb_pop_host:'{이름} 대기 중 · 역할은 입장 후 선택', lb_pop_host_none:'역할은 입장 후 선택', lb_pop_new_sub:'만들면 방 코드가 나옴 · 상대에게 전달', lb_meta_roles:'역할 나눔', lb_meta_pos:'포지션 정하기', lb_nochar:'아직 만든 캐릭터 없음', lb_nochar_join:'입장하려면 캐릭터 1개 이상 필요', lb_nochar_new:'카드를 만들려면 캐릭터 1개 이상 필요', lb_sum_join:'{이름}(으)로 입장', lb_sum_new:'{이름}(으)로 카드 만들기', lb_scene_n:'장면 {번호}', lb_with:'상대 {이름}', lb_scen:'시나리오', lb_go_chars:'캐릭터 만들러 가기',
