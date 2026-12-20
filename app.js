@@ -68,6 +68,9 @@ function propHTML(e,live){
   const an=live&&PROPANIM.has(e.id);if(an)setTimeout(()=>PROPANIM.delete(e.id),700);
   return`<div class="propv k-${esc(e.kind)}${an?' unfold':''}">${propBody(e)}</div>`}
 const CR='<i class="cr"></i><i class="cr"></i><i class="cr"></i><i class="cr"></i>';
+/* 선택지 조건: 지금 방 상태로 고를 수 있는지 (안 맞으면 흐리게 보이고 못 누름) */
+const optCtx=s=>({items:s.items,roles:s.roles,vars:s.vars,clues:s.clues,vdefs:(scen(s.src).vars)||[]});
+const optOkS=(o,s)=>YullEditor.optOk(o,optCtx(s));
 function choicePair(log){const pk=new Map(),hid=new Set();let cur=null;
   log.forEach(e=>{if(e.t==='scene'){cur=e.opts?e:null;return}if(e.t==='pick'&&cur){pk.set(cur.id,e.label);hid.add(e.id);cur=null}});return{pk,hid}}
 /* 얼굴 사진은 이 사이트가 만든 사진 데이터만 (규칙 4-35와 같은 조건) · 그 밖의 값은 없는 것으로 */
@@ -530,7 +533,7 @@ async function act(fn,opt){let tried=null;try{return await RAPI().step(ROOM.id,r
 const sceneLogs=(sc,items,roles)=>{const b=sceneLog(sc,items,roles);if(!sc.sparts||!b.look)return[b];const P=sc.sparts,out=[{...b,story:P[0].text.slice(0,6000),cont:true}];
   P.slice(1).forEach((p,i)=>{const g=p.gate||{k:'wait',sec:2},last=i===P.length-2;out.push(g.k==='tap'?{t:'tap',id:uid(),label:(g.label||'').slice(0,20)}:{t:'wait',id:uid(),sec:Math.min(5,Math.max(1,Math.round(g.sec)||2))});
     out.push({t:'narr',id:uid(),text:p.text.slice(0,1000),look:'body',...(last&&sc.goal?{goal:sc.goal.slice(0,4000)}:{})})});return out};
-const sceneLog=(sc,items,roles)=>({t:'scene',id:uid(),node:sc.id,...(sc.icon?{icon:sc.icon}:{}),name:sc.name.slice(0,40),goal:sc.goal.slice(0,4000),...(sc.kind==='choice'&&sc.secret?{sx:sc.secret.reveal}:{}),...(sc.kind==='choice'&&!sc.secret?{opts:sc.opts.filter(o=>!o.need||YullEditor.itemHas(items,o.need,'any',roles,1)).map(o=>o.label.slice(0,60))}:{}),...(sc.kind==='mission'?{mission:(sc.body||'').slice(0,2000)}:{}),...(sc.kind==='lock'?{lock:{m:sc.lock.mode,f:sc.lock.failAt,...(sc.lock.clue1?{c1:sc.lock.clue1.slice(0,1000)}:{}),...(sc.lock.clue2?{c2:sc.lock.clue2.slice(0,1000)}:{})}}:{}),...(sc.kind==='scene'&&sc.look&&sc.look!=='card'?{look:sc.look,...(sc.story?{story:sc.story.slice(0,6000)}:{})}:{})});
+const sceneLog=(sc,items,roles)=>({t:'scene',id:uid(),node:sc.id,...(sc.icon?{icon:sc.icon}:{}),name:sc.name.slice(0,40),goal:sc.goal.slice(0,4000),...(sc.kind==='choice'&&sc.secret?{sx:sc.secret.reveal}:{}),...(sc.kind==='choice'&&!sc.secret?{opts:sc.opts.map(o=>o.label.slice(0,60))}:{}),...(sc.kind==='mission'?{mission:(sc.body||'').slice(0,2000)}:{}),...(sc.kind==='lock'?{lock:{m:sc.lock.mode,f:sc.lock.failAt,...(sc.lock.clue1?{c1:sc.lock.clue1.slice(0,1000)}:{}),...(sc.lock.clue2?{c2:sc.lock.clue2.slice(0,1000)}:{})}}:{}),...(sc.kind==='scene'&&sc.look&&sc.look!=='card'?{look:sc.look,...(sc.story?{story:sc.story.slice(0,6000)}:{})}:{})});
 /* 포지션(공수): 글의 [공]·[수]를 그 순간의 자리([#A]/[#B])로 바꿔 기록에 박음 → 나중에 뒤집혀도 지난 기록은 그대로
    리버시블이면 이번 이동에서 [공]·[수]가 나올 때 동전으로 정하고 한 줄 남김 · 뒤집기 노드는 지나는 순간 자리를 바꿈 */
 const POS_RE=/\[\s*(공|수)(\s*이름)?\s*\]/g,POS_HAS=/\[\s*(공|수)(\s*이름)?\s*\]/;
@@ -618,7 +621,7 @@ async function soloRoll(){
     if(ok&&!reduce()){anim.set(id,{start:Date.now(),dur:ROLL_MS});setTimeout(()=>{renderStage()},ROLL_MS+60)}}finally{readyBusy=false;renderStage()}
 }
 async function soloPick(i){
-  const s=curS();if(!s||!s.sp||s.ended||!speaker||readyBusy)return;readyBusy=true;
+  const s=curS();if(!s||!s.sp||s.ended||!speaker||readyBusy)return;{const sub=s.sp[speaker],sc=sub&&scen(s.src).scenes.find(x=>x.id===sub.s),o=sc&&sc.opts&&sc.opts[i];if(o&&!optOkS(o,s))return}readyBusy=true;
   try{await act(rd=>{const st=rd.state,sub=st.sp&&st.sp[speaker],ps=scen(rd.src);if(!sub)return null;const sc=ps.scenes.find(x=>x.id===sub.s),n=ps.nodes[sub.s];if(!sc||sc.kind!=='choice'||!n||!n.opts||!n.opts[i])return null;
     return soloMove(rd,n.opts[i].next,[],[{t:'pick',id:uid(),label:(n.opts[i].label||'').slice(0,60)}])})}finally{readyBusy=false;renderStage()}
 }
@@ -751,7 +754,7 @@ async function flipCoin(){
 }
 /* 선택지: 같은 걸 고르면 진행, 갈리면 둘 다 주사위 */
 async function pickOpt(i){
-  const s=curS();if(!s||s.ended||!speaker||readyBusy)return;readyBusy=true;
+  const s=curS();if(!s||s.ended||!speaker||readyBusy)return;{const sc=sceneOf(s),o=sc&&sc.opts&&sc.opts[i];if(o&&!optOkS(o,s))return}readyBusy=true;
   await act(rd=>{
     const st=rd.state,g=rd.graph[st.scene],me=speaker,you=other(me);
     if(st.ended||st.scene!==s.scene||!g||g.k!=='q')return null;
@@ -1184,7 +1187,7 @@ function soloCard(s){
   if(sc.kind==='check'){const body=sc.check.bands?tH('k_band_solo',{구간:bandTxt(sc)}):tH('k_chk_solo',{목표:`<b class="k-n">${sc.check.target}</b>`});
     if(!sub.c)return kChk(chkParts(s,sc,true),`<button class="k-hot" data-solo-roll${busy}>${tH('k_roll')}</button>`);
     return rolling?'':kc(KI.ok,tH('k_next_lab'),tH('sp_mine'),`<button class="k-hot" data-solo-next${busy}>${tH('sp_next')}</button>`)}
-  if(sc.kind==='choice')return`<div class="card k-act bare k-choice"><p class="k-cn">${tH('sp_choice')}</p>`+`<div class="choice"><div class="opts">${(sc.opts||[]).map((o,i)=>o.need&&!YullEditor.itemHas(s.items,o.need,'any',s.roles,1)?'':`<button class="opt" data-solo-opt="${i}"${busy}><span class="ol">${NT(o.label)}</span></button>`).join('')}</div></div></div>`;
+  if(sc.kind==='choice')return`<div class="card k-act bare k-choice"><p class="k-cn">${tH('sp_choice')}</p>`+`<div class="choice"><div class="opts">${(sc.opts||[]).map((o,i)=>{const ok=optOkS(o,s);return`<button class="opt${ok?'':' nope'}" data-solo-opt="${i}"${ok?busy:` disabled aria-disabled="true" title="${tH('opt_nope')}"`}><span class="ol">${NT(o.label)}</span></button>`}).join('')}</div></div></div>`;
   if(sc.kind==='lock')return lockStage({...s,scene:sc.id,tries:sub.k||0},sc);
   return'';
 }
@@ -1261,7 +1264,7 @@ function choiceHTML(s,sc){
   if(sc.secret)return secretHTML(s,sc);
   const me=speaker,you=other(me),pk=s.pick,du=s.duel,split=pk.A!=null&&pk.B!=null&&pk.A!==pk.B,lock=du.A!=null||du.B!=null;
   const who=w=>{const p=slotP(w);return av(p&&p.id,w,'',' sm')};
-  const opts=(sc.opts||[]).map((o,i)=>o.need&&!YullEditor.itemHas(s.items,o.need,'any',s.roles,1)?'':`<button class="opt${pk[me]===i?' on':''}" data-opt="${i}" aria-pressed="${pk[me]===i}"${lock?' disabled':''}><span class="ol">${NT(o.label)}</span><span class="ow">${pk.A===i?who('A'):''}${pk.B===i?who('B'):''}</span></button>`).join('');
+  const opts=(sc.opts||[]).map((o,i)=>{const ok=optOkS(o,s);return`<button class="opt${pk[me]===i?' on':''}${ok?'':' nope'}" data-opt="${i}" aria-pressed="${pk[me]===i}"${lock||!ok?' disabled':''}${ok?'':` aria-disabled="true" title="${tH('opt_nope')}"`}><span class="ol">${NT(o.label)}</span><span class="ow">${pk.A===i?who('A'):''}${pk.B===i?who('B'):''}</span></button>`}).join('');
   let duel='';
   if(split){
     if(du[me]==null)duel=`<button id="duelBtn" class="hot cut">${tH('duel_btn',{이름:esc(slotNick(me))})}</button>`;

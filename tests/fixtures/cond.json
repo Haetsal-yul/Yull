@@ -1,0 +1,11 @@
+{"v":1,"title":"선택지 조건 점검","vars":[{"id":"vt","name":"신뢰","kind":"num","init":0}],
+ "nodes":{
+  "st":{"t":"start","x":0,"y":0,"next":"s1"},
+  "s1":{"t":"setv","x":200,"y":0,"ops":[{"v":"vt","op":"set","n":2}],"next":"c1"},
+  "c1":{"t":"clue","x":400,"y":0,"name":"열쇠","text":"작은 열쇠.","next":"Q"},
+  "Q":{"t":"choice","x":600,"y":0,"name":"갈림길","goal":"조건이 맞는 것만 고를 수 있다",
+    "opts":[{"label":"신뢰 2 이상","next":"E","when":[{"k":"var","v":"vt","op":"ge","a":2,"b":0}]},
+            {"label":"신뢰 5 이상","next":"E","when":[{"k":"var","v":"vt","op":"ge","a":5,"b":0}]},
+            {"label":"열쇠가 있으면","next":"E","when":[{"k":"clue","c":"열쇠","has":true}]},
+            {"label":"열쇠가 없으면","next":"E","when":[{"k":"clue","c":"열쇠","has":false}]}]},
+  "E":{"t":"end","x":800,"y":0,"name":"끝","kind":"normal","body":"끝."}}}

@@ -53,8 +53,8 @@ const TEXT={
   ooc_empty:'잡담 없음', ooc_new:'새 잡담 있음',
 
   /* 도움말 · 임시 내용, 나중에 교체 */
-  help_btn:'도움말', help_title:'입력 도움말', help_close:'닫기',
-  help_body:'대사: 그대로 입력\n지문: **…** 또는 (…)로 감싸기 · 대사와 다른 줄, 다른 글꼴로 표시\n괄호를 글자 그대로 쓸 때: \\( \\)\n보내기: 보내기 버튼 또는 Ctrl+Enter\n주사위: 주사위 굴리기 버튼 · d20 한 개',
+  help_btn:'도움말', help_title:'도움말', help_close:'닫기',
+  help_body:'대사: 그대로 입력\n지문: **…** 또는 (…)로 감싸기 · 대사와 다른 줄, 다른 글꼴로 표시\n괄호를 글자 그대로 쓸 때: \\( \\)\n보내기: 위쪽 화살표 버튼 또는 Ctrl+Enter\n주사위: 주사위 버튼 · d20 한 개 · 잡담: 말풍선 버튼\n\n잠긴 문: 둘 중 한 사람만 맞혀도 둘 다 함께 넘어감 · 카드 오른쪽 아래 숫자는 틀린 횟수 / 전체 기회\n선택지: 흐리게 보이고 자물쇠가 붙은 선택지는 아직 조건이 맞지 않아 고를 수 없음',
   ooc_too_fast:'전송 간격이 너무 짧음',
   ooc_repeat:'같은 말 3회 연속 전송 불가',
 
@@ -205,7 +205,7 @@ const TEXT={
   ed_pal_stop:'머무는 노드', ed_pal_pass:'지나가는 노드', ed_pal_etc:'그 밖',
   ed_t_choice:'선택지', ed_t_clue:'단서 얻기', ed_t_clueIf:'단서 갈림', ed_t_random:'무작위 갈림',
   ed_opt_n:'선택 {번호}', ed_opt_add:'+ 선택 추가', ed_f_opts:'선택 (2~4개) · 두 사람이 같은 걸 골라야 진행',
-  ed_f_ask:'상황 · 질문', ed_choice_tip:'두 사람이 서로 다른 걸 고르면 둘 다 주사위를 굴려 높은 쪽 선택으로 진행 · 같은 숫자면 다시 굴림',
+  ed_f_ask:'상황 · 질문', ed_choice_tip:'두 사람이 서로 다른 걸 고르면 둘 다 주사위를 굴려 높은 쪽 선택으로 진행 · 같은 숫자면 다시 굴림\n선택지마다 [+ 조건]으로 변수 · 단서 · 판정 결과 · 아이템 조건을 3개까지 걸 수 있음 · 조건이 안 맞는 선택지는 흐리게 보이고 누를 수 없음 (아이템은 둘 중 누구든 가지고 있으면 됨)',
   ed_f_clue:'단서 이름', ed_f_cluetext:'얻을 때 기록에 남는 문구 (비워도 됨)', ed_clue_tip:'지나가면서 단서를 방에 기록 · 플레이어에겐 기록 카드로 보임 · 같은 단서는 한 번만',
   ed_clue_body:'얻을 때 문구 없음', ed_clue_head:'단서 · {단서}',
   ed_f_clueif:'확인할 단서', ed_clueif_pick:'단서 고르기', ed_clue_named:'단서 "{단서}"', ed_clue_chk:'"{장면}" 판정 {결과}', ed_clue_gone:'지금은 없는 단서',
@@ -223,7 +223,7 @@ const TEXT={
   duel_btn:'주사위로 정하기 · {이름}', duel_wait:'내 숫자 {숫자} · 상대 기다리는 중', duel_peer:'{이름} {숫자}',
   duel_title:'주사위로 정하기', duel_result:'{이름} 쪽 선택 · {선택}', duel_tie:'같은 숫자 · 다시 굴리기', duel_ok:'확인',
   log_pick:'선택 · {선택}', log_duel:'주사위로 정하기 · {A} {a} · {B} {b}', log_duel_tie:'주사위로 정하기 · {A} {a} · {B} {b} · 같은 숫자라 다시',
-  clue_label:'단서', choice_label:'선택지',
+  clue_label:'단서', opt_nope:'아직 고를 수 없는 선택지', choice_label:'선택지',
   /* ===== 4-3 · 역할 · 비밀 쪽지 ===== */
   ed_t_secret:'비밀 쪽지', ed_role_n:'역할 {번호}',
   ed_roles:'역할 분담', ed_roles_on:'역할 분담 사용',
@@ -313,8 +313,8 @@ const TEXT={
   ed_react:'아이템 반응', ed_react_text:'반응 글', ed_react_eat:'이때 쓰면 하나 줄어듦', ed_react_next:'이어지는 노드', ed_react_add:'+ 반응 추가', ed_rx_row:'{아이템} 쓰면',
   ed_react_tip:'이 장면에서 그 아이템을 쓰면 반응 글이 뜸 · 이어지는 노드를 연결하면 둘 다 바로 그쪽으로 넘어가고, 비우면 글만 뜨고 장면은 그대로',
   ed_e_item_name:'아이템 {번호}의 이름이 비어 있어요', ed_e_item_same:'아이템 이름이 겹쳐요: {이름}', ed_e_item_role:'{이름}: 역할 분담이 꺼져 있어서 역할 소지품을 쓸 수 없어요', ed_e_item_pick:'아이템을 고르지 않았거나 지워진 아이템이에요',
-  ed_w_react_dup:'같은 아이템 반응이 두 개예요 ({이름}) · 위의 것만 쓰여요', ed_w_need_all:'{장면}: 모든 선택지에 아이템 조건이 있으면 고를 게 없을 수 있어요',
-  ed_opt_need:'필요한 아이템', ed_opt_need_none:'없음 (늘 보임)',
+  ed_w_react_dup:'같은 아이템 반응이 두 개예요 ({이름}) · 위의 것만 쓰여요', ed_w_need_all:'{장면}: 모든 선택지에 조건이 있으면 고를 게 없을 수 있어요', ed_e_cond:'{장면}: 선택지 조건에 비어 있거나 지워진 항목이 있어요', ed_cond_lab:'조건 · 모두 맞아야 고를 수 있음', ed_cond_add:'+ 조건', ed_cond_kind:'조건 종류', ed_cond_k_var:'변수', ed_cond_k_clue:'단서 · 판정 결과', ed_cond_k_item:'아이템', ed_cond_clue:'단서', ed_cond_has:'있을 때 · 없을 때', ed_cond_clue_yes:'얻었으면', ed_cond_clue_no:'아직 없으면', ed_cond_item:'아이템', ed_cond_item_yes:'가지고 있으면', ed_cond_item_no:'없으면', ed_cond_gone:'지워진 항목',
+   
   ed_lock_mode_item:'아이템으로 열기', ed_f_lock_lit:'여는 아이템', ed_f_lock_ltext:'열릴 때 글', ed_lock_item_tip:'이 장면에서 그 아이템을 소지품에서 쓰면 열리고 [열리면]으로 넘어감 · 다른 아이템은 평소처럼 아무 일도 일어나지 않음', ed_e_lock_item:'{장면}: 여는 아이템을 고르세요',
   lock_item_hint:'맞는 아이템을 소지품에서 쓰면 열려요', bag_open:'소지품 열기',
   ed_t_split:'갈라지기', ed_t_join:'합류', ed_t_sx:'몰래 고르기',

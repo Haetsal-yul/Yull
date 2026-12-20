@@ -27,7 +27,9 @@
    - ifit:   it, where('any'|'C'|0|1), n(이 개수 이상), yes, no
    멈춤 노드(장면·판정·선택·잠긴 문·미션): react:[{it, text, eat(쓰면 하나 줄어듦), next(비우면 글만)}] (최대 6 · 출구 rx0…)
    선택지 secret: true → so:[[역할1 선택지 2~3], [역할2 선택지 2~3]], mx:{'ij': 다음}(조합마다 출구 mx00…), reveal('now' 둘 다 고르면 공개 | 'end' 끝까지 숨김)
-   선택지 opts[i].need: 아이템 id (둘 중 누구든 가지고 있을 때만 보임) / 잠긴 문 mode 'item': lit(여는 아이템), leat
+   선택지 opts[i].need: 아이템 id (둘 중 누구든 가지고 있을 때만 고를 수 있음 · 예전 형식)
+   선택지 opts[i].when: 조건 목록 · 모두 맞아야 고를 수 있음 (안 맞으면 흐리게 보이고 못 누름) · 3개까지
+     {k:'var', v, op('ge'|'le'|'eq'|'rng'|'on'|'off'), a, b} · {k:'clue', c(단서 이름 또는 판정 결과 키), has} · {k:'item', it, has} / 잠긴 문 mode 'item': lit(여는 아이템), leat
    시나리오 설정: items:[{id, name, icon, desc, use(기본 사용 문구), start('none'|'C'|0|1), n, give}] (최대 30) · itemMiss(맞지 않는 곳 문구)
    시나리오 설정: vars:[{id, name, kind('num'|'flag'), init}] (최대 20 · 글에 {이름}을 쓰면 그 순간의 값)
               roles:[역할 1 이름, 역할 2 이름] (없으면 역할 분담 없음)
@@ -157,6 +159,19 @@
   function fillVars(s, defs, vals) {
     if (typeof s !== 'string' || !defs || !defs.length || s.indexOf('{') < 0) return s;
     return s.replace(VAR_TOK, (m, nm) => { const d = defs.find(x => x.name === nm.trim()); if (!d) return m; const v = vals ? vals[d.id] : d.init; return d.kind === 'flag' ? (v ? VAR_ON : VAR_OFF) : String(v); });
+  }
+  /* 선택지 조건: 예전 need(아이템 있음)와 when 목록을 합쳐 봄 · 모두 맞아야 true */
+  const COND_MAX = 3;
+  function condsOf(o) { return [...(o && o.need ? [{ k: 'item', it: o.need, has: true }] : []), ...(o && Array.isArray(o.when) ? o.when : [])]; }
+  function optOk(o, ctx) {
+    ctx = ctx || {};
+    return condsOf(o).every(c => {
+      if (!c) return true;
+      if (c.k === 'item') { const h = itemHas(ctx.items, c.it, 'any', ctx.roles, 1); return c.has === false ? !h : h; }
+      if (c.k === 'clue') { const h = (ctx.clues || []).includes(c.c); return c.has === false ? !h : h; }
+      if (c.k === 'var') { const defs = ctx.vdefs || [], d = defs.find(x => x.id === c.v); if (!d) return true; return varTest(c, d, varVals(defs, ctx.vars)[d.id]); }
+      return true;
+    });
   }
   function varTest(c, d, v) {
     if (!c || !d) return false;
@@ -570,8 +585,12 @@
         if (o.some(x => !(x.label || '').trim())) add(id, t('ed_e_optlabel', { 장면: nm(n) }), true);
         if (o.some((x, i) => !linked(n, 'opt' + i))) add(id, t('ed_w_open', { 장면: nm(n) }), false);
         if (o.some(x => x && x.need && !iOf(x.need))) add(id, t('ed_e_item_pick'), true);
-        if (o.length && o.every(x => x && x.need)) add(id, t('ed_w_need_all', { 장면: nm(n) }), false);
-        scenes.push({ id, kind: 'choice', react: reactsOf(id, n), name, goal: n.goal || '', next: '', check: null, ok: null, no: null, opts: o.map((x, i) => ({ label: (x.label || '').trim(), next: linked(n, 'opt' + i), ...(x && x.need && iOf(x.need) ? { need: x.need } : {}) })) });
+        const cl = clueOptions(N, t).map(c => c.key);
+        const condBad = c => !c || (c.k === 'item' ? !iOf(c.it) : c.k === 'var' ? (!vOf(c.v) || !(vOf(c.v).kind === 'flag' ? FLAG_IF : NUM_IF).includes(c.op)) : c.k === 'clue' ? !cl.includes(c.c) : true);
+        if (o.some(x => x && Array.isArray(x.when) && x.when.some(condBad))) add(id, t('ed_e_cond', { 장면: nm(n) }), true);
+        if (o.length && o.every(x => condsOf(x).length)) add(id, t('ed_w_need_all', { 장면: nm(n) }), false);
+        const whenOf = x => (x && Array.isArray(x.when) ? x.when : []).filter(c => !condBad(c)).slice(0, COND_MAX).map(c => c.k === 'var' ? { k: 'var', v: c.v, op: c.op, a: clampV(c.a), b: clampV(c.b) } : c.k === 'clue' ? { k: 'clue', c: c.c, has: c.has !== false } : { k: 'item', it: c.it, has: c.has !== false });
+        scenes.push({ id, kind: 'choice', react: reactsOf(id, n), name, goal: n.goal || '', next: '', check: null, ok: null, no: null, opts: o.map((x, i) => ({ label: (x.label || '').trim(), next: linked(n, 'opt' + i), ...(x && x.need && iOf(x.need) ? { need: x.need } : {}), ...(whenOf(x).length ? { when: whenOf(x) } : {}) })) });
       } else {
         if (!linked(n, 'next')) add(id, t('ed_w_open', { 장면: nm(n) }), false);
         const sp0 = n.t === 'scene' && okLook(n.look) !== 'card' ? storyParts(n.story, n) : [];
@@ -733,6 +752,12 @@
 .ed-ins .num{width:64px;text-align:center;font-weight:700}
 .ed-ins select{width:100%;min-height:36px;font-size:13px}
 .ed-ins .optrow{display:flex;gap:6px;align-items:center}
+.ed-ins .ed-conds{display:flex;flex-direction:column;gap:4px;margin:0 0 2px 12px;padding-left:8px;border-left:2px solid var(--line)}
+.ed-ins .ed-cond-lab{font-size:11px}
+.ed-ins .ed-cond-add{align-self:flex-start;min-height:26px;padding:0 10px;font-size:12px}
+.ed-ins .ed-cond{flex-wrap:wrap;row-gap:4px}
+.ed-ins .ed-cond select{font-size:12.5px;flex:1 1 96px!important;min-width:84px!important;width:auto}
+.ed-ins .ed-cond .num{flex:0 0 58px;width:58px}
 .ed-ins .pgbox{display:grid;gap:8px;padding:10px;border:1px solid var(--line);border-radius:10px}
 .ed-ins .pgbox .acts button{min-height:26px;width:28px;padding:0}
 .ed-ins .optrow input{flex:1;font-size:14px}
@@ -1059,9 +1084,27 @@ ${richField(tH('ed_band_text'), `data-bd="${i}" data-bk="text"`, b.text, 2)}${li
         h += `<p class="mute" style="margin:0">${tH('ed_sx_tip')}</p>`;
       }
       if (n.t === 'choice' && !isSecret(n)) {
-        h += `<div class="ed-lab">${tH('ed_f_opts')}</div>` + (n.opts || []).map((o, i) => `<div class="optrow"><input data-opt="${i}" maxlength="60" value="${esc(o.label || '')}" placeholder="${tH('ed_opt_n', { 번호: i + 1 })}">${(n.opts || []).length > 2 ? `<button data-optdel="${i}" aria-label="${tH('del')}">×</button>` : ''}</div>${iList().length || o.need ? `<label class="line" style="gap:6px"><span class="mute" style="white-space:nowrap">${tH('ed_opt_need')}</span>${isel(`data-optneed="${i}" aria-label="${tH('ed_opt_need')}"`, o.need || '', 'ed_opt_need_none')}</label>` : ''}${linkLine('', id, 'opt' + i)}`).join('');
+        /* 선택지 조건 (모두 맞아야 고를 수 있음 · 안 맞으면 흐리게 보이고 못 누름) */
+        const cOpts = clueOptions(N(), t), vl2 = vList();
+        const sel2 = (attrs, list, cur, none) => `<select ${attrs}>${none ? `<option value="">${tH(none)}</option>` : ''}${list.map(([v, l]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`).join('')}${cur && !list.some(x => x[0] === cur) ? `<option value="${esc(cur)}" selected>${tH('ed_cond_gone')}</option>` : ''}</select>`;
+        const condRow = (i, j, c) => {
+          const at = k => `data-oc="${i}" data-cj="${j}" data-ck="${k}"`;
+          let body = '';
+          if (c.k === 'var') { const d = vDef(c.v), fl = d && d.kind === 'flag';
+            body = sel2(at('v') + ` aria-label="${tH('ed_var_name')}"`, vl2.map(v => [v.id, v.name || '?']), c.v || '', 'ed_var_pick')
+              + (d ? `<select ${at('op')} aria-label="${tH('ed_var_how')}">${(fl ? FLAG_IF : NUM_IF).map(k => `<option value="${k}"${k === c.op ? ' selected' : ''}>${tH('ed_vift_' + k)}</option>`).join('')}</select>` : '')
+              + (d && !fl ? `<input class="num" type="number" min="-99" max="99" ${at('a')} value="${clampV(c.a)}" aria-label="${tH('ed_var_val')}">${c.op === 'rng' ? `<span class="mute">~</span><input class="num" type="number" min="-99" max="99" ${at('b')} value="${clampV(c.b)}" aria-label="${tH('ed_var_val')}">` : ''}` : ''); }
+          else if (c.k === 'clue') body = sel2(at('c') + ` aria-label="${tH('ed_cond_clue')}"`, cOpts.map(x => [x.key, x.label]), c.c || '', 'ed_clueif_pick')
+              + `<select ${at('has')} aria-label="${tH('ed_cond_has')}"><option value="1"${c.has !== false ? ' selected' : ''}>${tH('ed_cond_clue_yes')}</option><option value="0"${c.has === false ? ' selected' : ''}>${tH('ed_cond_clue_no')}</option></select>`;
+          else body = isel(at('it') + ` aria-label="${tH('ed_cond_item')}"`, c.it || '', 'ed_item_pick')
+              + `<select ${at('has')} aria-label="${tH('ed_cond_has')}"><option value="1"${c.has !== false ? ' selected' : ''}>${tH('ed_cond_item_yes')}</option><option value="0"${c.has === false ? ' selected' : ''}>${tH('ed_cond_item_no')}</option></select>`;
+          return `<div class="optrow vro ed-cond"><select ${at('k')} aria-label="${tH('ed_cond_kind')}">${['var', 'clue', 'item'].map(k => `<option value="${k}"${k === c.k ? ' selected' : ''}>${tH('ed_cond_k_' + k)}</option>`).join('')}</select>${body}<button data-cdel="${i}:${j}" aria-label="${tH('del')}">×</button></div>`;
+        };
+        const condHTML = (o, i) => { const cs = condsOf(o);
+          return `<div class="ed-conds">${cs.length ? `<span class="mute ed-cond-lab">${tH('ed_cond_lab')}</span>` : ''}${cs.map((c, j) => condRow(i, j, c)).join('')}${cs.length < COND_MAX ? `<button class="ed-cond-add" data-cadd="${i}">${tH('ed_cond_add')}</button>` : ''}</div>`; };
+        h += `<div class="ed-lab">${tH('ed_f_opts')}</div>` + (n.opts || []).map((o, i) => `<div class="optrow"><input data-opt="${i}" maxlength="60" value="${esc(o.label || '')}" placeholder="${tH('ed_opt_n', { 번호: i + 1 })}">${(n.opts || []).length > 2 ? `<button data-optdel="${i}" aria-label="${tH('del')}">×</button>` : ''}</div>${condHTML(o, i)}${linkLine('', id, 'opt' + i)}`).join('');
         if ((n.opts || []).length < 4) h += `<div><button data-optadd>${tH('ed_opt_add')}</button></div>`;
-        h += `<p class="mute" style="margin:0">${tH('ed_choice_tip')}</p>`;
+        h += `<p class="mute" style="margin:0;white-space:pre-line">${tH('ed_choice_tip')}</p>`;
       }
       if (n.t === 'clue') h += `<label>${tH('ed_f_clue')}<input class="big" data-f="name" maxlength="30" value="${esc(n.name || '')}"></label>${richField(tH('ed_f_cluetext'), 'data-f="text"', n.text, 3)}${linkLine(t('ed_l_next'), id, 'next')}<p class="mute" style="margin:0">${tH('ed_clue_tip')}</p>`;
       if (n.t === 'clueIf') {
@@ -1502,7 +1545,20 @@ ${Array.isArray(n.parts) ? `<div class="optrow">${[0, 1].map(i => `<input data-p
         clearTimeout(draftT); draftT = setTimeout(() => changed(false), 400); return;
       }
       if (e.target.matches('[data-itmmiss]')) { if (!fieldSnapped) { snap(); fieldSnapped = true; } data.itemMiss = e.target.value.slice(0, 120); clearTimeout(draftT); draftT = setTimeout(() => changed(false), 400); return; }
-      if (e.target.dataset.optneed != null && sel && sel.type === 'node') { snap(); const o = (N()[sel.id].opts || [])[+e.target.dataset.optneed]; if (o) { if (e.target.value) o.need = e.target.value; else delete o.need; } changed(true); return; }
+      if (e.target.dataset.oc != null && e.target.dataset.ck && sel && sel.type === 'node') {
+        const o = (N()[sel.id].opts || [])[+e.target.dataset.oc]; if (!o) return;
+        const k = e.target.dataset.ck, j = +e.target.dataset.cj, struct = k !== 'a' && k !== 'b';
+        if (struct) snap(); else if (!fieldSnapped) { snap(); fieldSnapped = true; }
+        const cs = condsOf(o).map(c => ({ ...c })); const c = cs[j]; if (!c) return;
+        if (k === 'k') { const nk = e.target.value; cs[j] = nk === 'var' ? { k: 'var', v: '', op: 'ge', a: 0, b: 0 } : nk === 'clue' ? { k: 'clue', c: '', has: true } : { k: 'item', it: '', has: true }; }
+        else if (k === 'v') { c.v = e.target.value; const d = vDef(c.v); c.op = d && d.kind === 'flag' ? (FLAG_IF.includes(c.op) ? c.op : 'on') : (NUM_IF.includes(c.op) ? c.op : 'ge'); }
+        else if (k === 'has') c.has = e.target.value === '1';
+        else if (k === 'a' || k === 'b') c[k] = clampV(e.target.value);
+        else c[k] = e.target.value;
+        delete o.need; o.when = cs;
+        if (struct) { changed(true); renderIns(); return; }
+        clearTimeout(draftT); draftT = setTimeout(() => changed(false), 400); return;
+      }
       if (e.target.matches('[data-lock-leat]') && sel && sel.type === 'node') { snap(); N()[sel.id].leat = e.target.checked; changed(true); return; }
       if (e.target.dataset.io != null && e.target.dataset.ik && sel && sel.type === 'node') {
         const n = N()[sel.id], o = (n.ops || [])[+e.target.dataset.io], k = e.target.dataset.ik; if (!o) return;
@@ -1635,6 +1691,8 @@ ${Array.isArray(n.parts) ? `<div class="optrow">${[0, 1].map(i => `<input data-p
         const n = N()[sel.id];
         if (e.target.closest('[data-optadd]') && n.opts.length < 4) { snap(); n.opts.push({ label: t('ed_opt_n', { 번호: n.opts.length + 1 }), next: '' }); changed(true); renderIns(); }
         const od = e.target.closest('[data-optdel]'); if (od && n.opts.length > 2) { snap(); n.opts.splice(+od.dataset.optdel, 1); changed(true); renderIns(); }
+        const ca = e.target.closest('[data-cadd]'); if (ca) { const o = n.opts[+ca.dataset.cadd]; if (o && condsOf(o).length < COND_MAX) { snap(); o.when = [...condsOf(o), vList().length ? { k: 'var', v: '', op: 'ge', a: 0, b: 0 } : { k: 'clue', c: '', has: true }]; delete o.need; changed(true); renderIns(); } }
+        const cd = e.target.closest('[data-cdel]'); if (cd) { const [oi, cj] = cd.dataset.cdel.split(':').map(Number), o = n.opts[oi]; if (o) { snap(); const cs = condsOf(o); cs.splice(cj, 1); delete o.need; if (cs.length) o.when = cs; else delete o.when; changed(true); renderIns(); } }
         const pgFix = () => { if (!Array.isArray(n.pages) || !n.pages.length) { n.pages = sysPages(n).map(x => ({ ...x })); delete n.title; delete n.body; } };
         if (e.target.closest('[data-pgadd]')) { snap(); pgFix(); if (n.pages.length < 10) n.pages.push({ title: '', body: '' }); changed(true); renderIns(); }
         const pd = e.target.closest('[data-pgdel]'); if (pd) { snap(); pgFix(); if (n.pages.length > 1) n.pages.splice(+pd.dataset.pgdel, 1); changed(true); renderIns(); }
@@ -1774,5 +1832,5 @@ ${Array.isArray(n.parts) ? `<div class="optrow">${[0, 1].map(i => `<input data-p
     return { load, refresh, isDirty: dirty, currentId: () => doc.id, fit, focus: () => root.focus({ preventScroll: true }) };
   }
 
-  window.YullEditor = { storyParts, splitPaths, itemStart, itemHas, slotOfRole, richLine, PROP_KINDS, bandKey, varDefs, varVals, fillVars, compile, fromText, blank, readSrc, create, layout, graph, walk, reach, chkKey, clueLabel, sysPages, rich, plain, fill, setNames, icon, lockOk, lockKey, leadNotices, RICH_CSS };
+  window.YullEditor = { optOk, condsOf, storyParts, splitPaths, itemStart, itemHas, slotOfRole, richLine, PROP_KINDS, bandKey, varDefs, varVals, fillVars, compile, fromText, blank, readSrc, create, layout, graph, walk, reach, chkKey, clueLabel, sysPages, rich, plain, fill, setNames, icon, lockOk, lockKey, leadNotices, RICH_CSS };
 })();
