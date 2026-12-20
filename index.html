@@ -1552,7 +1552,12 @@ function av(pid,name,color,cls){
 /* 두 사람을 나란히 보여줄 때 순서: 공수가 정해졌으면 공 → 수 (리버시블 · 포지션 없음이면 A → B) */
 const ORDP=p=>p&&!p.r&&p.g==='B'?['B','A']:['A','B'];
 const ORD=s=>ORDP((s&&s.pos)||(ROOM&&ROOM.state&&ROOM.state.pos)||null);
-let JPOS=null;   /* 판정 카드 좌우: 지금 그리는 기록의 포지션 */
+let JPOS=null;   /* 판정 카드 좌우: 지금 그리는 카드가 굴려진 때의 포지션 */
+/* 기록의 포지션 줄(posc)을 따라가며 판정마다 '굴린 때의 공수'를 기억 → 나중에 공수가 바뀌어도 옛 카드 좌우는 그대로
+   마지막 포지션 줄 뒤의 판정은 지금 상태(cur)를 따름 (시험 방의 공수 바꾸기 포함) */
+const posTrack=(log,cur)=>{const m=new Map();let p=null,last=-1;log.forEach((e,i)=>{if(e.t==='posc')last=i});
+  log.forEach((e,i)=>{if(e.t==='posc'){if(e.why==='revset')p={g:e.g,r:true};else if(e.why==='set'||e.why==='flip')p={g:e.g,r:!!(p&&p.r)}}
+    if(e.t==='dice'||e.t==='sdice')m.set(e.id,i>last?(cur||p):p)});return m};
 const jLeft=()=>JPOS&&!JPOS.r&&JPOS.g?JPOS.g:'A';
 const jDie=(v,roll,side)=>`<div class="die${roll?' rolling':''}" data-side="${side}"><span class="shd"></span><div class="body">${DIE}<span class="num" data-v="${esc(String(v))}">${roll?'':esc(String(v))}</span></div></div>`;
 const jSlot=(v,roll,side,nm)=>`<div class="jd ${side}">${jDie(v,roll,side)}<span class="jn">${esc(nm||'')}</span></div>`;
@@ -2674,8 +2679,8 @@ function renderFeed(){
   const L0=tapCut(visible(s.log,s.myRole,speaker)),merged=new Set(),pair=new Map();let lastWait=null;
   L0.forEach(e=>{if(e.t!=='dice')return;if(e.wait){lastWait=e;return}
     if(e.target!=null&&e.best!=null&&!e.one&&lastWait&&lastWait.who!==e.who){merged.add(lastWait.id);pair.set(e.id,lastWait)}lastWait=null});
-  JPOS=s.pos||null;
-  f.innerHTML=L0.filter(e=>!merged.has(e.id)).map(e=>{const x=entry(pair.has(e.id)?{...e,_pair:pair.get(e.id)}:e,true);return x&&e.id?x.replace(/^\s*<(\w+)/,`<$1 data-e="${esc(e.id)}"`):x}).join('');
+  const PT=posTrack(s.log||[],s.pos||null);
+  f.innerHTML=L0.filter(e=>!merged.has(e.id)).map(e=>{JPOS=PT.has(e.id)?PT.get(e.id):(s.pos||null);const x=entry(pair.has(e.id)?{...e,_pair:pair.get(e.id)}:e,true);return x&&e.id?x.replace(/^\s*<(\w+)/,`<$1 data-e="${esc(e.id)}"`):x}).join('');
   /* 새로 도착한 기록(가려졌다 열린 것 포함)은 부드럽게 떠오름 · 다시 그려도 이어서 */
   const now=Date.now();let fresh=false;
   f.querySelectorAll('[data-e]').forEach(el=>{const id=el.dataset.e;if(ENTHID.has(id)){ENTHID.delete(id);if(!reduce())ENTT.set(id,now)}
@@ -2835,7 +2840,7 @@ let EXPV=null;
 const expRoles=s=>{try{return scen(s.src||(ROOM&&ROOM.src)||'').roles}catch(e){return null}};
 function htmlDoc(s,ooc){
   const css=[...document.querySelectorAll('style')].map(x=>x.textContent).join('\n');
-  EXPV={ended:!!s.ended,role:s.myRole,roles:expRoles(s)};JPOS=s.pos||(s.state&&s.state.pos)||null;let body;try{body=withNames(s.players,()=>s.log.map(e=>entry(e,false)).join(''))}finally{EXPV=null}
+  EXPV={ended:!!s.ended,role:s.myRole,roles:expRoles(s)};const PT=posTrack(s.log||[],s.pos||(s.state&&s.state.pos)||null);let body;try{body=withNames(s.players,()=>s.log.map(e=>{JPOS=PT.get(e.id)||null;return entry(e,false)}).join(''))}finally{EXPV=null}
   const o=ooc&&s.ooc.length?`<h2 style="font:700 22px 'Gowun Batang',serif;margin:40px 0 12px">${tH('ooc_title')}</h2>`+s.ooc.map(x=>`<p class="small">${hm(x.at)} ${esc(x.name)}: ${esc(x.text)}</p>`).join(''):'';
   return`<!DOCTYPE html><html lang="ko" data-site="${esc(siteNow())}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(s.title)}</title><link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Nanum+Myeongjo:wght@400;700&family=Noto+Serif+KR:wght@400;700&family=Hahmlet:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet"><style>${css}</style><style>:root{--fs:"${esc(V.fs)}";--fa:"${esc(V.fa)}"}main{max-width:760px;margin:0 auto;padding:32px 20px;display:flex;flex-direction:column;gap:18px}</style></head><body><main data-card="${esc(V.card)}" data-paper="${esc(V.paper)}" style="--notch:var(--bg)"><h1 style="font:700 36px/1.1 'Gowun Batang',serif;margin:0">${esc(s.title)}</h1><p class="small">${day(s.started)}</p>${body}${o}</main></body></html>`;
 }
