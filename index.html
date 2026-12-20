@@ -443,28 +443,23 @@ select{border-radius:10px}
 [data-card=glass] .card.clue:not(.itm):not(.secret){box-shadow:none;outline:1px dashed color-mix(in srgb,var(--k-ink) 32%,transparent);outline-offset:-1px}
 [data-card=glass] .card.itm{--e2:color-mix(in srgb,var(--k-ink) 26%,transparent);box-shadow:inset 0 0 0 1px var(--e2),inset 0 0 0 4px var(--k-bg),inset 0 0 0 5px var(--e2)}
 [data-card=glass] .card.secret{background:color-mix(in srgb,var(--k-ink) 11%,var(--k-bg));box-shadow:none;outline:1px dotted color-mix(in srgb,var(--k-ink) 40%,transparent);outline-offset:-1px}
-[data-card=glass] .card.judge{border-radius:2px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--k-ink) 28%,transparent)}
 [data-card=glass] .card.k-act{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--hot) 70%,transparent)}
 [data-card=receipt] .card.clue:not(.itm):not(.secret){margin-top:6px}
 [data-card=receipt] .card.clue:not(.itm):not(.secret)::before{content:"";position:absolute;left:0;right:0;top:-6px;height:6px;background:linear-gradient(45deg,var(--k-bg) 50%,transparent 50%) 0 0/10px 6px,linear-gradient(315deg,var(--k-bg) 50%,transparent 50%) 0 0/10px 6px}
 [data-card=receipt] .card.itm .lab{display:block;padding-bottom:4px;margin-bottom:6px;border-bottom:1px dashed color-mix(in srgb,var(--k-ink) 40%,transparent)}
 [data-card=receipt] .card.secret{margin:6px 0 0}
 [data-card=receipt] .card.secret::after{bottom:auto;top:-6px;background:linear-gradient(45deg,var(--k-bg) 50%,transparent 50%) 0 0/10px 6px,linear-gradient(315deg,var(--k-bg) 50%,transparent 50%) 0 0/10px 6px}
-[data-card=receipt] .card.judge{margin-bottom:0;padding-bottom:22px}
-[data-card=receipt] .card.judge::after{bottom:9px;left:14px;right:14px;height:0;background:none;border-top:1px dashed color-mix(in srgb,var(--k-ink) 30%,transparent)}
 [data-card=ticks] .card.clue:not(.itm):not(.secret){--b:0px;--c:0px}
 [data-card=ticks] .card.itm{--tl:16px}
 [data-card=ticks] .card.secret{--tl:6px;background-color:color-mix(in srgb,var(--ink) 5%,transparent)}
-[data-card=ticks] .card.judge{--tl:18px;--tk:color-mix(in srgb,var(--ink) 70%,transparent)}
 [data-card=ticks] .card.k-act{--tk:var(--hot)}
 [data-card=type] .card.clue:not(.itm):not(.secret) .lab{border-bottom-style:dashed}
 [data-card=type] .card.itm .lab{border-bottom-style:solid}
 [data-card=type] .card.secret .lab{border-bottom:3px double color-mix(in srgb,var(--k-ink) 35%,transparent)}
-[data-card=type] .card.judge .lab,[data-card=type] .card.k-act .lab{border-bottom:1px solid color-mix(in srgb,var(--hot) 60%,transparent)}
+[data-card=type] .card.k-act .lab{border-bottom:1px solid color-mix(in srgb,var(--hot) 60%,transparent)}
 [data-card=slab] .card.clue:not(.itm):not(.secret) .ic{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--k-ink) 10%,transparent) 0 6px,color-mix(in srgb,var(--k-ink) 4%,transparent) 6px 12px)}
 [data-card=slab] .card.itm .ic{background:radial-gradient(color-mix(in srgb,var(--k-ink) 20%,transparent) 1px,transparent 1.6px) 0 0/8px 8px,color-mix(in srgb,var(--k-ink) 6%,transparent)}
 [data-card=slab] .card.secret .ic{background:color-mix(in srgb,var(--k-ink) 17%,transparent)}
-[data-card=slab] .card.judge .ic{background:color-mix(in srgb,var(--hot) 16%,transparent)}
 [data-card=slab] .card.k-act .ic{background:color-mix(in srgb,var(--hot) 9%,transparent)}
 /* 종이 농도: 진하게(테마 종이색) · 은은하게(바탕에 글자색 7%) — 스킨 모양은 그대로 */
 [data-card][data-paper=soft]{--k-bg:color-mix(in srgb,var(--ink) 7%,var(--bg));--k-ink:var(--ink);--k-mute:var(--mute);--k-die:var(--hot);--k-num:var(--on);--k-ok:var(--ok)}
@@ -498,6 +493,27 @@ select{border-radius:10px}
 .judge.pop[data-r=free] .die::after{border-color:var(--k-mute);animation:ring .6s cubic-bezier(.2,.7,.3,1)}
 .judge.pop[data-r=bad] .die .body{animation:shake .42s ease-out}
 @keyframes ring{0%{opacity:.9;transform:scale(.55)}100%{opacity:0;transform:scale(1.35)}}
+
+/* 판정 카드 (모든 스킨 · 모든 테마 공통): 테두리 없이 가운데 정렬 */
+.card.judge.jx{background:transparent!important;box-shadow:none!important;outline:0!important;border:0!important;border-radius:0!important;padding:4px 0 2px!important;margin-bottom:0!important;margin-top:0!important;
+  flex-direction:column;align-items:center;text-align:center;gap:8px;--k-bg:var(--bg);--k-ink:var(--ink);--k-mute:var(--mute);--k-die:var(--hot);--k-num:var(--on);--k-ok:var(--ok)}
+#vfeed .card.judge.jx{--k-bg:var(--panel)}
+.card.judge.jx::before,.card.judge.jx::after{display:none!important}
+.card.judge.jx .lab{display:block;border:0!important;padding:0!important;margin:0!important;font:500 12px "IBM Plex Sans KR",sans-serif!important;letter-spacing:.04em;color:var(--k-mute)}
+.jx .jrow{display:flex;align-items:flex-start;justify-content:center;gap:14px;width:100%}
+.jx .jd{flex:none;display:flex;flex-direction:column;align-items:center;gap:12px;width:76px}
+.jx .jn{min-height:15px;max-width:76px;font:400 11px/1.35 "IBM Plex Sans KR",sans-serif;color:var(--k-mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jx .jgh{display:block}.jx .jgh path{fill:none;stroke:color-mix(in srgb,var(--k-ink) 28%,transparent);stroke-width:1.2;stroke-dasharray:4 4;stroke-linejoin:round}
+.jx .jmid{flex:0 1 200px;min-width:0;min-height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.jx .jsub{display:block;font:400 12px "IBM Plex Sans KR",sans-serif;color:var(--k-mute);transition:opacity .4s ease .1s}
+.judge.jx:not(.done) .jsub{opacity:0}
+.jx .jwait{font:400 12px/1.5 "IBM Plex Sans KR",sans-serif;color:var(--k-mute)}
+.jx.jx-one .jd{position:relative;width:auto}
+.jx.jx-one .die{transition:opacity .45s ease}
+.jx.jx-one.done .die{opacity:.16}
+.jx .jover{position:absolute;left:-80px;right:-80px;top:0;height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+.jx .res{font:700 20px/1.3 "Gowun Batang",serif}
+.jx .out{max-width:440px}
 @keyframes shake{0%,100%{transform:none}20%{transform:translateX(-4px) rotate(-4deg)}45%{transform:translateX(3px) rotate(3deg)}70%{transform:translateX(-2px)}}
 .judge .res{display:block;font:700 19px/1.35 "Gowun Batang",serif}
 .judge .res.bad{opacity:.8}
@@ -1534,6 +1550,11 @@ function av(pid,name,color,cls){
   const n=(p&&p.name)||name||'?';
   return`<span class="av ${cls||''}" style="background:${col((p&&p.color)||color)}" aria-hidden="true">${esc([...n][0]||'?')}</span>`;
 }
+let JPOS=null;   /* 판정 카드 좌우: 지금 그리는 기록의 포지션 */
+const jLeft=()=>JPOS&&!JPOS.r&&JPOS.g?JPOS.g:'A';
+const jDie=(v,roll,side)=>`<div class="die${roll?' rolling':''}" data-side="${side}"><span class="shd"></span><div class="body">${DIE}<span class="num" data-v="${esc(String(v))}">${roll?'':esc(String(v))}</span></div></div>`;
+const jSlot=(v,roll,side,nm)=>`<div class="jd ${side}">${jDie(v,roll,side)}<span class="jn">${esc(nm||'')}</span></div>`;
+const jEmpty=side=>`<div class="jd ${side} empty"><svg class="jgh" width="56" height="60" viewBox="0 0 56 60" aria-hidden="true"><path d="M28 3l23 13v28L28 57 5 44V16z"/></svg><span class="jn"></span></div>`;
 const diceWho=e=>{const P=e._pair?[[e._pair.who,e._pair.total],[e.who,e.total]]:[[e.who,e.total]];
   return`<div class="k-row"><div class="k-who">${P.map(([w,v])=>kp(w,true,String(Number(v)))).join('')}</div></div>`};
 function entry(e,live){
@@ -1592,13 +1613,23 @@ function entry(e,live){
   if(e.t==='duel'){const pa=(ROOM&&ROOM.players)||{},na=(pa.A&&pa.A.name)||'A',nb=(pa.B&&pa.B.name)||'B';return`<p class="sys">${tH(e.win?'log_duel':'log_duel_tie',{A:esc(na),B:esc(nb),a:Number(e.a),b:Number(e.b)})}</p>`}
   if(e.t==='clue')return`<div class="card clue">${ICD(e.icon)}<div class="tx"><span class="lab">${tH('clue_label')}</span><h3>${NT(e.name)}</h3>${e.text?`<div class="goal rich">${YullEditor.rich(e.text,esc)}</div>`:''}</div></div>`;
   if(e.t==='dice'){
-    const chk=e.target!=null&&!e.wait,a=live&&anim.has(e.id);
-    /* 둘 다 굴리는 판정: 상대 숫자는 둘 다 굴린 뒤에 공개 · 그전엔 굴렸다는 표시만 */
-    const cs=live&&curS(),hide=!!(e.wait&&cs&&e.who!==speaker&&!cs.check&&!cs.ended&&(cs.duel||{})[e.who]!=null);
-    if(hide)return`<div class="card judge done" data-r="free"><div class="ic"><div class="die"><span class="shd"></span><div class="body">${DIE}<span class="num">?</span></div></div></div><div class="tx"><span class="lab">${tH('judge_label',{이름:esc(e.name),목표:Number(e.target)})}</span><span class="res">${tH('k_peer_rolled')}</span></div></div>`;
-    const res=e.wait?`<span class="res">${tH('judge_wait')}</span>`
-      :chk?`<span class="res ${e.ok?'ok':'bad'}">${e.best!=null&&!e.one?tH('judge_best',{숫자:Number(e.best)})+' · ':''}${e.bl!=null?esc(e.bl):tH(e.ok?'success':'fail')}</span>`:`<span class="res">${Number(e.total)}</span>`;
-    return`<div class="card judge${a?'':' done'}${chk?' res':''}" data-r="${chk?(e.ok?'ok':'bad'):'free'}"${a?` data-anim="${esc(e.id)}"`:''}><div class="ic"><div class="die"><span class="shd"></span><div class="body">${DIE}<span class="num" data-v="${Number(e.total)}">${a?'':Number(e.total)}</span></div></div></div><div class="tx"><span class="lab">${chk?tH('k_chk_lab'):e.target!=null?tH('judge_label',{이름:esc(e.name),목표:Number(e.target)}):tH('dice_label',{이름:esc(e.name)})}</span>${res}${e.text?`<div class="goal out rich">${YullEditor.rich(e.text,esc)}</div>`:''}${chk?diceWho(e):''}</div>${CR}</div>`}
+    /* 판정 카드: 테두리 없이 가운데 정렬 · 왼쪽 자리 = 공(포지션 없거나 리버시블이면 A) · 오른쪽 = 수(B)
+       두 사람: 각자 자기 쪽에서 주사위가 굴러오고 둘 사이에 결과 · 혼자: 가운데 주사위가 흐려지고 그 위에 결과 */
+    const chk=e.target!=null&&!e.wait,cs=live&&curS();
+    const hide=!!(e.wait&&cs&&e.who!==speaker&&!cs.check&&!cs.ended&&(cs.duel||{})[e.who]!=null);
+    const a=live&&anim.has(e.id)&&!hide,L=jLeft(),side=w=>w===L?'L':'R';
+    const two=(chk&&e._pair)||e.wait;   /* 두 사람 판정은 이름이 주사위 아래에 있으니 위엔 '판정'만 */
+    const lab=two?tH('k_chk_lab'):chk?tH('k_chk_lab')+' · '+esc(e.name):e.target!=null?tH('judge_label',{이름:esc(e.name),목표:Number(e.target)}):tH('dice_label',{이름:esc(e.name)});
+    const out=e.text?`<div class="goal out rich">${YullEditor.rich(e.text,esc)}</div>`:'';
+    const resTxt=e.bl!=null?esc(e.bl):tH(e.ok?'success':'fail');
+    const open=cls=>`<div class="card judge jx ${cls}${a||hide?'':' done'}${chk?' res':''}" data-r="${chk?(e.ok?'ok':'bad'):'free'}"${a?` data-anim="${esc(e.id)}"`:''}><span class="lab">${lab}</span>`;
+    if(chk&&e._pair){const p=e._pair,sp=side(p.who),se=side(e.who),S={};
+      S[sp]=jSlot(Number(p.total),false,sp,p.name);S[se]=jSlot(Number(e.total),a,se,e.name);
+      return open('jx-two')+`<div class="jrow">${S.L||jEmpty('L')}<div class="jmid"><span class="res ${e.ok?'ok':'bad'}">${resTxt}</span>${e.best!=null?`<small class="jsub">${tH('judge_best',{숫자:Number(e.best)})}</small>`:''}</div>${S.R||jEmpty('R')}</div>${out}</div>`}
+    if(e.wait){const s0=side(e.who),S={};S[s0]=jSlot(hide?'?':Number(e.total),a,s0,e.name);
+      return open('jx-two jx-wait')+`<div class="jrow">${S.L||jEmpty('L')}<div class="jmid"><span class="jwait">${tH(hide?'k_peer_rolled':'judge_wait')}</span></div>${S.R||jEmpty('R')}</div>${out}</div>`}
+    const big=chk?`<span class="res ${e.ok?'ok':'bad'}">${resTxt}</span>${e.best!=null&&!e.one?`<small class="jsub">${tH('judge_best',{숫자:Number(e.best)})}</small>`:''}`:`<span class="res">${Number(e.total)}</span>`;
+    return open('jx-one')+`<div class="jrow"><div class="jd C">${jDie(Number(e.total),a,side(e.who))}<span class="jover">${big}</span></div></div>${out}</div>`}
   if(e.t==='msg'){
     const k=e.pk||e.pid,c=col((prof(k)||{}).color||e.color),nm=e.name||(prof(k)||{}).name;
     return`<div class="msg">${av(k,e.name,e.color)}<div><span class="nm" style="color:${c}">${esc(nm)}<time>${hm(e.at)}</time></span>${segs(e.text).map(g=>`<p class="${g.k}">${esc(g.text)}</p>`).join('')}</div></div>`}
@@ -1606,13 +1637,15 @@ function entry(e,live){
 }
 function startAnims(root){
   root.querySelectorAll('[data-anim]').forEach(el=>{
-    const id=el.dataset.anim,a=anim.get(id),num=el.querySelector('.num'),fin=num.dataset.v;
+    const id=el.dataset.anim,a=anim.get(id),dz=el.querySelector('.die.rolling')||el.querySelector('.die'),num=dz.querySelector('.num'),fin=num.dataset.v;
     const finish=()=>{num.textContent=fin;el.classList.add('done','pop');anim.delete(id);renderStage()};
     if(!a){num.textContent=fin;el.classList.add('done');return}
     const t0=Date.now()-a.start;if(t0>=a.dur){finish();return}
     try{
-      const k1=el.querySelector('.body').animate(KF,{duration:a.dur,fill:'both'});k1.currentTime=t0;
-      const k2=el.querySelector('.shd').animate(SKF,{duration:a.dur,fill:'both'});k2.currentTime=t0;
+      const k1=dz.querySelector('.body').animate(KF,{duration:a.dur,fill:'both'});k1.currentTime=t0;
+      const k2=dz.querySelector('.shd').animate(SKF,{duration:a.dur,fill:'both'});k2.currentTime=t0;
+      if(el.classList.contains('jx')){const dx=dz.dataset.side==='R'?1:-1,far=el.classList.contains('jx-one')?150:110;   /* 자기 쪽에서 굴러옴 */
+        const k3=dz.animate([{transform:`translateX(${dx*far}px) rotate(${dx*300}deg)`,opacity:0},{opacity:1,offset:.25},{transform:`translateX(${-dx*4}px) rotate(${-dx*8}deg)`,offset:.62},{transform:'none',opacity:1}],{duration:a.dur*.7,easing:'cubic-bezier(.2,.7,.25,1)',fill:'both'});k3.currentTime=Math.min(t0,a.dur*.7)}
     }catch(e){}
     let landed=false,prev=0;
     const tick=()=>{
@@ -2639,12 +2672,13 @@ function renderFeed(){
   const L0=tapCut(visible(s.log,s.myRole,speaker)),merged=new Set(),pair=new Map();let lastWait=null;
   L0.forEach(e=>{if(e.t!=='dice')return;if(e.wait){lastWait=e;return}
     if(e.target!=null&&e.best!=null&&!e.one&&lastWait&&lastWait.who!==e.who){merged.add(lastWait.id);pair.set(e.id,lastWait)}lastWait=null});
+  JPOS=s.pos||null;
   f.innerHTML=L0.filter(e=>!merged.has(e.id)).map(e=>{const x=entry(pair.has(e.id)?{...e,_pair:pair.get(e.id)}:e,true);return x&&e.id?x.replace(/^\s*<(\w+)/,`<$1 data-e="${esc(e.id)}"`):x}).join('');
   /* 새로 도착한 기록(가려졌다 열린 것 포함)은 부드럽게 떠오름 · 다시 그려도 이어서 */
   const now=Date.now();let fresh=false;
   f.querySelectorAll('[data-e]').forEach(el=>{const id=el.dataset.e;if(ENTHID.has(id)){ENTHID.delete(id);if(!reduce())ENTT.set(id,now)}
     const t0=ENTT.get(id);if(!t0||el.matches('.narr'))return;const el0=now-t0;if(el0>=ENT_MS)return;
-    el.classList.add(el.matches('.judge.res')?'stackin':'ent');el.style.setProperty('--ed',-el0+'ms');if(el0<160)fresh=true});
+    if(!el.matches('.judge.jx.jx-two'))el.classList.add('ent');el.style.setProperty('--ed',-el0+'ms');if(el0<160)fresh=true});
   startAnims(f);applyFolds(f);
   const same=f.dataset.id===s.id;
   if(!same)requestAnimationFrame(()=>se.scrollTop=se.scrollHeight);
@@ -2799,7 +2833,7 @@ let EXPV=null;
 const expRoles=s=>{try{return scen(s.src||(ROOM&&ROOM.src)||'').roles}catch(e){return null}};
 function htmlDoc(s,ooc){
   const css=[...document.querySelectorAll('style')].map(x=>x.textContent).join('\n');
-  EXPV={ended:!!s.ended,role:s.myRole,roles:expRoles(s)};let body;try{body=withNames(s.players,()=>s.log.map(e=>entry(e,false)).join(''))}finally{EXPV=null}
+  EXPV={ended:!!s.ended,role:s.myRole,roles:expRoles(s)};JPOS=s.pos||(s.state&&s.state.pos)||null;let body;try{body=withNames(s.players,()=>s.log.map(e=>entry(e,false)).join(''))}finally{EXPV=null}
   const o=ooc&&s.ooc.length?`<h2 style="font:700 22px 'Gowun Batang',serif;margin:40px 0 12px">${tH('ooc_title')}</h2>`+s.ooc.map(x=>`<p class="small">${hm(x.at)} ${esc(x.name)}: ${esc(x.text)}</p>`).join(''):'';
   return`<!DOCTYPE html><html lang="ko" data-site="${esc(siteNow())}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(s.title)}</title><link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Nanum+Myeongjo:wght@400;700&family=Noto+Serif+KR:wght@400;700&family=Hahmlet:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet"><style>${css}</style><style>:root{--fs:"${esc(V.fs)}";--fa:"${esc(V.fa)}"}main{max-width:760px;margin:0 auto;padding:32px 20px;display:flex;flex-direction:column;gap:18px}</style></head><body><main data-card="${esc(V.card)}" data-paper="${esc(V.paper)}" style="--notch:var(--bg)"><h1 style="font:700 36px/1.1 'Gowun Batang',serif;margin:0">${esc(s.title)}</h1><p class="small">${day(s.started)}</p>${body}${o}</main></body></html>`;
 }
