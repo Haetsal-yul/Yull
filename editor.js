@@ -664,7 +664,7 @@
 .ed{position:relative;display:grid;grid-template-columns:172px minmax(0,1fr) 312px;grid-template-rows:auto minmax(0,1fr);height:calc(100dvh - var(--hh,64px));background:var(--bg);color:var(--ink);font-size:14px;user-select:none}
 .ed *{box-sizing:border-box}
 .ed [hidden]{display:none!important}
-.ed button{min-height:32px;padding:0 12px;font-size:13px;border-radius:999px}
+.ed button{min-height:32px;padding:0 12px;font-size:13px;border-radius:3px}
 .ed-bar{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid var(--line);background:var(--head);flex-wrap:wrap}
 .ed-bar select{max-width:220px;min-height:32px;font-size:13px}
 .ed-bar .ed-title{font:700 17px/1.2 var(--fs),serif;min-width:160px;max-width:320px;min-height:32px;padding:0 10px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--ink)}

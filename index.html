@@ -689,15 +689,15 @@ input[type=range]{width:120px;padding:0;border:0;background:transparent;accent-c
         <div class="seg" id="spk" data-ta="composer_who"></div>
         <span id="bagSlot"></span>
         <textarea id="msg" rows="1" data-ta="composer_label" data-tp="composer_ph"></textarea>
-        <button id="d20" class="tbtn"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l8 4.6v9.2l-8 4.6-8-4.6V7.4zM12 7.5l4.5 7.5h-9zM12 2.8v4.7M4 7.4l3.5 7.6M20 7.4l-3.5 7.6M7.5 15L12 21.2 16.5 15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-t="d20_short"></span></button>
-        <button id="send" class="sendb" data-t="send_btn"></button>
+        <button id="d20" class="tbtn"><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l8 4.6v9.2l-8 4.6-8-4.6V7.4zM12 7.5l4.5 7.5h-9zM12 2.8v4.7M4 7.4l3.5 7.6M20 7.4l-3.5 7.6M7.5 15L12 21.2 16.5 15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="sr" data-t="d20_short"></span></button>
+        <button id="oocBtn" class="tbtn chatb" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v10H10l-4.5 3.5v-3.5H4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="oocDot" class="dot" hidden></span></button>
+        <button id="send" class="sendb sendi" data-ta="send_btn"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5.5M6 11.5l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </div>
       <div id="pv" class="pv" data-ta="preview"></div>
     </div>
   </div>
 </section>
 
-<button id="oocBtn" class="fab chatf"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5h16v10H10l-4.5 3.5v-3.5H4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="oocDot" class="dot" hidden></span></button>
 <aside id="ooc" hidden data-ta="ooc_title">
   <div class="oh"><b data-t="ooc_title"></b><button id="oocClose" data-t="ooc_close"></button></div>
   <div id="oocFeed"></div>
@@ -913,6 +913,24 @@ body.locked #gate{display:flex}
 .lbtn2.lbline:hover:not(:disabled){box-shadow:inset 0 0 0 1px var(--mute)}
 .rtool button:disabled{opacity:.4;cursor:default}
 .lg-empty{margin:40px auto!important;text-align:center}
+
+/* ===== 다듬기 2 ===== */
+/* 혼자 굴린 판정: 결과 아래 나온 숫자 */
+.jx .jover small.jn2{display:block;font:500 12px "IBM Plex Mono",monospace;color:var(--k-mute);margin-top:2px}
+/* 영수증 · 타자기: 고정폭 글꼴은 두고 띄어쓰기만 좁게 */
+[data-card=receipt] .card:not(.jx):not(.bare) .lab,[data-card=type] .card:not(.jx):not(.bare) .lab{word-spacing:-.35em}
+[data-card=type] .choice-c .feed-opts li,[data-card=type] .k-choice .opt{word-spacing:-.35em}
+/* 입력줄: 아이콘 버튼 */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.crow .tbtn{width:34px;justify-content:center;gap:0}
+.crow .chatb{position:relative;display:flex;align-items:center;justify-content:center;width:34px;min-height:36px;padding:0;border:0;background:transparent;color:var(--mute);box-shadow:none}
+.crow .chatb:hover,.crow .chatb[aria-expanded=true]{color:var(--ink)}
+.crow .chatb[hidden]{display:none}
+.crow .chatb .dot{position:absolute;top:6px;right:4px;width:7px;height:7px;border-radius:50%;background:var(--hot);box-shadow:0 0 0 2px var(--bg)}
+.crow .chatb .dot[hidden]{display:none}
+.crow .chatb.muted{opacity:.45}
+.sendb.sendi{width:36px;padding:0;display:flex;align-items:center;justify-content:center;background:var(--hot);color:var(--on)}
+.sendb.sendi:disabled{opacity:.45}
 
 /* ===== 리디자인 3단계 · 플레이 화면 ===== */
 #play .feedwrap{max-width:780px;padding-top:24px}
@@ -1309,6 +1327,10 @@ body.is-admin .alink.adm-only{display:flex!important}body.is-admin .anote.adm-on
 .k-act .pill{border-radius:3px;min-height:36px;padding:4px 12px 4px 14px}
 .k-act .opt{border-radius:3px}
 .k-act .pill.on{box-shadow:none}
+/* ===== 버튼은 모두 납작하게 (모서리 잘림 · 알약 → 모서리 3px) · 태그 · 배지 · 원형 사진은 그대로 ===== */
+button,select{border-radius:3px}
+.cut,.cut.hot{clip-path:none!important;border-radius:3px}
+.sfbtn,.ordc,.btabs button,.ready button,.filebtn,.gatec .pill,.seg,.bagb{border-radius:3px}
 </style>
 <section id="gate" aria-live="polite">
   <div class="gcard" id="gCard" aria-hidden="true"></div>
@@ -1747,7 +1769,7 @@ function entry(e,live){
       return open('jx-two')+`<div class="jrow">${S.L||jEmpty('L')}<div class="jmid"><span class="res ${e.ok?'ok':'bad'}">${resTxt}</span>${e.best!=null?`<small class="jsub">${tH('judge_best',{숫자:Number(e.best)})}</small>`:''}</div>${S.R||jEmpty('R')}</div>${out}</div>`}
     if(e.wait){const s0=side(e.who),S={};S[s0]=jSlot(hide?'?':Number(e.total),a,s0,e.name);
       return open('jx-two jx-wait')+`<div class="jrow">${S.L||jEmpty('L')}<div class="jmid"><span class="jwait">${tH(hide?'k_peer_rolled':'judge_wait')}</span></div>${S.R||jEmpty('R')}</div>${out}</div>`}
-    const big=chk?`<span class="res ${e.ok?'ok':'bad'}">${resTxt}</span>${e.best!=null&&!e.one?`<small class="jsub">${tH('judge_best',{숫자:Number(e.best)})}</small>`:''}`:`<span class="res">${Number(e.total)}</span>`;
+    const big=chk?`<span class="res ${e.ok?'ok':'bad'}">${resTxt}</span>${e.best!=null&&!e.one?`<small class="jsub">${tH('judge_best',{숫자:Number(e.best)})}</small>`:''}${e.one?`<small class="jn2">${Number(e.total)}</small>`:''}`:`<span class="res">${Number(e.total)}</span>`;
     return open('jx-one')+`<div class="jrow"><div class="jd C">${jDie(Number(e.total),a,side(e.who))}<span class="jover">${big}</span></div></div>${out}</div>`}
   if(e.t==='msg'){
     const k=e.pk||e.pid,c=col((prof(k)||{}).color||e.color),nm=e.name||(prof(k)||{}).name;
@@ -2830,7 +2852,7 @@ function renderComposer(){
   renderDot();
 }
 const unread=s=>!!s&&s.ooc.length>(V.oocSeen[s.id]||0);
-function renderDot(){const u=unread(curS());if($('#ooc').hidden)$('#oocBtn').hidden=!curS()||!$('#play').classList.contains('on');$('#oocDot').hidden=!u;$('#oocBtn').setAttribute('aria-label',u?`${t('ooc_btn')} · ${t('ooc_new')}`:t('ooc_btn'))}
+function renderDot(){const u=unread(curS());$('#oocBtn').hidden=!curS();$('#oocDot').hidden=!u;$('#oocBtn').setAttribute('aria-label',u?`${t('ooc_btn')} · ${t('ooc_new')}`:t('ooc_btn'))}
 function renderOoc(){
   const s=curS(),f=$('#oocFeed');
   f.innerHTML=s&&s.ooc.length?s.ooc.map(o=>{return`<div class="oc">${av(o.pk,o.name,'','sm')}<div><b>${esc(o.name)} <span class="small">${hm(o.at)}</span></b>${esc(o.text)}</div></div>`}).join(''):`<p class="small">${tH('ooc_empty')}</p>`;
@@ -3226,11 +3248,10 @@ $('#msg').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaK
 $('#msg').addEventListener('input',e=>{growMsg();typInput('ic',e.target.value);$('#pv').innerHTML=segs(e.target.value).map(g=>`<p class="${g.k}">${esc(g.text)}</p>`).join('')});
 function oocPush(){const d=Math.max(0,Math.min(380,(innerWidth-780)/2));document.documentElement.style.setProperty('--push',d+'px')}
 function setOoc(open){const o=$('#ooc');oocPush();
-  if(open){o.hidden=false;$('#oocBtn').hidden=true;renderOoc();requestAnimationFrame(()=>requestAnimationFrame(()=>document.body.classList.add('ooc-open')));$('#oocIn').focus()}
-  else{document.body.classList.remove('ooc-open');const done=()=>{if(!document.body.classList.contains('ooc-open')){o.hidden=true;renderDot()}};if(reduce()||matchMedia('(max-width:720px)').matches)done();else setTimeout(done,360);$('#oocBtn').hidden=!curS();$('#oocBtn').focus()}}
+  if(open){o.hidden=false;$('#oocBtn').setAttribute('aria-expanded','true');renderOoc();requestAnimationFrame(()=>requestAnimationFrame(()=>document.body.classList.add('ooc-open')));$('#oocIn').focus()}
+  else{document.body.classList.remove('ooc-open');const done=()=>{if(!document.body.classList.contains('ooc-open')){o.hidden=true;renderDot()}};if(reduce()||matchMedia('(max-width:720px)').matches)done();else setTimeout(done,360);$('#oocBtn').setAttribute('aria-expanded','false');$('#oocBtn').focus()}}
 addEventListener('resize',oocPush);
-let scrT=null;addEventListener('scroll',()=>{if(!matchMedia('(max-width:720px)').matches)return;const b=$('#oocBtn');b.classList.add('dim');clearTimeout(scrT);scrT=setTimeout(()=>b.classList.remove('dim'),400)},{passive:true});
-$('#oocBtn').addEventListener('click',()=>setOoc(true));
+$('#oocBtn').addEventListener('click',()=>setOoc($('#ooc').hidden||!document.body.classList.contains('ooc-open')));
 function setHelp(open){$('#help').hidden=!open;$('#helpBtn').setAttribute('aria-expanded',open)}
 $('#helpBtn').addEventListener('click',()=>setHelp($('#help').hidden));
 $('#helpClose').addEventListener('click',()=>{setHelp(false);$('#helpBtn').focus()});
