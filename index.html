@@ -658,10 +658,9 @@ input[type=range]{width:120px;padding:0;border:0;background:transparent;accent-c
     </section>
     <aside class="lbside">
       <section class="codebox">
-        <h2><label for="lbCode" data-t="lb_code_in"></label></h2>
-        <div class="cells" id="lbCells" aria-hidden="true"></div>
-        <input id="lbCode" class="cellin" maxlength="6" autocapitalize="characters" spellcheck="false" autocomplete="off" inputmode="latin">
-        <button id="lbJoin" class="lbtn" data-t="lb_enter"></button>
+        <div class="cbhead"><h2><label for="lbCode" data-t="lb_code_in"></label></h2><button id="lbJoin" class="k-hot cbgo" data-t="lb_enter"></button></div>
+        <div class="cbcells"><div class="cells" id="lbCells" aria-hidden="true"></div>
+        <input id="lbCode" class="cellin" maxlength="6" autocapitalize="characters" spellcheck="false" autocomplete="off" inputmode="latin"></div>
       </section>
       <section class="pastrow"><button id="lbPast" class="past"><span class="pstack" aria-hidden="true"><i></i><i></i><i></i></span><span class="pt"><b id="lbPastN"></b><small data-t="lb_past_sub"></small></span><span class="chev"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></section>
       <section class="resume" id="lbResume" hidden aria-labelledby="lbResT"><span class="rlab" data-t="lb_resume"></span><div class="rtx"><span class="rtt" id="lbResT"></span><span class="rmeta" id="lbResMeta"></span></div><button id="lbResGo" class="rgo"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10-6.5z" fill="currentColor"/></svg><span data-t="lb_resume_go"></span></button></section>
@@ -770,7 +769,7 @@ body.vw-write{padding-bottom:0}
 <section id="log" class="view"><div class="mlay mlog">
   <aside class="mside mlist"><span class="mlab" data-t="past"></span><span class="mnote" data-t="log_hide_note"></span><div id="list" class="slist"></div></aside>
   <section class="mfelt mread" aria-labelledby="vtitle">
-    <div class="rtool"><button id="exTxt" class="lbtn2"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-t="ex_txt"></span></button><button id="exHtml" class="lbtn2"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-t="ex_html"></span></button><button id="copy" class="lbcancel" data-t="copy"></button><label class="chkl"><input type="checkbox" id="withOoc"><span data-t="with_ooc"></span></label></div>
+    <div class="rtool"><button id="exTxt" class="lbtn2 lbline"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-t="ex_txt"></span></button><button id="exHtml" class="lbtn2 lbline"><svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-t="ex_html"></span></button><button id="copy" class="lbcancel" data-t="copy"></button><label class="chkl"><input type="checkbox" id="withOoc"><span data-t="with_ooc"></span></label></div>
     <h2 id="vtitle" class="vh"></h2><p class="vh" id="vmeta"></p>
     <div id="vfeed" class="reader"></div>
     <textarea id="fallback" style="display:none;min-height:200px" readonly></textarea>
@@ -875,6 +874,45 @@ body.locked #gate{display:flex}
 .lockc [data-ord-reset]{background:transparent;color:var(--k-mute,var(--mute));font-weight:500;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 26%,transparent)}
 .lockc [data-ord-reset]:disabled{opacity:.45}
 .lockc .lockrow input{height:34px;min-height:34px}
+
+/* ===== 다듬기 1 ===== */
+/* 시작 전 정하기: 틀 없이 가운데 · 고르는 항목만 틀 (카드 모양을 따름) */
+.card.k-gate2{flex-direction:column;align-items:center;text-align:center}
+.k-gate2 .k-gc{width:100%;text-align:center}.k-gate2 .k-gc .pills,.k-gate2 .k-gc .gconf .row{justify-content:center}
+.k-gate2 .k-gc .gconf{justify-items:center;margin-top:16px}.k-gate2 .k-gc .lnk{text-align:center}
+.k-gate2 .glab{margin:14px 0 8px}
+.k-gate2 .pill{min-height:42px;padding:6px 18px;border-radius:4px;font-size:15px}
+.k-gate2 .pill,.k-gate2 .pill:not(:disabled):hover{background:transparent;border:1px solid color-mix(in srgb,var(--ink) 26%,transparent);color:var(--ink);box-shadow:none}
+.k-gate2 .pill.on{border-color:var(--hot);background:color-mix(in srgb,var(--hot) 10%,transparent);box-shadow:none}
+[data-card=glass] .k-gate2 .pill{background:var(--glass);border-color:var(--glassline)}
+[data-card=glass] .k-gate2 .pill.on{border-color:var(--hot)}
+[data-card=receipt] .k-gate2 .pill{border-style:dashed;border-radius:0}
+[data-card=ticks] .k-gate2 .pill{border-color:transparent;border-radius:0;--tk:color-mix(in srgb,var(--ink) 45%,transparent);
+  background:linear-gradient(var(--tk),var(--tk)) left top/8px 1px no-repeat,linear-gradient(var(--tk),var(--tk)) left top/1px 8px no-repeat,linear-gradient(var(--tk),var(--tk)) right top/8px 1px no-repeat,linear-gradient(var(--tk),var(--tk)) right top/1px 8px no-repeat,
+  linear-gradient(var(--tk),var(--tk)) left bottom/8px 1px no-repeat,linear-gradient(var(--tk),var(--tk)) left bottom/1px 8px no-repeat,linear-gradient(var(--tk),var(--tk)) right bottom/8px 1px no-repeat,linear-gradient(var(--tk),var(--tk)) right bottom/1px 8px no-repeat}
+[data-card=ticks] .k-gate2 .pill.on{--tk:var(--hot)}
+[data-card=type] .k-gate2 .pill{border-width:0 0 1px;border-radius:0}
+[data-card=slab] .k-gate2 .pill{border-width:0 0 0 4px;border-radius:2px;background:color-mix(in srgb,var(--ink) 7%,transparent)}
+.k-gate2 .gconf button{height:34px;min-height:34px;padding:0 16px;border-radius:3px;clip-path:none;font:600 14px "IBM Plex Sans KR",sans-serif;box-shadow:none}
+.k-gate2 .gconf button:not(.hot){background:transparent;color:var(--k-mute,var(--mute));font-weight:500;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 26%,transparent)}
+.k-gate2 .gconf button:disabled{opacity:.45}
+/* 피드 속 '계속' 버튼: 강조색이 아닌 차분한 색 · 납작하게 */
+.tgate button{height:36px;min-height:36px;padding:0 18px;border:0;border-radius:3px;clip-path:none!important;box-shadow:none;font:600 14px "IBM Plex Sans KR",sans-serif;
+  background:color-mix(in srgb,var(--ink) 11%,transparent)!important;color:var(--ink)!important}
+.tgate button:hover{background:color-mix(in srgb,var(--ink) 17%,transparent)!important}
+.tgate button:focus-visible{box-shadow:inset 0 0 0 2px var(--ink)!important}
+/* 방 코드: 작은 칸 · 제목 옆 작은 입장 버튼 */
+.codebox{gap:12px}
+.cbhead{display:flex;align-items:center;justify-content:flex-start;gap:12px}
+.cbhead .cbgo{margin-left:0;height:30px;min-height:30px;padding:0 14px;font-size:13px}
+.cbcells{position:relative;width:max-content}
+.cbcells .cell{width:32px;height:38px;font-size:16px}
+.cbcells .cellin{left:0;top:0;width:100%;height:100%}
+/* 기록 버튼: 테두리만 */
+.lbtn2.lbline{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.lbtn2.lbline:hover:not(:disabled){box-shadow:inset 0 0 0 1px var(--mute)}
+.rtool button:disabled{opacity:.4;cursor:default}
+.lg-empty{margin:40px auto!important;text-align:center}
 
 /* ===== 리디자인 3단계 · 플레이 화면 ===== */
 #play .feedwrap{max-width:780px;padding-top:24px}
@@ -1242,7 +1280,7 @@ body.is-admin .alink.adm-only{display:flex!important}body.is-admin .anote.adm-on
   .tcard,.deck{width:118px}.tno{font-size:44px}.tcard .tin{padding:12px 10px}.ttt{font-size:14px}
   .deck{margin-left:10px}.dlab{font-size:12px;left:-20px;right:-20px}
   .lbside{flex:none;min-height:0;gap:20px;padding:0 6px}
-  .cells{gap:5px}.cell{flex:1;width:auto}.cellin{width:100%}
+  .cells{gap:5px}
   .resume{margin-top:0;padding:16px 18px;flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px}
   .resume .rlab{flex-basis:100%}.resume .rtx{flex:1;min-width:0}.resume .rgo{min-height:44px;padding:0 16px}
   .lbdlg{padding:22px 18px;gap:20px}.ccard{width:96px}.cdash{width:96px}
@@ -2605,7 +2643,7 @@ function stageCards(s){
   if(s.ended)return'';
   if(legacy())return kc(KI.wait,tH('room_legacy'),'','');
   if(!s.players||!s.players.B)return kc(KI.wait,tH('k_wait_lab'),tH('k_wait_body'),`<code class="k-code">${esc(s.code)}</code><button class="k-ln" data-copycode="${esc(s.code)}">${tH('copy_code')}</button>`);
-  if(gateOn)return kc(YullEditor.icon('mask'),tH(gateName(s)),'',gateBlock(s),'k-gate');
+  if(gateOn)return`<div class="card k-act bare k-gate2"><span class="lab">${tH(gateName(s))}</span>${gateBlock(s)}</div>`;
   if(tapHold(visible(s.log,s.myRole,speaker)))return'';
   if(s.sp)return soloCard(s);
   if(isQ)return`<div class="card k-act bare k-choice">${choiceHTML(s,sc)}</div>`;
@@ -2968,12 +3006,13 @@ async function renderLog(){
   const rs=roomList(),sel=(rs.find(x=>x.id===V.logView)||rs[0]||{}).id;
   $('#list').innerHTML=rs.length?rs.map(r=>{const st=roomSt(r),mp=myRoomP(r),n=sceneNo(r);
     const meta=[day(r.createdAt),partnerName(r)||t('lb_nobody'),n?t('log_scenes',{수:n}):'',st==='end'?'':t(st==='now'?'lb_st_now':'lb_st_wait')].filter(Boolean).join(' · ');
-    return`<div class="ses${sel===r.id?' sel':''}"><button class="open" data-open="${esc(r.id)}"><span class="pstack2" aria-hidden="true"><i></i><i></i><i></i><b style="color:${col(mp.color)}">${n||'·'}</b></span><span class="sx"><b>${esc(r.title||t('untitled'))}</b><small>${esc(meta)}</small></span></button><button class="k-ln sdel" data-del="${esc(r.id)}">${tH(delArm===r.id?'del_confirm':'log_hide')}</button></div>`}).join(''):`<p class="small">${tH('log_empty')}</p>`;
+    return`<div class="ses${sel===r.id?' sel':''}"><button class="open" data-open="${esc(r.id)}"><span class="pstack2" aria-hidden="true"><i></i><i></i><i></i><b style="color:${col(mp.color)}">${n||'·'}</b></span><span class="sx"><b>${esc(r.title||t('untitled'))}</b><small>${esc(meta)}</small></span></button><button class="k-ln sdel" data-del="${esc(r.id)}">${tH(delArm===r.id?'del_confirm':'log_hide')}</button></div>`}).join(''):'';
   $('#fallback').style.display='none';
   let v=null;try{v=await viewedSession()}catch(e){toast(errText(e))}
   $('#vtitle').textContent=v?v.title:t('log_pick_title');
   $('#vmeta').textContent=v?t('meta',{날짜:day(v.started),상태:t(v.ended?'meta_end':'meta_open')}):'';
-  $('#vfeed').innerHTML=v?withNames(v.players,()=>readerHTML(v)):`<p class="mnote">${tH('log_empty')}</p>`;
+  $('#vfeed').innerHTML=v?withNames(v.players,()=>readerHTML(v)):`<p class="mnote lg-empty">${tH('log_empty')}</p>`;
+  ['#exTxt','#exHtml','#copy','#withOoc'].forEach(q=>{const b=$(q);if(b)b.disabled=!v});
 }
 
 /* look */
