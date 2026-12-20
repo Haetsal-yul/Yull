@@ -867,6 +867,11 @@ body.locked #gate{display:flex}
 .lockc .dial{gap:6px}.lockc .dial .wh{gap:3px}
 .lockc .dial .wh b{min-width:34px;height:36px;font-size:17px;border-radius:7px;padding:0 4px}
 .lockc .dial .wh button{width:34px;height:22px;min-height:22px;font-size:10px}
+/* 자물쇠 버튼(열기 · 제출 · 다시 고르기 · 소지품 열기)은 '판정 굴리기'처럼 작고 납작하게 */
+.lockc #lockGo,.lockc [data-ord-reset],.lockc [data-bag-open]{height:34px;min-height:34px;min-width:0;padding:0 16px;border-radius:3px;clip-path:none;font:600 14px "IBM Plex Sans KR",sans-serif;box-shadow:none}
+.lockc [data-ord-reset]{background:transparent;color:var(--k-mute,var(--mute));font-weight:500;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 26%,transparent)}
+.lockc [data-ord-reset]:disabled{opacity:.45}
+.lockc .lockrow input{height:34px;min-height:34px}
 
 /* ===== 리디자인 3단계 · 플레이 화면 ===== */
 #play .feedwrap{max-width:780px;padding-top:24px}
