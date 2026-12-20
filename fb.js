@@ -121,7 +121,6 @@ async function real() {
       q => cb(q.docs.map(x => { const v = x.data({ serverTimestamps: 'estimate' }); return { ...v, id: x.id, at: ms(v.at) || Date.now() }; }))),
     getOoc: async rid => (await F.getDocs(F.query(F.collection(db, 'rooms', rid, 'ooc'), F.orderBy('at')))).docs.map(x => { const v = x.data(); return { ...v, id: x.id, at: ms(v.at) }; }),
     /* 규칙 점검: 조각 하나씩 써 보고 통과/거절만 돌려줌 */
-    probe: async (rid, p) => { try { await F.addDoc(F.collection(db, 'rooms', rid, 'probe'), p); return 'ok'; } catch (e) { return (e && e.code) || 'error'; } },
     /* 입력 중 표시: 자리(A/B)마다 문서 하나 · ch = 'ic' 캐릭터 대사 · 'ooc' 잡담 · '' 멈춤 */
     watchTyping: (rid, cb) => F.onSnapshot(F.collection(db, 'rooms', rid, 'typing'),
       q => { const o = {}; q.docs.forEach(x => { const v = x.data({ serverTimestamps: 'estimate' }); o[x.id] = { ch: v.ch || '', by: v.by, at: ms(v.at) || 0 }; }); cb(o); }, () => {}),
