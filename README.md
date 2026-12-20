@@ -56,6 +56,7 @@
 | `test_log_reject.py` | 서버가 기록을 거절했을 때 안내 |
 | `test_gongsu_order.py` | 공이 B일 때 판정 주사위 좌우 · 옆 칸 순서 |
 | `test_choice_cond.py` | 선택지 조건: 맞는 것만 누를 수 있고 안 맞는 것은 흐리게 · 편집기 조건 줄(`fixtures/cond.json`) |
+| `test_split_lock.py` | 갈라진 길 안의 다이얼 · 순서 자물쇠를 돌리고 풀어 합류까지(`fixtures/split_lock.json`) |
 | `test_screens.py` | 화면 한 바퀴(자정 플럼 · 낮, PC · 휴대폰)에서 문구 키가 그대로 보이지 않는지 · 전체 내보내기 파일 |
 
 모두 `?mock` 모드로 돌아서 실제 서버와 계정에는 영향이 없다. 찍은 화면은 `tests/out/`에 남는다(저장소에는 올라가지 않음).

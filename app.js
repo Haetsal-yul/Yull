@@ -427,9 +427,11 @@ function lockHTML(s,sc,desc=''){
     return`<div class="lockui">${desc}<div class="ordset">${u.ord.length?u.ord.map((i,k)=>`<button class="ordc on" data-ord-del="${k}"><i>${k+1}</i>${esc(lk.pieces[i])}</button>`).join(''):`<small>${tH('ord_empty')}</small>`}</div><div class="ordpool">${pool.map(i=>`<button class="ordc" data-ord-add="${i}">${esc(lk.pieces[i])}</button>`).join('')}</div><div class="row"><button class="cut" data-ord-reset${u.ord.length?'':' disabled'}>${tH('ord_reset')}</button><button id="lockGo" class="hot cut"${u.ord.length===lk.pieces.length?busy:' disabled'}>${tH('lock_submit')}</button></div>${info}</div>`}
   return`<div class="lockui">${desc}<div class="row lockrow"><input id="lockIn" maxlength="60" autocomplete="off" value="${esc(u.txt)}" placeholder="${tH('lock_ph')}"><button id="lockGo" class="hot cut"${busy}>${tH('lock_submit')}</button></div>${info}</div>`;
 }
+/* 지금 내가 풀고 있는 자물쇠 · 갈라진 길에서는 내 길의 장면 (그리기 · 누르기 · 제출이 같은 열쇠를 쓰도록) */
+function lockCtx(){const s0=curS();if(!s0||s0.ended)return null;const solo=!!s0.sp,sc=solo?mySub(s0):sceneOf(s0);if(!sc||sc.kind!=='lock')return null;
+  return{solo,sc,s:solo?{...s0,scene:sc.id,tries:(s0.sp[speaker]||{}).k||0}:s0}}
 async function submitLock(){
-  const s0=curS();if(!s0||s0.ended||!speaker||readyBusy)return;const solo=!!s0.sp,sc=solo?mySub(s0):sceneOf(s0);if(!sc||sc.kind!=='lock')return;
-  const s=solo?{...s0,scene:sc.id,tries:s0.sp[speaker].k}:s0;
+  if(!speaker||readyBusy)return;const L=lockCtx();if(!L)return;const{solo,sc,s}=L;
   const lk=sc.lock,u=lockState(s,lk);let v,shown;
   if(lk.mode==='dial'){v=u.dial.slice();shown=u.dial.map(i=>lk.syms[i]).join(lk.syms.some(x=>x.length>1)?' · ':'')}
   else if(lk.mode==='order'){if(u.ord.length!==lk.pieces.length)return;v=u.ord.slice();shown=u.ord.map(i=>lk.pieces[i]).join(' → ')}
@@ -459,7 +461,7 @@ async function submitLock(){
 }
 document.addEventListener('click',e=>{
   if(e.target.closest('#lockGo')){submitLock();return}
-  const s=curS(),sc=s&&sceneOf(s);if(!sc||sc.kind!=='lock')return;const u=lockState(s,sc.lock);
+  const L=lockCtx();if(!L)return;const{s,sc}=L,u=lockState(s,sc.lock);
   const d=e.target.closest('[data-dial]');if(d){const i=+d.dataset.dial,n=sc.lock.syms.length;u.dial[i]=(u.dial[i]+Number(d.dataset.d)+n)%n;renderStage();return}
   const a=e.target.closest('[data-ord-add]');if(a){u.ord.push(+a.dataset.ordAdd);renderStage();return}
   const r=e.target.closest('[data-ord-del]');if(r){u.ord.splice(+r.dataset.ordDel,1);renderStage();return}

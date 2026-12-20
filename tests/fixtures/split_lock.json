@@ -1,0 +1,83 @@
+{
+ "v": 1,
+ "title": "갈라진 길 자물쇠",
+ "roles": [
+  "기록자",
+  "길잡이"
+ ],
+ "vars": [],
+ "nodes": {
+  "st": {
+   "t": "start",
+   "x": 0,
+   "y": 0,
+   "next": "SP"
+  },
+  "SP": {
+   "t": "split",
+   "x": 200,
+   "y": 0,
+   "p0": "DA",
+   "p1": "OB"
+  },
+  "DA": {
+   "t": "lock",
+   "x": 400,
+   "y": -120,
+   "name": "다이얼 상자",
+   "icon": "lock",
+   "goal": "두 자리 다이얼",
+   "mode": "dial",
+   "dw": 2,
+   "dset": "num",
+   "ah": [
+    "2030f293d0678a64afabbbb5f2ba6603a5dd9a4a987adf63b7fb4f24ad7ca60a"
+   ],
+   "hintAt": 0,
+   "hint": "",
+   "failAt": 3,
+   "okNext": "J",
+   "noNext": "J",
+   "clue1": "",
+   "clue2": ""
+  },
+  "OB": {
+   "t": "lock",
+   "x": 400,
+   "y": 120,
+   "name": "그림 조각",
+   "icon": "lock",
+   "goal": "순서대로 건다",
+   "mode": "order",
+   "op": [
+    "가",
+    "나",
+    "다"
+   ],
+   "ah": [
+    "ce84f5d1e0c58394ca4c1e57c8d6df2e704cab32115043e250f78be93890a7c7"
+   ],
+   "hintAt": 0,
+   "hint": "",
+   "failAt": 0,
+   "okNext": "J",
+   "noNext": "",
+   "clue1": "",
+   "clue2": ""
+  },
+  "J": {
+   "t": "join",
+   "x": 600,
+   "y": 0,
+   "next": "E"
+  },
+  "E": {
+   "t": "end",
+   "x": 800,
+   "y": 0,
+   "name": "끝",
+   "kind": "normal",
+   "body": "끝."
+  }
+ }
+}
