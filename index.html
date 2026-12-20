@@ -859,14 +859,17 @@ body.locked #gate{display:flex}
 .card.lockc>.ic{width:auto!important;padding:0!important;background:none!important}
 .card.lockc>.ic svg{width:40px;height:40px}
 .card.lockc .tx{width:100%;display:flex;flex-direction:column;align-items:center;gap:10px}
-[data-card=slab] .card.lockc{padding:18px 16px!important}[data-card=slab] .card.lockc .tx{padding:0}
+[data-card=slab] .card.lockc{padding:18px 16px!important}[data-card=slab] .card.lockc.lk-live{padding-bottom:26px!important}[data-card=slab] .card.lockc .tx{padding:0}
 .lk-desc{font-size:13px;line-height:1.55;color:var(--k-mute,var(--mute));max-width:420px}
 .lk-desc b{display:block;font-weight:600;color:var(--k-ink,var(--ink));font-size:13.5px;margin-bottom:2px}
 .lockc .lpiece{text-align:left;width:min(100%,420px)}
 .lk-live .lockui{width:100%}
 .lockc .dial{gap:6px}.lockc .dial .wh{gap:3px}
 .lockc .dial .wh b{min-width:34px;height:36px;font-size:17px;border-radius:7px;padding:0 4px}
-.lockc .dial .wh button{width:34px;height:22px;min-height:22px;font-size:10px}
+.lockc .dial .wh button{width:34px;height:22px;min-height:22px;padding:0;font-size:11px;line-height:1;background:transparent!important;border:0!important;box-shadow:none!important;clip-path:none!important;color:var(--k-mute,var(--mute));opacity:.75;cursor:pointer}
+.lockc .dial .wh button:hover,.lockc .dial .wh button:focus-visible{opacity:1;color:var(--hot);outline:0}
+.lockc .lk-left{position:absolute;right:14px;bottom:10px;font:500 12px "IBM Plex Mono",monospace;letter-spacing:.04em;color:var(--k-mute,var(--mute))}
+.lockc.lk-live{padding-bottom:26px}
 /* 자물쇠 버튼(열기 · 제출 · 다시 고르기 · 소지품 열기)은 '판정 굴리기'처럼 작고 납작하게 */
 .lockc #lockGo,.lockc [data-ord-reset],.lockc [data-bag-open]{height:34px;min-height:34px;min-width:0;padding:0 16px;border-radius:3px;clip-path:none;font:600 14px "IBM Plex Sans KR",sans-serif;box-shadow:none}
 .lockc [data-ord-reset]{background:transparent;color:var(--k-mute,var(--mute));font-weight:500;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 26%,transparent)}
@@ -1846,7 +1849,7 @@ const LOCKUI={key:'',txt:'',dial:[],ord:[]};
 function lockState(s,lk){const k=s.id+'|'+s.scene+'|'+s.log.length;if(LOCKUI.key.split('|').slice(0,2).join('|')!==s.id+'|'+s.scene){LOCKUI.key=k;LOCKUI.txt='';LOCKUI.dial=Array(lk.wheels).fill(0);LOCKUI.ord=[]}return LOCKUI}
 function lockHTML(s,sc,desc=''){
   const lk=sc.lock,u=lockState(s,lk),left=lk.failAt?Math.max(0,lk.failAt-s.tries):0,busy=readyBusy?' disabled':'';
-  const info=`<p class="small" style="margin:0">${tH('lock_any')}${lk.failAt?' · '+tH('lock_left',{횟수:left}):''}</p>`;
+  const info=lk.failAt?`<span class="lk-left" role="note" aria-label="${tH('lock_left',{횟수:left})}" title="${tH('lock_left',{횟수:left})}">${Math.min(lk.failAt,lk.failAt-left)}/${lk.failAt}</span>`:'';   /* 쓴 기회 / 전체 · 카드 오른쪽 아래 */
   if(lk.mode==='item')return`<div class="lockui">${desc}<p class="small" style="margin:0">${tH('lock_item_hint')}</p><div class="row"><button class="hot cut" data-bag-open>${tH('bag_open')}</button></div></div>`;
   if(lk.mode==='dial')return`<div class="lockui">${desc}<div class="dial">${u.dial.map((v,i)=>`<div class="wh"><button class="cut" data-dial="${i}" data-d="-1" aria-label="${tH('dial_up')}">▲</button><b>${esc(lk.syms[v]||'')}</b><button class="cut" data-dial="${i}" data-d="1" aria-label="${tH('dial_dn')}">▼</button></div>`).join('')}</div><button id="lockGo" class="hot cut"${busy}>${tH('lock_open')}</button>${info}</div>`;
   if(lk.mode==='order'){const pool=lk.pieces.map((p,i)=>i).filter(i=>!u.ord.includes(i));
