@@ -844,9 +844,9 @@ body.locked #gate{display:flex}
 .card.k-chk{flex-direction:column;align-items:center;text-align:center;gap:6px}
 .k-chk .k-d6{position:relative;width:220px;max-width:100%;display:grid;place-items:center}
 .k-chk .d6{width:200px;height:auto;display:block}
-.k-chk .d6 .f{fill:color-mix(in srgb,var(--hot) 6%,transparent);stroke:color-mix(in srgb,var(--hot) 40%,transparent);stroke-width:1.3;stroke-linejoin:round}
-.k-chk .d6 .f.t{fill:color-mix(in srgb,var(--hot) 10%,transparent)}.k-chk .d6 .f.r{fill:color-mix(in srgb,var(--hot) 3%,transparent)}
-.k-chk .d6 .p{fill:color-mix(in srgb,var(--hot) 22%,transparent)}
+.k-chk .d6 .f{fill:color-mix(in srgb,var(--ink) 5%,transparent);stroke:color-mix(in srgb,var(--ink) 9%,transparent);stroke-width:1.2;stroke-linejoin:round}
+.k-chk .d6 .f.t{fill:color-mix(in srgb,var(--ink) 8%,transparent)}.k-chk .d6 .f.r{fill:color-mix(in srgb,var(--ink) 3%,transparent)}
+.k-chk .d6 .p{fill:color-mix(in srgb,var(--ink) 9%,transparent)}
 .k-chk .k-ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:0 4px;
   text-shadow:0 0 6px var(--k-bg),0 0 12px var(--k-bg),0 0 2px var(--k-bg)}
 .k-chk .k-g1{font:600 16px/1.45 var(--fa,"IBM Plex Sans KR"),sans-serif;color:var(--ink);max-width:260px}
@@ -864,6 +864,9 @@ body.locked #gate{display:flex}
 .lk-desc b{display:block;font-weight:600;color:var(--k-ink,var(--ink));font-size:13.5px;margin-bottom:2px}
 .lockc .lpiece{text-align:left;width:min(100%,420px)}
 .lk-live .lockui{width:100%}
+.lockc .dial{gap:6px}.lockc .dial .wh{gap:3px}
+.lockc .dial .wh b{min-width:34px;height:36px;font-size:17px;border-radius:7px;padding:0 4px}
+.lockc .dial .wh button{width:34px;height:22px;min-height:22px;font-size:10px}
 
 /* ===== 리디자인 3단계 · 플레이 화면 ===== */
 #play .feedwrap{max-width:780px;padding-top:24px}
@@ -1667,7 +1670,7 @@ function entry(e,live){
     if(e.why==='lose')return`<div class="coinlog"><span class="pd" aria-hidden="true"></span><span class="ct">${esc(e.total>0?t('item_lose',{아이템:e.name,개수:e.n,어디:wh}):t('item_lose_all',{아이템:e.name,어디:wh}))}</span></div>`;
     return`<div class="card clue itm bare"><div class="tx"><span class="lab">${tH(e.to==='C'?'item_get_c':'item_get_me')}</span><h3>${esc(e.name)}${e.n>1?` ×${e.n}`:''}</h3>${e.text?`<div class="goal rich">${YullEditor.rich(e.text,esc)}</div>`:''}</div></div>`}
   if(e.t==='use'){const pl=(NAMEVIEW||(ROOM&&ROOM.players))||{},nm=esc((pl[e.who]&&((pl[e.who].nick||'').trim()||pl[e.who].name))||e.pname||e.who);
-    return`<div class="card clue itm use${e.miss!=null?' miss':''}">${ICD(e.icon||'none')}<div class="tx"><span class="lab">${tH('item_use',{이름:nm})}${Array.isArray(e.left)?`<span class="ileft">${tH('item_left',{아이템:esc(e.name),전:e.left[0],후:e.left[1]})}</span>`:''}</span><h3>${esc(e.name)}</h3>${e.text?`<div class="goal rich">${YullEditor.rich(e.text,esc)}</div>`:''}${e.miss?`<p class="imiss">${NT(e.miss)}</p>`:''}${e.go?`<span class="igo">${tH('item_go')}</span>`:''}</div></div>`}
+    return`<div class="card clue itm use bare${e.miss!=null?' miss':''}"><div class="tx"><span class="lab">${tH('item_use',{이름:nm})}${Array.isArray(e.left)?`<span class="ileft">${tH('item_left',{아이템:esc(e.name),전:e.left[0],후:e.left[1]})}</span>`:''}</span><h3>${esc(e.name)}</h3>${e.text?`<div class="goal rich">${YullEditor.rich(e.text,esc)}</div>`:''}${e.miss?`<p class="imiss">${NT(e.miss)}</p>`:''}${e.go?`<span class="igo">${tH('item_go')}</span>`:''}</div></div>`}
   if(e.t==='give'){const pl=(NAMEVIEW||(ROOM&&ROOM.players))||{},nm=w=>w==='C'?t('item_give_c'):(pl[w]&&((pl[w].nick||'').trim()||pl[w].name))||w;
     return`<div class="coinlog"><span class="pd" aria-hidden="true"></span><span class="ct">${esc(t('item_give_line',{보낸:nm(e.from),받은:nm(e.to),아이템:e.name}))}</span></div>`}
   if(e.t==='secret')return`<div class="card clue secret">${ICD(e.icon)}<div class="tx"><span class="lab">${tH('secret_label')}</span><div class="goal rich">${YullEditor.rich(e.text,esc)}</div></div></div>`;
@@ -1840,10 +1843,10 @@ function lockHTML(s,sc,desc=''){
   const lk=sc.lock,u=lockState(s,lk),left=lk.failAt?Math.max(0,lk.failAt-s.tries):0,busy=readyBusy?' disabled':'';
   const info=`<p class="small" style="margin:0">${tH('lock_any')}${lk.failAt?' · '+tH('lock_left',{횟수:left}):''}</p>`;
   if(lk.mode==='item')return`<div class="lockui">${desc}<p class="small" style="margin:0">${tH('lock_item_hint')}</p><div class="row"><button class="hot cut" data-bag-open>${tH('bag_open')}</button></div></div>`;
-  if(lk.mode==='dial')return`<div class="lockui"><div class="dial">${u.dial.map((v,i)=>`<div class="wh"><button class="cut" data-dial="${i}" data-d="-1" aria-label="${tH('dial_up')}">▲</button><b>${esc(lk.syms[v]||'')}</b><button class="cut" data-dial="${i}" data-d="1" aria-label="${tH('dial_dn')}">▼</button></div>`).join('')}</div>${desc}<button id="lockGo" class="hot cut"${busy}>${tH('lock_open')}</button>${info}</div>`;
+  if(lk.mode==='dial')return`<div class="lockui">${desc}<div class="dial">${u.dial.map((v,i)=>`<div class="wh"><button class="cut" data-dial="${i}" data-d="-1" aria-label="${tH('dial_up')}">▲</button><b>${esc(lk.syms[v]||'')}</b><button class="cut" data-dial="${i}" data-d="1" aria-label="${tH('dial_dn')}">▼</button></div>`).join('')}</div><button id="lockGo" class="hot cut"${busy}>${tH('lock_open')}</button>${info}</div>`;
   if(lk.mode==='order'){const pool=lk.pieces.map((p,i)=>i).filter(i=>!u.ord.includes(i));
-    return`<div class="lockui"><div class="ordset">${u.ord.length?u.ord.map((i,k)=>`<button class="ordc on" data-ord-del="${k}"><i>${k+1}</i>${esc(lk.pieces[i])}</button>`).join(''):`<small>${tH('ord_empty')}</small>`}</div><div class="ordpool">${pool.map(i=>`<button class="ordc" data-ord-add="${i}">${esc(lk.pieces[i])}</button>`).join('')}</div>${desc}<div class="row"><button class="cut" data-ord-reset${u.ord.length?'':' disabled'}>${tH('ord_reset')}</button><button id="lockGo" class="hot cut"${u.ord.length===lk.pieces.length?busy:' disabled'}>${tH('lock_submit')}</button></div>${info}</div>`}
-  return`<div class="lockui"><div class="row lockrow"><input id="lockIn" maxlength="60" autocomplete="off" value="${esc(u.txt)}" placeholder="${tH('lock_ph')}"><button id="lockGo" class="hot cut"${busy}>${tH('lock_submit')}</button></div>${desc}${info}</div>`;
+    return`<div class="lockui">${desc}<div class="ordset">${u.ord.length?u.ord.map((i,k)=>`<button class="ordc on" data-ord-del="${k}"><i>${k+1}</i>${esc(lk.pieces[i])}</button>`).join(''):`<small>${tH('ord_empty')}</small>`}</div><div class="ordpool">${pool.map(i=>`<button class="ordc" data-ord-add="${i}">${esc(lk.pieces[i])}</button>`).join('')}</div><div class="row"><button class="cut" data-ord-reset${u.ord.length?'':' disabled'}>${tH('ord_reset')}</button><button id="lockGo" class="hot cut"${u.ord.length===lk.pieces.length?busy:' disabled'}>${tH('lock_submit')}</button></div>${info}</div>`}
+  return`<div class="lockui">${desc}<div class="row lockrow"><input id="lockIn" maxlength="60" autocomplete="off" value="${esc(u.txt)}" placeholder="${tH('lock_ph')}"><button id="lockGo" class="hot cut"${busy}>${tH('lock_submit')}</button></div>${info}</div>`;
 }
 async function submitLock(){
   const s0=curS();if(!s0||s0.ended||!speaker||readyBusy)return;const solo=!!s0.sp,sc=solo?mySub(s0):sceneOf(s0);if(!sc||sc.kind!=='lock')return;
@@ -2585,7 +2588,7 @@ function chkParts(s,sc,solo){const tg=`<b class="k-n">${sc.check.target}</b>`,bs
   const g=w===0?(bs?tH('k_gb_hi'):tH('k_g_hi',{목표:tg})):w===1?(bs?tH('k_gb_first'):tH('k_g_first',{목표:tg})):(bs?tH('k_gb_one'):tH('k_g_one',{목표:tg}));
   const who=w===0?tH('k_w_both'):w===1?tH('k_w_first'):w>=4?tH('k_w_pick',{이름:esc(slotNick(s.cast||'A')),방식:tH(w===5?'pick_alt':'pick_coin')}):rl.length===1?tH('k_w_one',{이름:esc(slotNick(rl[0]))}):tH('k_w_one',{이름:esc(rn[w-2]||'')});
   return{g,w:who,b:bs?bandTxt(sc):''}}
-const kChk=(p,row)=>`<div class="card k-act bare k-chk"><span class="lab">${tH('k_chk_lab')}</span><div class="k-d6">${D6}<div class="k-ov"><span class="k-g1">${p.g}</span><span class="k-g2">${p.w}</span>${p.b?`<small class="k-g3">${p.b}</small>`:''}</div></div><div class="k-row">${row}</div></div>`;
+const kChk=(p,row)=>`<div class="card k-act bare k-chk"><span class="lab">${tH('k_chk_lab')}</span><div class="k-d6">${D6}<div class="k-ov"><span class="k-g1">${p.g}</span><span class="k-g2">${p.w}</span></div></div><div class="k-row">${row}</div></div>`;
 function chkBody(s,sc){const w=chkW(s),tg=`<b class="k-n">${sc.check.target}</b>`,rn=scen(s.src).roles;
   if(sc.check.bands)return w>=4?tH('k_band_pick',{이름:esc(slotNick(s.cast||'A')),구간:bandTxt(sc)}):w>=2?tH('k_band_role',{역할:esc(rn[w-2]||''),구간:bandTxt(sc)}):w?tH('k_band_first',{구간:bandTxt(sc)}):tH('k_band',{구간:bandTxt(sc)});
   return w>=4?tH('k_chk_pick',{이름:esc(slotNick(s.cast||'A')),방식:tH(w===5?'pick_alt':'pick_coin'),목표:tg}):w>=2?tH('k_chk_role',{역할:esc(rn[w-2]||''),목표:tg}):w?tH('k_chk_first',{목표:tg}):tH('k_chk',{목표:tg})}
