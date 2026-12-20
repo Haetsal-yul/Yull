@@ -1549,12 +1549,15 @@ function av(pid,name,color,cls){
   const n=(p&&p.name)||name||'?';
   return`<span class="av ${cls||''}" style="background:${col((p&&p.color)||color)}" aria-hidden="true">${esc([...n][0]||'?')}</span>`;
 }
+/* 두 사람을 나란히 보여줄 때 순서: 공수가 정해졌으면 공 → 수 (리버시블 · 포지션 없음이면 A → B) */
+const ORDP=p=>p&&!p.r&&p.g==='B'?['B','A']:['A','B'];
+const ORD=s=>ORDP((s&&s.pos)||(ROOM&&ROOM.state&&ROOM.state.pos)||null);
 let JPOS=null;   /* 판정 카드 좌우: 지금 그리는 기록의 포지션 */
 const jLeft=()=>JPOS&&!JPOS.r&&JPOS.g?JPOS.g:'A';
 const jDie=(v,roll,side)=>`<div class="die${roll?' rolling':''}" data-side="${side}"><span class="shd"></span><div class="body">${DIE}<span class="num" data-v="${esc(String(v))}">${roll?'':esc(String(v))}</span></div></div>`;
 const jSlot=(v,roll,side,nm)=>`<div class="jd ${side}">${jDie(v,roll,side)}<span class="jn">${esc(nm||'')}</span></div>`;
 const jEmpty=side=>`<div class="jd ${side} empty"><svg class="jgh" width="56" height="60" viewBox="0 0 56 60" aria-hidden="true"><path d="M28 3l23 13v28L28 57 5 44V16z"/></svg><span class="jn"></span></div>`;
-const diceWho=e=>{const P=e._pair?[[e._pair.who,e._pair.total],[e.who,e.total]]:[[e.who,e.total]];
+const diceWho=e=>{const o=ORDP(JPOS),P=(e._pair?[[e._pair.who,e._pair.total],[e.who,e.total]]:[[e.who,e.total]]).sort((x,y)=>o.indexOf(x[0])-o.indexOf(y[0]));
   return`<div class="k-row"><div class="k-who">${P.map(([w,v])=>kp(w,true,String(Number(v)))).join('')}</div></div>`};
 function entry(e,live){
   if(e.t==='scene'&&e.mission!=null&&live&&!MREV.has(e.id))return`<div class="mgate"><button class="hot cut" data-mrev="${esc(e.id)}">${tH('mission_open')}</button><small>${tH('mission_arrived')}</small></div>`;
@@ -2015,7 +2018,7 @@ async function confirmGate(){
     if(!gateDone(gi,rl,pk))return null;
     if(!rd0[you]||rd0[me])return{state:{...st,ready:{...rd0,[me]:!rd0[me]}},logs:[]};
     const p=pk.A,pos0=gi.po?{g:p==='R'?'A':p,r:p==='R'}:null,pl=rd.players||{},nm=w=>((pl[w]&&((pl[w].nick||'').trim()||pl[w].name))||w).slice(0,20);
-    const cast=gi.ro?['A','B'].map(w=>`${nm(w)} · ${ps.roles[rl[w]]}`.slice(0,40)):[];
+    const cast=gi.ro?ORDP(pos0).map(w=>`${nm(w)} · ${ps.roles[rl[w]]}`.slice(0,40)):[];
     const pre=[...(gi.po?[{t:'posc',id:uid(),g:pos0.g,why:p==='R'?'revset':'set'}]:[]),{t:'open',id:uid(),title:(rd.title||ps.title||'').slice(0,60),...(cast.length?{cast}:{})},{t:'wait',id:uid(),sec:2,q:true}];
     return moveTo(rd,YullEditor.leadNotices(ps.nodes,ps.startPtr).ptr,[],gi.ro?rl:{...NONE},pos0,pre);
   });
@@ -2171,7 +2174,7 @@ function renderTyping(){const s=curS(),a=$('#typing'),b=$('#oocTyping');if(!a||!
   if(!s||s.ended){a.innerHTML=b.innerHTML='';return}
   const now=Date.now(),dots='<i aria-hidden="true"><b></b><b></b><b></b></i>',line=(w,me)=>`<span class="ty${me?' me':''}">${dots}${tH(me?'typing_me':'typing_other',{이름:esc(slotName(w))})}</span>`;
   const out={ic:[],ooc:[]};let next=0;
-  ['A','B'].forEach(w=>{if(w===speaker){if(TYPME.ch&&now-TYPME.t<TYP_SHOW)out[TYPME.ch].push(line(w,true));return}
+  ORD(s).forEach(w=>{if(w===speaker){if(TYPME.ch&&now-TYPME.t<TYP_SHOW)out[TYPME.ch].push(line(w,true));return}
     if(ROOM&&ROOM.local)return;const v=TYP[w];if(!v||!v.ch||v.by===ME.uid)return;const left=TYP_SHOW-(now-v.t);if(left<=0)return;
     if(v.ch==='ic'&&s.sp)return;if(v.ch==='ooc'&&oocMuted(s))return;out[v.ch].push(line(w,false));next=next?Math.min(next,left):left});
   a.innerHTML=out.ic.join('');b.innerHTML=out.ooc.join('');if(next)typRT=setTimeout(renderTyping,next+50)}
@@ -2516,7 +2519,7 @@ function stageCards(s){
   const coinWait=isM&&sc.parts&&(!s.cast||[...COINANIM].some(([id,t0])=>Date.now()-t0<COIN_MS));
   let out='';
   if(sc.check&&!s.check){const w=chkW(s),du=s.duel||NONE,lab=tH('k_chk_lab');
-    const rollers=w===0||w===1?['A','B']:w>=4?[s.cast||'A']:['A','B'].filter(x=>!s.roles||s.roles.A==null||s.roles[x]===w-2);
+    const rollers=w===0||w===1?ORD(s):w>=4?[s.cast||'A']:ORD(s).filter(x=>!s.roles||s.roles.A==null||s.roles[x]===w-2);
     const ppl=rollers.map(x=>kp(x,du[x]!=null,du[x]!=null?tH('k_rolled'):tH('check_none'))).join('');
     const mine=du[speaker]!=null,can=rollerOk(w,s,speaker);
     const btn=!can?`<span class="k-st">${tH('roll_check_role_wait',{역할:esc(w>=4?slotNick(s.cast||other(speaker)):scen(s.src).roles[w-2]||'')})}</span>`:mine?`<span class="k-st">${tH('roll_check_wait')}</span>`:`<button id="rollchk" class="k-hot">${tH('k_roll')}</button>`;
@@ -2531,7 +2534,7 @@ function stageCards(s){
     const lbl=isM?'k_go_mis':last?'k_go_end':'k_go_next';
     const btn=speaker?`<button class="k-hot${me?' k-off':''}" data-ready="${speaker}" aria-pressed="${me}">${tH(me?'k_go_cancel':lbl)}</button>`:'';
     /* 누른 사람만 글자로: '서하 준비 완료' · 취소하면 사라짐 */
-    const fs=['A','B'].filter(w=>s.ready[w]),rk=isM?'k_rd_mis':last?'k_rd_end':'k_rd_next';
+    const fs=ORD(s).filter(w=>s.ready[w]),rk=isM?'k_rd_mis':last?'k_rd_end':'k_rd_next';
     out+=`<div class="k-next">${fs.map(w=>`<span class="k-rd">${tH(rk,{이름:esc(slotNick(w))})}</span>`).join('')}${btn}</div>`}
   return out;
 }
@@ -2552,8 +2555,8 @@ function soloCard(s){
 function sideLines(s){const L=[];if(!s||s.ended)return L;
   const ps=scen(s.src),gateOn=s.scene==='^';
   if(s.sp){const you=other(speaker),ys=s.sp[you]||{},J=id=>ps.nodes[id]&&ps.nodes[id].t==='join',nm=J(ys.s)?t('sp_at_join'):((ps.scenes.find(y=>y.id===ys.s)||{}).name||'');L.push(tH('k_side_peer',{이름:esc(slotNick(you)),장면:NT(nm)}))}
-  const rn=roleNames(s);if(rn&&s.roles&&s.roles.A!=null&&s.roles.B!=null)L.push(tH('k_side_roles',{A:esc(slotNick('A')),역할A:esc(rn[s.roles.A]),B:esc(slotNick('B')),역할B:esc(rn[s.roles.B])}));
   if(s.pos&&!gateOn)L.push(tH(s.pos.r?'k_side_pos_rev':'k_side_pos',posNames(s.pos.g,s.players)));
+  const rn=roleNames(s),[o1,o2]=ORD(s);if(rn&&s.roles&&s.roles.A!=null&&s.roles.B!=null)L.push(tH('k_side_roles',{A:esc(slotNick(o1)),역할A:esc(rn[s.roles[o1]]),B:esc(slotNick(o2)),역할B:esc(rn[s.roles[o2]])}));
   const cl=(s.clues||[]).filter(c=>!c.startsWith('chk:'));if(cl.length)L.push(tH('k_side_clues',{단서:esc(cl.join(', '))}));
   return L}
 function renderSide(s){
