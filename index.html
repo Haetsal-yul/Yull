@@ -424,30 +424,51 @@ select{border-radius:10px}
 /* 영수증: 각진 종이 · 고정폭 이름표 · 아래쪽 톱니 */
 [data-card=receipt] .card{border-radius:0;margin-bottom:6px;box-shadow:none}
 [data-card=receipt] .card::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:6px;background:linear-gradient(135deg,var(--k-bg) 50%,transparent 50%) 0 0/10px 6px,linear-gradient(225deg,var(--k-bg) 50%,transparent 50%) 0 0/10px 6px}
-[data-card=receipt][data-paper=line] .card::after{background:linear-gradient(135deg,var(--k-edge) 50%,transparent 50%) 0 0/10px 6px,linear-gradient(225deg,var(--k-edge) 50%,transparent 50%) 0 0/10px 6px;height:1px;bottom:-1px}
-[data-card=receipt][data-paper=line] .card{box-shadow:inset 0 0 0 1px var(--k-edge);margin-bottom:0}
 [data-card=receipt] .card .lab,[data-card=type] .card .lab{font-family:"IBM Plex Mono","IBM Plex Sans KR",monospace;letter-spacing:.06em}
 /* 모서리 눈금: 면 없이 네 귀퉁이 ㄱ자 표시만 (종이 농도와 상관없이 바탕 위에 바로) */
-[data-card=ticks] .card{--k-bg:transparent;--k-ink:var(--ink);--k-mute:var(--mute);--k-die:var(--hot);--k-num:var(--on);--tk:color-mix(in srgb,var(--ink) 45%,transparent);--k-ok:var(--ok);border-radius:0;box-shadow:none;
-  background:linear-gradient(var(--tk),var(--tk)) left top/10px 1px no-repeat,linear-gradient(var(--tk),var(--tk)) left top/1px 10px no-repeat,linear-gradient(var(--tk),var(--tk)) right top/10px 1px no-repeat,linear-gradient(var(--tk),var(--tk)) right top/1px 10px no-repeat,
-  linear-gradient(var(--tk),var(--tk)) left bottom/10px 1px no-repeat,linear-gradient(var(--tk),var(--tk)) left bottom/1px 10px no-repeat,linear-gradient(var(--tk),var(--tk)) right bottom/10px 1px no-repeat,linear-gradient(var(--tk),var(--tk)) right bottom/1px 10px no-repeat}
+[data-card=ticks] .card{--k-bg:transparent;--k-ink:var(--ink);--k-mute:var(--mute);--k-die:var(--hot);--k-num:var(--on);--tk:color-mix(in srgb,var(--ink) 45%,transparent);--k-ok:var(--ok);--tl:10px;--a:var(--tl);--b:var(--tl);--c:var(--tl);--d:var(--tl);border-radius:0;box-shadow:none;
+  background:linear-gradient(var(--tk),var(--tk)) left top/var(--a) 1px no-repeat,linear-gradient(var(--tk),var(--tk)) left top/1px var(--a) no-repeat,linear-gradient(var(--tk),var(--tk)) right top/var(--b) 1px no-repeat,linear-gradient(var(--tk),var(--tk)) right top/1px var(--b) no-repeat,
+  linear-gradient(var(--tk),var(--tk)) left bottom/var(--c) 1px no-repeat,linear-gradient(var(--tk),var(--tk)) left bottom/1px var(--c) no-repeat,linear-gradient(var(--tk),var(--tk)) right bottom/var(--d) 1px no-repeat,linear-gradient(var(--tk),var(--tk)) right bottom/1px var(--d) no-repeat}
 [data-card=ticks] .die .ed{stroke:var(--bg)}
 /* 타자기: 각진 종이 · 고정폭 이름표 + 점선 밑줄 */
 [data-card=type] .card{border-radius:0;box-shadow:none}
-[data-card=type][data-paper=line] .card{box-shadow:inset 0 0 0 1px var(--k-edge)}
 [data-card=type] .card .lab{display:block;padding-bottom:4px;margin-bottom:6px;border-bottom:1px dotted color-mix(in srgb,var(--k-ink) 35%,transparent)}
 /* 석판: 아이콘 칸을 진한 면으로 나눈 두 칸 */
 [data-card=slab] .card{padding:0!important;gap:0;border-radius:3px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--k-edge)}
-[data-card=slab] .card .ic{width:60px;padding:14px 0;align-items:flex-start;background:color-mix(in srgb,var(--k-ink) 9%,transparent)}
-[data-card=slab] .card.judge .ic{width:84px;align-items:center}
+[data-card=slab] .card .ic{width:84px;padding:14px 0;background:color-mix(in srgb,var(--k-ink) 9%,transparent)}
 [data-card=slab] .card .tx{padding:14px 16px}
-.card .ic.nil{display:none}[data-card=slab] .card .ic.nil{display:flex}
-/* 종이 농도: 진하게(테마 종이색) · 은은하게(바탕에 글자색 7%) · 선만(테두리와 스킨 장식만) — 스킨 모양은 그대로 */
+.card .ic{width:56px}   /* 아이콘 칸은 모든 카드에서 주사위 칸과 같은 폭 · 아이콘이 없어도 자리를 비워 글 줄을 맞춤 */
+/* 카드 종류별 변주: 고른 모양은 그대로, 종류마다 장식만 조금씩 다르게
+   장면 · 선택지 · 잠긴 문 = 기본 / 단서 / 아이템 / 비밀 쪽지 / 판정 / 행동(판정 차례 · 다음으로 등) */
+[data-card=glass] .card.clue:not(.itm):not(.secret){box-shadow:none;outline:1px dashed color-mix(in srgb,var(--k-ink) 32%,transparent);outline-offset:-1px}
+[data-card=glass] .card.itm{--e2:color-mix(in srgb,var(--k-ink) 26%,transparent);box-shadow:inset 0 0 0 1px var(--e2),inset 0 0 0 4px var(--k-bg),inset 0 0 0 5px var(--e2)}
+[data-card=glass] .card.secret{background:color-mix(in srgb,var(--k-ink) 11%,var(--k-bg));box-shadow:none;outline:1px dotted color-mix(in srgb,var(--k-ink) 40%,transparent);outline-offset:-1px}
+[data-card=glass] .card.judge{border-radius:2px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--k-ink) 28%,transparent)}
+[data-card=glass] .card.k-act{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--hot) 70%,transparent)}
+[data-card=receipt] .card.clue:not(.itm):not(.secret){margin-top:6px}
+[data-card=receipt] .card.clue:not(.itm):not(.secret)::before{content:"";position:absolute;left:0;right:0;top:-6px;height:6px;background:linear-gradient(45deg,var(--k-bg) 50%,transparent 50%) 0 0/10px 6px,linear-gradient(315deg,var(--k-bg) 50%,transparent 50%) 0 0/10px 6px}
+[data-card=receipt] .card.itm .lab{display:block;padding-bottom:4px;margin-bottom:6px;border-bottom:1px dashed color-mix(in srgb,var(--k-ink) 40%,transparent)}
+[data-card=receipt] .card.secret{margin:6px 0 0}
+[data-card=receipt] .card.secret::after{bottom:auto;top:-6px;background:linear-gradient(45deg,var(--k-bg) 50%,transparent 50%) 0 0/10px 6px,linear-gradient(315deg,var(--k-bg) 50%,transparent 50%) 0 0/10px 6px}
+[data-card=receipt] .card.judge{margin-bottom:0;padding-bottom:22px}
+[data-card=receipt] .card.judge::after{bottom:9px;left:14px;right:14px;height:0;background:none;border-top:1px dashed color-mix(in srgb,var(--k-ink) 30%,transparent)}
+[data-card=ticks] .card.clue:not(.itm):not(.secret){--b:0px;--c:0px}
+[data-card=ticks] .card.itm{--tl:16px}
+[data-card=ticks] .card.secret{--tl:6px;background-color:color-mix(in srgb,var(--ink) 5%,transparent)}
+[data-card=ticks] .card.judge{--tl:18px;--tk:color-mix(in srgb,var(--ink) 70%,transparent)}
+[data-card=ticks] .card.k-act{--tk:var(--hot)}
+[data-card=type] .card.clue:not(.itm):not(.secret) .lab{border-bottom-style:dashed}
+[data-card=type] .card.itm .lab{border-bottom-style:solid}
+[data-card=type] .card.secret .lab{border-bottom:3px double color-mix(in srgb,var(--k-ink) 35%,transparent)}
+[data-card=type] .card.judge .lab,[data-card=type] .card.k-act .lab{border-bottom:1px solid color-mix(in srgb,var(--hot) 60%,transparent)}
+[data-card=slab] .card.clue:not(.itm):not(.secret) .ic{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--k-ink) 10%,transparent) 0 6px,color-mix(in srgb,var(--k-ink) 4%,transparent) 6px 12px)}
+[data-card=slab] .card.itm .ic{background:radial-gradient(color-mix(in srgb,var(--k-ink) 20%,transparent) 1px,transparent 1.6px) 0 0/8px 8px,color-mix(in srgb,var(--k-ink) 6%,transparent)}
+[data-card=slab] .card.secret .ic{background:color-mix(in srgb,var(--k-ink) 17%,transparent)}
+[data-card=slab] .card.judge .ic{background:color-mix(in srgb,var(--hot) 16%,transparent)}
+[data-card=slab] .card.k-act .ic{background:color-mix(in srgb,var(--hot) 9%,transparent)}
+/* 종이 농도: 진하게(테마 종이색) · 은은하게(바탕에 글자색 7%) — 스킨 모양은 그대로 */
 [data-card][data-paper=soft]{--k-bg:color-mix(in srgb,var(--ink) 7%,var(--bg));--k-ink:var(--ink);--k-mute:var(--mute);--k-die:var(--hot);--k-num:var(--on);--k-ok:var(--ok)}
 [data-paper=soft]{--k-edge:color-mix(in srgb,var(--ink) 14%,var(--bg))}
-[data-card][data-paper=line]{--k-bg:transparent;--k-ink:var(--ink);--k-mute:var(--mute);--k-die:var(--hot);--k-num:var(--on);--k-ok:var(--ok)}
-[data-paper=line]{--k-edge:color-mix(in srgb,var(--ink) 30%,var(--bg))}
-[data-paper=line] .die .ed{stroke:var(--bg)}
 #vfeed[data-paper=soft]{--k-bg:color-mix(in srgb,var(--ink) 7%,var(--panel))}
 /* 기록 속 카드는 장면 본문 줄에 맞추고, 제목·아이콘을 장면보다 가볍게 */
 #feed>.card,#vfeed>.card,#stage>.card{margin-left:48px;max-width:560px}
@@ -1288,7 +1309,7 @@ const COLORS=['#ff7a6b','#b49cf0','#6fd3c1','#f2c45a','#7fb2ff','#f28cc0'];
 const FONTS=[['Gowun Batang','고운바탕'],['Noto Serif KR','본명조 (Noto Serif KR)'],['Gowun Dodum','고운돋움'],['IBM Plex Sans KR','IBM Plex Sans KR']];   /* 나눔명조 · 함렛은 목록에서만 뺌 (소품 카드 · 방 카드 숫자에 그대로 씀) */
 const SITE_GROUPS=[['site_g_dark',['plum','deep','graphite','indigo']],['site_g_light',['day','baekja','apricot','lime']],['site_g_sepia',['photo','lamp']]];
 const SITES=[['plum','site_dark','#1b1424','#f3eef8','#e78174','#eee9f3'],['day','site_light','#f6f3fa','#efe8f7','#b8574a','#231a2e'],['deep','site_deep','#081523','#e8f1fc','#ef8f7c','#e5ecf5'],['graphite','site_graphite','#101419','#edf0f4','#e8b36a','#e9ebee'],['indigo','site_indigo','#0c112a','#ebf0fe','#7fd1c4','#e7ebf6'],['baekja','site_baekja','#f5f7f9','#e9edf2','#8a3b5c','#181b1f'],['apricot','site_apricot','#fff2ec','#fce6db','#b23f2f','#26160e'],['lime','site_lime','#f4f7ea','#e9efd6','#9a4a2a','#191c0c'],['photo','site_photo','#f6efe8','#f0e4d7','#6e5236','#23180d'],['lamp','site_lamp','#1c1107','#f7eee7','#e5a85c','#f0eae4']];
-const PAPERS=['soft','bold','line'];
+const PAPERS=['soft','bold'];   /* '선만'은 뺌: 예전에 고른 사람은 '은은하게'로 */
 const CARDS=[['glass','유리 패널'],['receipt','영수증'],['ticks','모서리 눈금'],['type','타자기'],['slab','석판']];
 const CHECK='<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 /* 소품: 쪽지·구겨진 쪽지·노트·편지·문서·휴대폰(메시지·잠금화면) · 처음엔 접힌 카드, 보는 사람마다 눌러서 펼침 */
@@ -1403,7 +1424,7 @@ let S=null,V={site:'auto',card:'glass',fs:'Gowun Batang',fa:'Gowun Dodum',oocSee
 try{S=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
 try{Object.assign(V,JSON.parse(localStorage.getItem(VKEY)||'{}'))}catch(e){}
 {const OLD={hanji:'baekja',film:'graphite',sakura:'apricot',olive:'lamp',mint:'lime',sepia:'photo',cocoa:'lamp'};if(OLD[V.site])V.site=OLD[V.site]}   /* 지운 테마를 쓰던 사람은 가장 비슷한 새 테마로 */
-if(V.site!=='auto'&&!SITES.some(x=>x[0]===V.site))V.site='auto';if(!FONTS.some(f=>f[0]===V.fs))V.fs='Gowun Batang';if(!FONTS.some(f=>f[0]===V.fa))V.fa='Gowun Dodum';if(!CARDS.some(x=>x[0]===V.card))V.card='glass';if(!PAPERS.includes(V.paper))V.paper='soft';delete V.skin;if(!V.vol||typeof V.vol!=='object')V.vol={music:.6,amb:.6};if(!V.audioMap||typeof V.audioMap!=='object')V.audioMap={};if(!V.oocSeen||typeof V.oocSeen!=='object')V.oocSeen={};
+if(V.site!=='auto'&&!SITES.some(x=>x[0]===V.site))V.site='auto';if(!FONTS.some(f=>f[0]===V.fs))V.fs='Gowun Batang';if(!FONTS.some(f=>f[0]===V.fa))V.fa='Gowun Dodum';if(!CARDS.some(x=>x[0]===V.card))V.card='glass';if(!PAPERS.includes(V.paper))V.paper='soft';if(!PAPERS.includes(V.paper))V.paper='soft';delete V.skin;if(!V.vol||typeof V.vol!=='object')V.vol={music:.6,amb:.6};if(!V.audioMap||typeof V.audioMap!=='object')V.audioMap={};if(!V.oocSeen||typeof V.oocSeen!=='object')V.oocSeen={};
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast(t('toast_storage'))}}
 function saveV(){try{localStorage.setItem(VKEY,JSON.stringify(V))}catch(e){}}
 /* ===== 방 상태 ===== */
