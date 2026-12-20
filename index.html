@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#4B2447">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Nanum+Myeongjo:wght@400;700&family=Noto+Serif+KR:wght@400;700&family=Hahmlet:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Nanum+Myeongjo:wght@400;700&family=Noto+Serif+KR:wght@400;700&family=Hahmlet:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
 <style>
 [hidden]{display:none!important}
 /* 사이트 테마: 자정 플럼(기본) · 라이트 · 먹과 한지 · 올리브 다방 · 흑백 필름 · 벚꽃 우유 · 민트 소다 · 세피아 사진 · 코코아 밤 */
@@ -38,8 +38,8 @@
 [data-site=lamp]{--card-edge:#514235;--card-back:#281b10;--card-front:#392b1e;--card-line:#f5ede6;--card-gold:#eec469;--card-mute:#c3b4a9;--card-shadow:0 1px 0 #281b10,0 10px 22px rgba(0,0,0,.38);--felt:#22170d;--rim:#110802}
 :root{--fs:"Gowun Batang";--fa:"Gowun Dodum"}
 /* 카드 4종은 테마 색을 따라간다 */
-[data-card]{--k-bg:var(--card);--k-ink:var(--cink);--k-mute:var(--cmute);--k-die:var(--cink);--k-num:var(--card)}
-[data-card=glass]{--k-bg:var(--glass);--k-ink:var(--ink);--k-mute:var(--mute);--k-die:var(--hot);--k-num:var(--on)}
+[data-card]{--k-bg:var(--card);--k-ink:var(--cink);--k-mute:var(--cmute);--k-die:var(--cink);--k-num:var(--card);--k-edge:color-mix(in srgb,var(--cink) 16%,var(--card))}
+[data-card=glass]{--k-bg:var(--glass);--k-ink:var(--ink);--k-mute:var(--mute);--k-die:var(--hot);--k-num:var(--on);--k-edge:var(--glassline);--k-ok:var(--ok)}
 #feed{--notch:var(--bg)}.cardpv{--notch:var(--feed)}#vfeed{--notch:var(--panel)}#stage{--notch:var(--bg)}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -419,28 +419,34 @@ select{border-radius:10px}
 .card .tx{flex:1;min-width:0}
 .card .ic{flex:none;display:flex;align-items:center;justify-content:center}
 .card .cr{display:none}
-/* E 유리 패널 */
-[data-card=glass] .card{border:1px solid var(--glassline);border-radius:16px}
-/* A 티켓 */
-[data-card=ticket] .card{padding:0;gap:0;border-radius:10px}
-[data-card=ticket] .card .ic{width:68px;padding:12px 0}
-.card .ic.nil{display:none}[data-card=ticket] .card .ic.nil{display:flex}
-[data-card=ticket] .card .tx{flex:1;margin:12px 0;padding:4px 18px;border-left:2px dashed var(--k-mute)}
-[data-card=ticket] .card::before,[data-card=ticket] .card::after{content:"";position:absolute;left:60px;width:18px;height:18px;border-radius:50%;background:var(--notch)}
-[data-card=ticket] .card::before{top:-9px}[data-card=ticket] .card::after{bottom:-9px}
-/* C 타로 프레임 */
-[data-card=tarot] .card{flex-direction:column;align-items:center;text-align:center;gap:8px;border:2px solid var(--frame);outline:1px solid var(--frame);outline-offset:-8px;border-radius:6px;padding:24px 24px 22px}
-[data-card=tarot] .card .cr{display:block;position:absolute;width:8px;height:8px;background:var(--frame);transform:rotate(45deg)}
-[data-card=tarot] .card .cr:nth-of-type(1){top:3px;left:3px}[data-card=tarot] .card .cr:nth-of-type(2){top:3px;right:3px}
-[data-card=tarot] .card .cr:nth-of-type(3){bottom:3px;left:3px}[data-card=tarot] .card .cr:nth-of-type(4){bottom:3px;right:3px}
-/* D 접힌 책장 */
-[data-card=page] .card{border-radius:3px}
-[data-card=page] .card::before{content:"";position:absolute;top:0;right:0;width:30px;height:30px;background:linear-gradient(225deg,var(--notch) 50%,var(--k-mute) 50%);border-bottom-left-radius:4px}
+/* 유리 패널 (기본): 모서리 4px · 1px 선 · 윗변에 아주 옅은 빛 */
+[data-card=glass] .card{border-radius:4px;box-shadow:inset 0 0 0 1px var(--k-edge),inset 0 1px 0 color-mix(in srgb,var(--ink) 10%,transparent)}
+/* 영수증: 각진 종이 · 고정폭 이름표 · 아래쪽 톱니 */
+[data-card=receipt] .card{border-radius:0;margin-bottom:6px;box-shadow:none}
+[data-card=receipt] .card::after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:6px;background:linear-gradient(135deg,var(--k-bg) 50%,transparent 50%) 0 0/10px 6px,linear-gradient(225deg,var(--k-bg) 50%,transparent 50%) 0 0/10px 6px}
+[data-card=receipt][data-paper=line] .card::after{background:linear-gradient(135deg,var(--k-edge) 50%,transparent 50%) 0 0/10px 6px,linear-gradient(225deg,var(--k-edge) 50%,transparent 50%) 0 0/10px 6px;height:1px;bottom:-1px}
+[data-card=receipt][data-paper=line] .card{box-shadow:inset 0 0 0 1px var(--k-edge);margin-bottom:0}
+[data-card=receipt] .card .lab,[data-card=type] .card .lab{font-family:"IBM Plex Mono","IBM Plex Sans KR",monospace;letter-spacing:.06em}
+/* 모서리 눈금: 면 없이 네 귀퉁이 ㄱ자 표시만 (종이 농도와 상관없이 바탕 위에 바로) */
+[data-card=ticks] .card{--k-bg:transparent;--k-ink:var(--ink);--k-mute:var(--mute);--k-die:var(--hot);--k-num:var(--on);--tk:color-mix(in srgb,var(--ink) 45%,transparent);--k-ok:var(--ok);border-radius:0;box-shadow:none;
+  background:linear-gradient(var(--tk),var(--tk)) left top/10px 1px no-repeat,linear-gradient(var(--tk),var(--tk)) left top/1px 10px no-repeat,linear-gradient(var(--tk),var(--tk)) right top/10px 1px no-repeat,linear-gradient(var(--tk),var(--tk)) right top/1px 10px no-repeat,
+  linear-gradient(var(--tk),var(--tk)) left bottom/10px 1px no-repeat,linear-gradient(var(--tk),var(--tk)) left bottom/1px 10px no-repeat,linear-gradient(var(--tk),var(--tk)) right bottom/10px 1px no-repeat,linear-gradient(var(--tk),var(--tk)) right bottom/1px 10px no-repeat}
+[data-card=ticks] .die .ed{stroke:var(--bg)}
+/* 타자기: 각진 종이 · 고정폭 이름표 + 점선 밑줄 */
+[data-card=type] .card{border-radius:0;box-shadow:none}
+[data-card=type][data-paper=line] .card{box-shadow:inset 0 0 0 1px var(--k-edge)}
+[data-card=type] .card .lab{display:block;padding-bottom:4px;margin-bottom:6px;border-bottom:1px dotted color-mix(in srgb,var(--k-ink) 35%,transparent)}
+/* 석판: 아이콘 칸을 진한 면으로 나눈 두 칸 */
+[data-card=slab] .card{padding:0!important;gap:0;border-radius:3px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--k-edge)}
+[data-card=slab] .card .ic{width:60px;padding:14px 0;align-items:flex-start;background:color-mix(in srgb,var(--k-ink) 9%,transparent)}
+[data-card=slab] .card.judge .ic{width:84px;align-items:center}
+[data-card=slab] .card .tx{padding:14px 16px}
+.card .ic.nil{display:none}[data-card=slab] .card .ic.nil{display:flex}
 /* 종이 농도: 진하게(테마 종이색) · 은은하게(바탕에 글자색 7%) · 선만(테두리와 스킨 장식만) — 스킨 모양은 그대로 */
-[data-card][data-paper=soft]{--k-bg:color-mix(in srgb,var(--ink) 7%,var(--bg));--k-ink:var(--ink);--k-mute:var(--mute);--k-die:var(--hot);--k-num:var(--on)}
-[data-paper=soft] .card{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 14%,var(--bg))}
-[data-card][data-paper=line]{--k-bg:transparent;--k-ink:var(--ink);--k-mute:var(--mute);--k-die:var(--hot);--k-num:var(--on)}
-[data-paper=line] .card{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ink) 30%,var(--bg))}
+[data-card][data-paper=soft]{--k-bg:color-mix(in srgb,var(--ink) 7%,var(--bg));--k-ink:var(--ink);--k-mute:var(--mute);--k-die:var(--hot);--k-num:var(--on);--k-ok:var(--ok)}
+[data-paper=soft]{--k-edge:color-mix(in srgb,var(--ink) 14%,var(--bg))}
+[data-card][data-paper=line]{--k-bg:transparent;--k-ink:var(--ink);--k-mute:var(--mute);--k-die:var(--hot);--k-num:var(--on);--k-ok:var(--ok)}
+[data-paper=line]{--k-edge:color-mix(in srgb,var(--ink) 30%,var(--bg))}
 [data-paper=line] .die .ed{stroke:var(--bg)}
 #vfeed[data-paper=soft]{--k-bg:color-mix(in srgb,var(--ink) 7%,var(--panel))}
 /* 기록 속 카드는 장면 본문 줄에 맞추고, 제목·아이콘을 장면보다 가볍게 */
@@ -449,18 +455,7 @@ select{border-radius:10px}
 #feed .card .goal,#vfeed .card .goal,#stage .card .goal{font-size:15px;line-height:1.75}
 #feed .card .lab,#vfeed .card .lab,#stage .card .lab{font-size:12px}
 #feed .card:not(.judge),#vfeed .card:not(.judge),#stage .card:not(.judge){padding:14px 18px}
-[data-card=ticket]:is(#feed,#vfeed,#stage) .card,[data-card=ticket]:is(#feed,#vfeed,#stage) .card:not(.judge){padding:0}
-[data-card=ticket]:is(#feed,#vfeed,#stage) .card .ic{width:56px;padding:10px 0}
-[data-card=ticket]:is(#feed,#vfeed,#stage) .card .tx{margin:10px 0;padding:2px 16px}
-[data-card=ticket]:is(#feed,#vfeed,#stage) .card::before,[data-card=ticket]:is(#feed,#vfeed,#stage) .card::after{left:47px;width:16px;height:16px}
-[data-card=ticket]:is(#feed,#vfeed,#stage) .card::before{top:-8px}[data-card=ticket]:is(#feed,#vfeed,#stage) .card::after{bottom:-8px}
 :is(#feed,#vfeed,#stage) .card .ic svg.lantern{width:26px;height:34px}
-[data-card=tarot]:is(#feed,#vfeed,#stage) .card{padding:18px 20px 16px}
-/* 티켓 · 주사위 카드는 뜯는 칸을 넓게 */
-[data-card=ticket] .card.judge .ic{width:86px}
-[data-card=ticket] .card.judge::before,[data-card=ticket] .card.judge::after{left:77px}
-[data-card=ticket]:is(#feed,#vfeed,#stage) .card.judge .ic{width:86px;padding:12px 0}
-[data-card=ticket]:is(#feed,#vfeed,#stage) .card.judge::before,[data-card=ticket]:is(#feed,#vfeed,#stage) .card.judge::after{left:78px}
 @media(max-width:560px){#feed>.card,#vfeed>.card,#stage>.card{margin-left:0}}
 .papers{display:flex;gap:8px;flex-wrap:wrap}
 .papers button[aria-pressed=true]{background:var(--hot);color:var(--on);font-weight:700}
@@ -485,6 +480,7 @@ select{border-radius:10px}
 @keyframes shake{0%,100%{transform:none}20%{transform:translateX(-4px) rotate(-4deg)}45%{transform:translateX(3px) rotate(3deg)}70%{transform:translateX(-2px)}}
 .judge .res{display:block;font:700 19px/1.35 "Gowun Batang",serif}
 .judge .res.bad{opacity:.8}
+.judge .res.ok{color:var(--k-ok,var(--k-ink))}   /* 성공 글자: 테마 성공색 (종이 '진하게'에선 종이 위 글자색) */
 .judge .out{margin-top:4px}
 .judge .res,.judge .out{transition:opacity .4s ease,transform .4s cubic-bezier(.2,.7,.3,1)}
 .judge .out{transition-delay:.14s}
@@ -938,6 +934,7 @@ header .brand h1.hscenh{margin:0}
 .seg2 button{flex:1;height:36px;min-height:36px;padding:0 6px;border:0;border-left:1px solid var(--line);border-radius:0;background:transparent;color:var(--mute);font:400 13px "IBM Plex Sans KR",sans-serif}
 .seg2 button:first-child{border-left:0}
 .seg2 button[aria-pressed=true]{background:var(--panel);color:var(--ink)}
+@media(max-width:480px){#skins button{white-space:nowrap;padding:0 2px;font-size:12px;letter-spacing:-.01em}}
 @media(max-width:900px){
   .mlay{flex-direction:column;align-items:stretch;gap:20px;padding:14px 12px 24px}
   .mside,.mlog .mlist,.mside2{flex:none}
@@ -1292,7 +1289,7 @@ const FONTS=[['Gowun Batang','고운바탕'],['Noto Serif KR','본명조 (Noto S
 const SITE_GROUPS=[['site_g_dark',['plum','deep','graphite','indigo']],['site_g_light',['day','baekja','apricot','lime']],['site_g_sepia',['photo','lamp']]];
 const SITES=[['plum','site_dark','#1b1424','#f3eef8','#e78174','#eee9f3'],['day','site_light','#f6f3fa','#efe8f7','#b8574a','#231a2e'],['deep','site_deep','#081523','#e8f1fc','#ef8f7c','#e5ecf5'],['graphite','site_graphite','#101419','#edf0f4','#e8b36a','#e9ebee'],['indigo','site_indigo','#0c112a','#ebf0fe','#7fd1c4','#e7ebf6'],['baekja','site_baekja','#f5f7f9','#e9edf2','#8a3b5c','#181b1f'],['apricot','site_apricot','#fff2ec','#fce6db','#b23f2f','#26160e'],['lime','site_lime','#f4f7ea','#e9efd6','#9a4a2a','#191c0c'],['photo','site_photo','#f6efe8','#f0e4d7','#6e5236','#23180d'],['lamp','site_lamp','#1c1107','#f7eee7','#e5a85c','#f0eae4']];
 const PAPERS=['soft','bold','line'];
-const CARDS=[['glass','E · 유리 패널'],['ticket','A · 티켓'],['tarot','C · 타로 프레임'],['page','D · 접힌 책장']];
+const CARDS=[['glass','유리 패널'],['receipt','영수증'],['ticks','모서리 눈금'],['type','타자기'],['slab','석판']];
 const CHECK='<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 /* 소품: 쪽지·구겨진 쪽지·노트·편지·문서·휴대폰(메시지·잠금화면) · 처음엔 접힌 카드, 보는 사람마다 눌러서 펼침 */
 const PROPOPEN=(()=>{try{return new Set(JSON.parse(localStorage.getItem('yull.propopen')||'[]'))}catch(e){return new Set()}})(),PROPANIM=new Set();
@@ -2783,7 +2780,7 @@ function htmlDoc(s,ooc){
   const css=[...document.querySelectorAll('style')].map(x=>x.textContent).join('\n');
   EXPV={ended:!!s.ended,role:s.myRole,roles:expRoles(s)};let body;try{body=withNames(s.players,()=>s.log.map(e=>entry(e,false)).join(''))}finally{EXPV=null}
   const o=ooc&&s.ooc.length?`<h2 style="font:700 22px 'Gowun Batang',serif;margin:40px 0 12px">${tH('ooc_title')}</h2>`+s.ooc.map(x=>`<p class="small">${hm(x.at)} ${esc(x.name)}: ${esc(x.text)}</p>`).join(''):'';
-  return`<!DOCTYPE html><html lang="ko" data-site="${esc(siteNow())}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(s.title)}</title><link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Nanum+Myeongjo:wght@400;700&family=Noto+Serif+KR:wght@400;700&family=Hahmlet:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet"><style>${css}</style><style>:root{--fs:"${esc(V.fs)}";--fa:"${esc(V.fa)}"}main{max-width:760px;margin:0 auto;padding:32px 20px;display:flex;flex-direction:column;gap:18px}</style></head><body><main data-card="${esc(V.card)}" data-paper="${esc(V.paper)}" style="--notch:var(--bg)"><h1 style="font:700 36px/1.1 'Gowun Batang',serif;margin:0">${esc(s.title)}</h1><p class="small">${day(s.started)}</p>${body}${o}</main></body></html>`;
+  return`<!DOCTYPE html><html lang="ko" data-site="${esc(siteNow())}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(s.title)}</title><link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Nanum+Myeongjo:wght@400;700&family=Noto+Serif+KR:wght@400;700&family=Hahmlet:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet"><style>${css}</style><style>:root{--fs:"${esc(V.fs)}";--fa:"${esc(V.fa)}"}main{max-width:760px;margin:0 auto;padding:32px 20px;display:flex;flex-direction:column;gap:18px}</style></head><body><main data-card="${esc(V.card)}" data-paper="${esc(V.paper)}" style="--notch:var(--bg)"><h1 style="font:700 36px/1.1 'Gowun Batang',serif;margin:0">${esc(s.title)}</h1><p class="small">${day(s.started)}</p>${body}${o}</main></body></html>`;
 }
 let dl=null;
 (async()=>{try{dl=await window.claude?.use?.('downloads')}catch(e){}})();
