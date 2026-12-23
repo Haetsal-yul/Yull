@@ -11,7 +11,11 @@
 <meta name="theme-color" content="#4B2447">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=Nanum+Myeongjo:wght@400;700&family=Noto+Serif+KR:wght@400;700&family=Hahmlet:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<!-- 늘 쓰는 글꼴만 · 나머지(편지·문서 소품, 카드 번호, 본명조)는 쓸 때 app.js의 needFont가 불러옴 -->
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=IBM+Plex+Sans+KR:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js">
 <link rel="stylesheet" href="style.css?v=bdb1f289dd">
 </head>
 <body>
@@ -201,10 +205,10 @@
   </section>
 </div></section>
 
-<script src="texts.js?v=c2fbce58b1"></script>
-<script src="editor.js?v=1c4008a51c"></script>
+<script src="texts.js?v=d9938e0bef"></script>
+<script src="scenario.js?v=f12afae1f1"></script>
 <script src="audit.js?v=b27c4bf7df"></script>
-<script src="app.js?v=0a5bf268a1"></script>
-<script type="module" src="fb.js?v=61fdac450f"></script>
+<script id="appjs" data-ed="editor.js?v=077e4dfb64" data-edt="texts-editor.js?v=deb28dbec6" src="app.js?v=4acfb616bc"></script>
+<script type="module" src="fb.js?v=237958ca72"></script>
 </body>
 </html>

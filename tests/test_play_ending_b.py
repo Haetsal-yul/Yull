@@ -4,6 +4,12 @@ OUT=_os.path.join(HERE,'out');_os.makedirs(OUT,exist_ok=True)
 FIX=_os.path.join(HERE,'fixtures','seorikkot.json')
 import asyncio, json, sys
 from playwright.async_api import async_playwright
+# 피드 대조: 바뀐 기록만 다시 그린 화면이, 통째로 다시 그린 화면과 같은지 (구르는 중 · 막 떠오르는 중은 건너뜀)
+FEEDCMP="""()=>{window.__cmp={n:0,bad:[]};
+ const norm=()=>[...document.querySelectorAll('#feed > *')].map(x=>{const c=x.cloneNode(true);[c,...c.querySelectorAll('*')].forEach(y=>{y.classList&&y.classList.remove('ent','done','pop');y.removeAttribute&&y.removeAttribute('style');if(y.getAttribute&&y.getAttribute('class')==='')y.removeAttribute('class')});return c.outerHTML});
+ setInterval(()=>{const f=document.querySelector('#feed');if(!f||!f.children.length||f.querySelector('[data-anim]')||!document.querySelector('#play').classList.contains('on'))return;
+  renderFeed();if(f.querySelector('[data-anim]'))return;const a=norm();const id=f.dataset.id;f.dataset.id='';renderFeed();const b=norm();window.__cmp.n++;
+  const i=a.findIndex((x,k)=>x!==b[k]);if((a.length!==b.length||i>=0)&&window.__cmp.bad.length<5)window.__cmp.bad.push([a.length,b.length,String(a[i]).slice(0,300),String(b[i]).slice(0,300)])},650)}"""
 U='http://localhost:8765/index.html?mock'
 F=FIX
 async def nav(pg,v): await pg.evaluate(f"(document.querySelector('[data-v={v}]')||document.querySelector('[data-go={v}]')).click()");await pg.wait_for_timeout(250)
@@ -67,7 +73,7 @@ async def main():
     async with async_playwright() as p:
         b=await p.chromium.launch();ctx=await b.new_context(viewport={'width':1400,'height':1000},color_scheme='dark');errs=[]
         A=await ctx.new_page();await A.add_init_script('window.__yullAuditLocal=true');A.on('pageerror',lambda e:errs.append(str(e)));A.on('dialog',lambda d:asyncio.ensure_future(d.accept()))
-        await A.goto(U);await A.wait_for_timeout(500)
+        await A.goto(U);await A.wait_for_timeout(500);await A.evaluate(FEEDCMP)
         await A.fill('#gId','yull');await A.fill('#gPw','secret1');await A.fill('#gPw2','secret1');await A.click('#gSubmit');await A.wait_for_timeout(600)
         await nav(A,'chars');await A.fill('#pname','윤도하');await A.fill('#pnick','도하');await A.click('#psave');await A.wait_for_timeout(300)
         await nav(A,'write');await A.wait_for_timeout(300)
@@ -92,5 +98,5 @@ async def main():
                 else: idle=0
             s=await st(A);print(start,'->',' > '.join(seen),'\n   ended',s['ended'],'vars',s['vars'],'pos',s['pos'],'items',s['items'],'clues',s['clues'])
         await A.locator('#feed').screenshot(path=_os.path.join(OUT,'t80_feed.png'))
-        print('AUDIT',json.dumps([{k:v for k,v in x.items() if k in ('why','me')}|{'sc':x['before']['scene'],'to':x['after']['scene']} for x in (await A.evaluate('()=>window.__auditFails||[]'))],ensure_ascii=False)[:3000]);print('ERR',errs);await b.close()
+        print('AUDIT',json.dumps([{k:v for k,v in x.items() if k in ('why','me')}|{'sc':x['before']['scene'],'to':x['after']['scene']} for x in (await A.evaluate('()=>window.__auditFails||[]'))],ensure_ascii=False)[:3000]);print('ERR',errs);cmp=await A.evaluate('window.__cmp');print('피드 대조',cmp['n'],'번');errs+=[f'피드 대조 다름: {x}' for x in cmp['bad']]+([] if cmp['n']>20 else ['피드 대조 횟수가 너무 적음']);await b.close()
 asyncio.run(main())

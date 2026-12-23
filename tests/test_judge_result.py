@@ -22,7 +22,7 @@ async def main():
         await ctx.grant_permissions(['clipboard-read', 'clipboard-write'], origin='http://localhost:8765')
         errs = []
         A = await ctx.new_page(); A.on('pageerror', lambda e: errs.append('A ' + str(e)))
-        A.on('console', lambda m: errs.append('A ' + m.text) if m.type == 'error' else None)
+        A.on('console', lambda m: errs.append('A ' + m.text) if m.type == 'error' and 'localhost' in (m.location or {}).get('url','localhost') else None)
         await A.goto(U); await A.wait_for_timeout(500)
         await A.fill('#gId', 'yull'); await A.fill('#gPw', 'secret1'); await A.fill('#gPw2', 'secret1'); await A.click('#gSubmit')
         await A.wait_for_timeout(600)
@@ -34,7 +34,7 @@ async def main():
         inv = (await A.inner_text('#invList code')).strip()
 
         B = await ctx.new_page(); B.on('pageerror', lambda e: errs.append('B ' + str(e)))
-        B.on('console', lambda m: errs.append('B ' + m.text) if m.type == 'error' else None)
+        B.on('console', lambda m: errs.append('B ' + m.text) if m.type == 'error' and 'localhost' in (m.location or {}).get('url','localhost') else None)
         await B.goto(U); await B.wait_for_timeout(500)
         await B.click('#gateTabs [data-g=up]')
         await B.fill('#gId', 'seoha'); await B.fill('#gPw', 'pass123'); await B.fill('#gPw2', 'pass123'); await B.fill('#gInv', inv)

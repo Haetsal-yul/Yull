@@ -10,7 +10,7 @@ async def st(A): return await A.evaluate("()=>{const R=window.__yull.room();retu
 async def main():
     errs=[];bad=[]
     async with async_playwright() as p:
-        b=await p.chromium.launch();A=await b.new_page(viewport={'width':1400,'height':1000});A.on('pageerror',lambda e:errs.append(str(e)));A.on('dialog',lambda d:asyncio.ensure_future(d.accept()))
+        b=await p.chromium.launch();A=await b.new_page(viewport={'width':1400,'height':1000});await A.add_init_script('window.__yullAuditLocal=true');A.on('pageerror',lambda e:errs.append(str(e)));A.on('dialog',lambda d:asyncio.ensure_future(d.accept()))
         await A.goto(U);await A.wait_for_timeout(400)
         await A.fill('#gId','yull');await A.fill('#gPw','secret1');await A.fill('#gPw2','secret1');await A.click('#gSubmit');await A.wait_for_timeout(700)
         await nav(A,'chars');await A.fill('#pname','윤도하');await A.click('#psave');await A.wait_for_timeout(300)
@@ -37,6 +37,9 @@ async def main():
                 await A.click(f'.testbar [data-lspk="{w}"]');await A.wait_for_timeout(200)
                 at=(await st(A))['sp'][w]['s']
                 if at=='DA':
+                    await A.locator('#lockGo').click();await A.wait_for_timeout(700)   # 틀린 답(00) 한 번: 틀린 횟수 1 · 남은 기회 표시
+                    k=(await st(A))['sp'][w]['k'];left=await A.locator('#stage .lk-left').all_text_contents();print(w,'wrong try k',k,left)
+                    if k!=1 or left!=['1/3']: bad.append(f'틀린 횟수 표시가 다름: k={k} {left}')
                     before=await A.locator('#stage .dial b').all_text_contents()
                     for i,v in enumerate([1,2]):
                         for _ in range(v): await A.locator(f'#stage [data-dial="{i}"][data-d="1"]').click();await A.wait_for_timeout(80)
@@ -61,6 +64,7 @@ async def main():
                 await A.wait_for_timeout(400)
             s=await st(A);print('final:',s)
             if not s['ended']: bad.append('정답을 냈는데 합류 · 끝까지 가지 않음: '+json.dumps(s,ensure_ascii=False))
+        print('AUDIT',await A.evaluate("()=>JSON.stringify(window.__auditFails||[])"))
         await b.close()
     print('BAD',bad);print('ERR',errs+bad)
 asyncio.run(main())

@@ -114,13 +114,16 @@ async function real() {
       q => cb(q.docs.map(x => { const v = x.data({ serverTimestamps: 'estimate' }); return { ...v, id: x.id, createdAt: ms(v.createdAt) || Date.now() }; }))),
     watchRoom: (rid, cb) => F.onSnapshot(d('rooms', rid),
       x => { if (!x.exists()) return cb(null); const v = x.data({ serverTimestamps: 'estimate' }); cb({ ...v, id: x.id, createdAt: ms(v.createdAt) || Date.now() }); }),
-    watchLog: (rid, cb) => F.onSnapshot(F.query(F.collection(db, 'rooms', rid, 'log'), F.orderBy('at')),
-      q => cb(q.docs.map(x => { const v = x.data({ serverTimestamps: 'estimate' }); return { ...v, id: x.id, at: ms(v.at) || Date.now() }; }))),
+    /* 기록은 한 줄 늘 때마다 전체 목록이 다시 오므로, 바뀐 줄만 새로 풀고 나머지는 전에 푼 것을 그대로 씀 */
+    watchLog: (rid, cb) => { const memo = new Map(), un = x => { const v = x.data({ serverTimestamps: 'estimate' }); return { ...v, id: x.id, at: ms(v.at) || Date.now() }; };
+      return F.onSnapshot(F.query(F.collection(db, 'rooms', rid, 'log'), F.orderBy('at')), q => {
+        q.docChanges().forEach(c => { if (c.type === 'removed') memo.delete(c.doc.id); else memo.set(c.doc.id, un(c.doc)); });
+        cb(q.docs.map(x => memo.get(x.id) || un(x)));
+      }); },
     getLog: async rid => (await F.getDocs(F.query(F.collection(db, 'rooms', rid, 'log'), F.orderBy('at')))).docs.map(x => { const v = x.data(); return { ...v, id: x.id, at: ms(v.at) }; }),
     watchOoc: (rid, cb) => F.onSnapshot(F.query(F.collection(db, 'rooms', rid, 'ooc'), F.orderBy('at')),
       q => cb(q.docs.map(x => { const v = x.data({ serverTimestamps: 'estimate' }); return { ...v, id: x.id, at: ms(v.at) || Date.now() }; }))),
     getOoc: async rid => (await F.getDocs(F.query(F.collection(db, 'rooms', rid, 'ooc'), F.orderBy('at')))).docs.map(x => { const v = x.data(); return { ...v, id: x.id, at: ms(v.at) }; }),
-    /* 규칙 점검: 조각 하나씩 써 보고 통과/거절만 돌려줌 */
     /* 입력 중 표시: 자리(A/B)마다 문서 하나 · ch = 'ic' 캐릭터 대사 · 'ooc' 잡담 · '' 멈춤 */
     watchTyping: (rid, cb) => F.onSnapshot(F.collection(db, 'rooms', rid, 'typing'),
       q => { const o = {}; q.docs.forEach(x => { const v = x.data({ serverTimestamps: 'estimate' }); o[x.id] = { ch: v.ch || '', by: v.by, at: ms(v.at) || 0 }; }); cb(o); }, () => {}),
@@ -140,30 +143,6 @@ async function real() {
       if (n > 1) throw Object.assign(new Error('repeat'), { code: 'rate-repeat' });
       tx.update(rref, { ooc: now, oocText: e.text, oocRep: n });
       tx.set(F.doc(db, 'rooms', rid, 'ooc', e.id), { ...e, by: me, at: now });
-    }),
-    /* 준비 완료: 둘 다 눌렸으면 같은 거래 안에서 다음 장면으로 */
-    ready: (rid, role, val, advance) => F.runTransaction(db, async tx => {
-      const me = auth.currentUser.uid, rref = d('rooms', rid), r = await tx.get(rref), rd = r.data(), st = rd.state;
-      if (st.ended) return;
-      const ready = { ...st.ready, [role]: val };
-      const res = ready.A && ready.B ? advance(rd) : null;
-      if (!res) { tx.update(rref, { state: { ...st, ready } }); return; }
-      const lref = F.doc(F.collection(db, 'rooms', rid, 'log'));
-      if (res.end) {
-        tx.update(rref, { state: { ...st, ready: { A: false, B: false }, ended: true } });
-        tx.set(lref, { t: 'sys', text: res.text, by: me, at: F.serverTimestamp() });
-      } else {
-        tx.update(rref, { state: { scene: res.scene, ready: { A: false, B: false }, check: null, ended: false } });
-        tx.set(lref, { t: 'scene', node: res.scene, name: res.name || res.scene, goal: res.goal, by: me, at: F.serverTimestamp() });
-      }
-    }),
-    /* 판정: 이미 누가 굴렸으면 무시 */
-    roll: (rid, scene, check, entry) => F.runTransaction(db, async tx => {
-      const rref = d('rooms', rid), r = await tx.get(rref), st = r.data().state;
-      if (st.check || st.ended || st.scene !== scene) return false;
-      tx.update(rref, { state: { ...st, check } });
-      tx.set(F.doc(db, 'rooms', rid, 'log', entry.id), { ...entry, by: auth.currentUser.uid, at: F.serverTimestamp() });
-      return true;
     }),
     /* 진행: fn(방 데이터) → { state, logs } 를 한 거래로 씀. fn 이 null 이면 아무것도 안 함 */
     step: (rid, fn) => F.runTransaction(db, async tx => {
@@ -271,20 +250,6 @@ function mock() {
       if (now - rt.ooc <= 800) throw err('permission-denied');
       Object.assign(rt, { ooc: now, oocText: e.text, oocRep: n });
       (db.oocs[id] = db.oocs[id] || []).push({ ...e, by: session, at: now }); put();
-    },
-    ready: async (id, role, val, advance) => {
-      db = load(); const r = db.rooms[id], st = r.state; if (st.ended) return;
-      st.ready = { ...st.ready, [role]: val };
-      const res = st.ready.A && st.ready.B ? advance(clone(r)) : null;
-      if (res) {
-        if (res.end) { st.ready = { A: false, B: false }; st.ended = true; db.logs[id].push({ t: 'sys', id: rid(), text: res.text, by: session, at: Date.now() }); }
-        else { r.state = { scene: res.scene, ready: { A: false, B: false }, check: null, ended: false }; db.logs[id].push({ t: 'scene', id: rid(), node: res.scene, name: res.name || res.scene, goal: res.goal, by: session, at: Date.now() }); }
-      }
-      put();
-    },
-    roll: async (id, scene, check, entry) => {
-      db = load(); const st = db.rooms[id].state; if (st.check || st.ended || st.scene !== scene) return false;
-      st.check = check; db.logs[id].push({ ...entry, by: session, at: Date.now() }); put(); return true;
     },
     step: async (id, fn) => {
       db = load(); const r = db.rooms[id]; if (!r) return null;

@@ -10,18 +10,19 @@
 | `style.css` | 사이트 모양 (테마 · 카드 모양 · 버튼 등) |
 | `app.js` | 화면 동작 (로비 · 놀이 · 기록 · 캐릭터 · 내 화면 · 관리자) |
 | `texts.js` | 화면에 나오는 안내 문구 모음 |
+| `texts-editor.js` | 시나리오 편집기에서만 보이는 문구 (편집기를 열 때만 불러옴) |
+| `scenario.js` | 시나리오 읽기 · 해석 · 점검 (플레이와 편집기가 함께 씀) |
 | `audit.js` | 진행 점검 (규칙과 같은 조건을 화면에서 미리 확인) |
-| `editor.js` | 노드 시나리오 편집기 (PC 전용) · 시나리오 읽기와 점검 |
+| `editor.js` | 노드 시나리오 편집 화면 (PC 전용 · 관리자가 편집기를 열 때만 불러옴) |
 | `fb.js` | Firebase 연결 (계정, 초대 코드, 캐릭터, 시나리오, 방, 기록, 잡담) |
 | `firestore.rules` | 데이터베이스 접근 규칙 · Firebase 콘솔의 Firestore → 규칙 탭에 붙여넣는 원본 |
 | `tests/` | 회귀 시험 (아래 '시험 돌리기') |
 | `tools/stamp.py` | 올리기 전에 파일 주소의 `?v=` 값을 새로 매김 (아래 '올리기 전에') |
-| `sounds/` | 기본 음원 (환경음 · 창가의 빗소리, 빗소리) |
 | `README.md` | 이 설명 |
 
 ## 문구 고치기
 
-1. 저장소에서 `texts.js`를 연다.
+1. 저장소에서 `texts.js`를 연다. (편집기 안의 문구는 `texts-editor.js`)
 2. 오른쪽 위 연필 모양(Edit this file)을 누른다.
 3. 따옴표 `'…'` 안의 글자만 고친다.
    - `{이름}`, `{목표}`처럼 중괄호로 된 부분은 실제 값이 들어가는 빈칸이라 지우지 않는다.
@@ -37,7 +38,7 @@
 
 ## 올리기 전에 (코드를 고쳤을 때)
 
-`python3 tools/stamp.py` 를 한 번 실행한 뒤 올린다. index.html이 불러오는 `style.css · app.js · texts.js · editor.js · audit.js · fb.js` 주소 끝의 `?v=` 값이 파일 내용에 맞게 바뀐다.
+`python3 tools/stamp.py` 를 한 번 실행한 뒤 올린다. index.html이 불러오는 `style.css · app.js · texts.js · texts-editor.js · scenario.js · editor.js · audit.js · fb.js` 주소 끝의 `?v=` 값이 파일 내용에 맞게 바뀐다.
 이걸 빼먹으면 올린 직후 몇 분 동안 브라우저가 예전 파일과 새 파일을 섞어 써서, 문구 자리에 `k_g_hi` 같은 키 이름이 보이거나 화면이 깨질 수 있다.
 (`texts.js`만 GitHub 웹에서 문구를 고친 경우엔 생략해도 큰 문제는 없다. 몇 분 뒤 저절로 맞춰진다.)
 
@@ -57,6 +58,7 @@
 | `test_gongsu_order.py` | 공이 B일 때 판정 주사위 좌우 · 옆 칸 순서 |
 | `test_choice_cond.py` | 선택지 조건: 맞는 것만 누를 수 있고 안 맞는 것은 흐리게 · 편집기 조건 줄(`fixtures/cond.json`) |
 | `test_split_lock.py` | 갈라진 길 안의 다이얼 · 순서 자물쇠를 돌리고 풀어 합류까지(`fixtures/split_lock.json`) |
+| `test_long_room.py` | 긴 방에서 한 줄 보낼 때 새 줄만 그리는지 · 사진이 대사마다 복사되지 않는지 · 플레이어는 편집기를 받지 않는지 · 기록 탭 방 목록 |
 | `test_screens.py` | 화면 한 바퀴(자정 플럼 · 낮, PC · 휴대폰)에서 문구 키가 그대로 보이지 않는지 · 전체 내보내기 파일 |
 
 모두 `?mock` 모드로 돌아서 실제 서버와 계정에는 영향이 없다. 찍은 화면은 `tests/out/`에 남는다(저장소에는 올라가지 않음).
