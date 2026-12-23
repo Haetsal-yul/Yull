@@ -82,7 +82,10 @@ async def play(P,name,pick,react):
         s=await st(P['A']);cur=s['scene']+(f"[{s['sp']['A']['s']}|{s['sp']['B']['s']}]" if s['sp'] else '')
         if not seen or seen[-1]!=cur: seen.append(cur)
         if s['ended']: break
-        before=len(errs);d=await step(P,pick,done,react);await fails(P,f'{name} {cur}')
+        before=len(errs);
+        # together: 두 사람이 정말 동시에 누름 (겹치는 저장이 오류로 보이지 않고 한 번만 진행되는지)
+        d=any(await asyncio.gather(*[step({w:pg},pick,done,react) for w,pg in P.items()])) if pick.get('together') else await step(P,pick,done,react)
+        await fails(P,f'{name} {cur}')
         if len(errs)>before+3: break
         if d: idle=0
         else:
@@ -136,11 +139,14 @@ async def main():
         await nav(A,'admin');await A.fill('#invNote','시험');await A.click('#invForm button');await A.wait_for_selector('#invList code',timeout=15000);inv=(await A.inner_text('#invList code')).strip()
         B=await signup(c2,'seoha',inv);await char(B,'한서하');P={'A':A,'B':B}
         await room(A,B,'갈라진 길 자물쇠');await play(P,'갈라진 길',{'A':0,'B':0,'pos':'A','last':False},{})
+        for w,pg in P.items():   # 합류하자마자 엔딩: '다시 만남' 줄과 상대 길의 기록이 두 사람 모두에게 보여야 함
+            f=await pg.inner_text('#feed');miss=[x for x in ('두 사람이 다시 만났다','맞춘 조각','다이얼 상자','그림 조각') if x not in f]
+            if miss or await pg.locator('#feed .coinlog.spl').count()<2: errs.append(f'합류 뒤 엔딩 · {w} 화면에 없는 것: {miss}')
         await room(A,B,'서리꽃 산장 (점검용)');await talk(P);await fails(P,'대화')
         await play(P,'서리꽃 1',{'A':0,'B':0,'pos':'A','last':False},{'S2':'imatch'})
         await nav(B,'log');await B.wait_for_timeout(1500);tx=await B.evaluate("async()=>await window.__yull.txt()")
         if '다행이다.' not in tx or '══' not in tx: errs.append('기록 저장에 대사 또는 엔딩이 없음')
-        await room(A,B,'서리꽃 산장 (점검용)');await play(P,'서리꽃 2',{'A':1,'B':1,'pos':'B','last':True},{'S3':'iband'})
+        await room(A,B,'서리꽃 산장 (점검용)');await play(P,'서리꽃 2',{'A':1,'B':1,'pos':'B','last':True,'together':True},{'S3':'iband'})
         for w,pg in P.items():   # 나가면 로비에 방 셋이 다 보임
             await nav(pg,'play');await clk(pg,'#hOut',1500);n=await pg.locator('#lbRooms [data-room]').count()
             if n!=3: errs.append(f'{w} 로비 방 수 {n} (3이어야)')

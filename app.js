@@ -491,6 +491,9 @@ const P=t0=>YullEditor.plain(t0||'');
 /* 비밀 쪽지 · 역할 지정 시스템 창: 내 역할 몫만 보임 (화면·기록·내보내기 모두) */
 const visible=(log,role,slot)=>spView(visible0(log,role,slot),slot);
 function spView(log,slot){
+  /* 합류하자마자 끝난 판에는 '다시 만남' 줄이 없으므로, 그 갈라진 길의 마지막 기록 뒤에 채움 */
+  if(log.some(e=>e.t==='end')){const open=new Set(log.filter(e=>e.t==='split').map(e=>e.sg));log.forEach(e=>{if(e.t==='joined')open.delete(e.sg)});
+    open.forEach(g=>{let i=-1;log.forEach((e,k)=>{if(e.sg===g)i=k});log=[...log.slice(0,i+1),{t:'joined',id:'j'+g,sg:g},...log.slice(i+1)]})}
   const joined=new Set(log.filter(e=>e.t==='joined').map(e=>e.sg));if(!log.some(e=>e.sp))return log;
   const hold={},out=[];
   log.forEach(e=>{if(e.sp&&e.sp!==slot){if(joined.has(e.sg))(hold[e.sg]=hold[e.sg]||[]).push(e);return}
@@ -530,6 +533,10 @@ async function act(fn,opt){let tried=null;try{return await RAPI().step(ROOM.id,r
     if(res&&res.state)MYLAST=res.state;return res})}
   catch(e){if(e&&e.code==='self-check'){noteFail('self',e,{...(tried||{}),why:e.why});toast(t('err_self'));return null}
     const denied=e&&(e.code==='permission-denied'||e.code==='not-found');
+    /* 두 사람이 거의 동시에 진행하면 늦은 쪽 저장은 거절됨(이미 상대가 진행함). 방 상태가 그새 바뀌었으면 새 상태로 한 번만 다시 해 보고, 그래도 거절되면 그때 오류로 알림 */
+    if(denied&&!(opt&&opt.again)&&tried&&ROOM&&!ROOM.local&&window.YullAudit){const id=ROOM.id,moved=()=>ROOM&&ROOM.id===id&&!YullAudit.eq(ROOM.state,tried.before);
+      for(let i=0;i<12&&ROOM&&ROOM.id===id&&!moved();i++)await new Promise(r=>setTimeout(r,100));
+      if(moved())return act(fn,{...(opt||{}),again:true})}
     /* 원인 찾기: 판정이 거절되면 기록 없이 방 상태만 한 번 더 써 봄 → 되면 기록 쪽 규칙 문제(게임은 이어짐), 안 되면 방 상태 쪽 규칙 문제 */
     if(denied&&opt&&opt.retryNoLog&&ROOM&&!ROOM.local&&tried&&(tried.logs||[]).length){
       try{const ok=await RAPI().step(ROOM.id,rd=>{const res=fn(rd);return res?{state:res.state,logs:[]}:null});
@@ -606,7 +613,10 @@ const mySub=s=>{const sub=s&&s.sp&&speaker?s.sp[speaker]:null;return sub?scen(s.
 const joinReady=st=>st&&st.sp&&st.sp.A&&st.sp.B&&st.sp.A.s&&st.sp.A.s===st.sp.B.s;
 async function joinMove(){
   await act(rd=>{const st=rd.state,ps=scen(rd.src);if(st.ended||!joinReady(st))return null;const J=ps.nodes[st.sp.A.s];if(!J||J.t!=='join')return null;
-    return moveTo(rd,J.next,[],undefined,undefined,[{t:'joined',id:uid(),sg:st.sp.g}])});
+    const m=moveTo(rd,J.next,[],undefined,undefined,[{t:'joined',id:uid(),sg:st.sp.g}]);
+    /* 합류하자마자 엔딩이면 '다시 만남' 줄은 저장하지 않음: 서버 규칙(4-35)은 이 줄을 장면이 바뀔 때만 받음 → 화면에서는 spView가 채움 */
+    if(m&&m.state&&m.state.ended)m.logs=(m.logs||[]).filter(e=>e.t!=='joined');
+    return m});
 }
 /* 갈라진 동안의 서랍: 내 길의 장면 + 상대가 어느 장면에 있는지 */
 async function soloNext(){
