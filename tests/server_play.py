@@ -11,6 +11,9 @@ async def nav(pg,v): await pg.evaluate(f"(document.querySelector('[data-v={v}]')
 async def st(pg): return await pg.evaluate("()=>{const R=window.__yull.room();return R&&{scene:R.state.scene,ended:R.state.ended,sp:R.state.sp||null,items:R.state.items||{},roles:R.state.roles,pos:R.state.pos,tries:R.state.tries||0}}")
 async def vis(pg,sel):
     l=pg.locator(sel);return await l.count()>0 and await l.first.is_visible()
+async def can(pg,sel,vis=True):
+    # 지금 누를 수 있고 아직 안 누른 버튼인지 한 번에 확인 (따로따로 물으면 그 사이 상대가 진행해 버튼이 사라질 수 있음)
+    return await pg.evaluate("([s,v])=>{const e=document.querySelector(s);return !!e&&!e.disabled&&e.getAttribute('aria-pressed')!=='true'&&(!v||e.getClientRects().length>0)}",[sel,vis])
 async def clk(pg,sel,ms=300):
     try: await pg.locator(sel).first.click(timeout=2500);ok=True
     except Exception: ok=False   # 상대가 먼저 진행해서 버튼이 바뀐 경우
@@ -28,7 +31,9 @@ async def useItem(pg,iid):
     tb=pg.locator('[data-bagtab]')
     for i in range(await tb.count()):
         if await vis(pg,f'[data-bagsel="{iid}"]'): break
-        await tb.nth(i).click();await pg.wait_for_timeout(200)
+        try: await tb.nth(i).click(timeout=2500)
+        except Exception: break
+        await pg.wait_for_timeout(200)
     await clk(pg,f'[data-bagsel="{iid}"]',250);await clk(pg,'[data-baguse]',700)
     if await vis(pg,'#bagPanel') and await vis(pg,'#bagBtn'): await clk(pg,'#bagBtn',200)
 async def lock(pg,sid,wrong):
@@ -38,7 +43,7 @@ async def lock(pg,sid,wrong):
         want=[1,2,3,1] if sid=='L1' else [1,2]
         for i,v in enumerate(want):
             for _ in range(10):
-                if (await pg.locator('#stage .dial b').nth(i).text_content()).strip()==str(v): break
+                if await pg.evaluate("i=>{const e=document.querySelectorAll('#stage .dial b')[i];return e?e.textContent.trim():'없음'}",i) in (str(v),'없음'): break
                 await clk(pg,f'#stage [data-dial="{i}"][data-d="1"]',50)
         await clk(pg,'#lockGo',800)
     elif await vis(pg,'#stage [data-ord-add]'):
@@ -46,19 +51,20 @@ async def lock(pg,sid,wrong):
         for i in (range(n) if wrong else good): await clk(pg,f'#stage [data-ord-add="{i}"]',120)
         await clk(pg,'#lockGo',800)
     elif await vis(pg,'#stage #lockIn'):
-        await pg.fill('#lockIn','아무 말' if wrong else '열세 칸');await clk(pg,'#lockGo',800)
+        try: await pg.fill('#lockIn','아무 말' if wrong else '열세 칸',timeout=2500)
+        except Exception: return
+        await clk(pg,'#lockGo',800)
 async def step(P,pick,done,react):
     did=False
     for w,pg in P.items():
         for sel in ['#feed [data-trev]','#feed [data-mrev]','#feed [data-coin]','#stage [data-coin]']:
-            if await vis(pg,sel) and not await pg.locator(sel).first.is_disabled(): await clk(pg,sel,500);did=True
+            if await can(pg,sel): await clk(pg,sel,500);did=True
         s=await st(pg)
         if not s or s['ended']: continue
         if s['scene']=='^':
             i='AB'.index(w)
             for sel in [f'#stage [data-role-pick="{i}"]',f'#stage [data-pos-pick="{pick["pos"]}"]','#stage [data-gate-ok]']:
-                l=pg.locator(sel)
-                if await l.count() and not await l.first.is_disabled() and await l.first.get_attribute('aria-pressed')!='true': await clk(pg,sel,500);did=True
+                if await can(pg,sel): await clk(pg,sel,500);did=True
             continue
         cur=s['sp'][w]['s'] if s['sp'] else s['scene'];it=react.get(cur)
         if it and (w,cur) not in done and s['items'].get(it,{}).get('h') in ('C',w): done.add((w,cur));await useItem(pg,it);did=True;continue
@@ -67,14 +73,13 @@ async def step(P,pick,done,react):
             wrong=(cur,'x') not in done;done.add((cur,'x'));await lock(pg,cur,wrong);did=True;continue
         for sel,ms in [(f'#stage [data-sopt="{pick[w]}"]',500),('#stage [data-solo-opt]:not([disabled])',600),('#stage [data-opt]:not([disabled])',700),('#stage [data-solo-roll]',2300),('#rollchk',2300),('#stage [data-solo-next]',700),('#stage [data-join]',700)]:
             l=pg.locator(sel)
-            if await vis(pg,sel) and not await l.first.is_disabled() and await l.first.get_attribute('aria-pressed')!='true':
-                n=await l.count();q=l.nth(n-1 if pick['last'] and 'opt]' in sel else 0)
+            if await can(pg,sel):
+                n=max(1,await l.count());q=l.nth(n-1 if pick['last'] and 'opt]' in sel else 0)
                 try: await q.click(timeout=2500);did=True
                 except Exception: pass
                 await pg.wait_for_timeout(ms);break
         else:
-            r=pg.locator(f'#stage [data-ready="{w}"]')
-            if await r.count() and await r.first.get_attribute('aria-pressed')!='true' and not await r.first.is_disabled(): await clk(pg,f'#stage [data-ready="{w}"]',500);did=True
+            if await can(pg,f'#stage [data-ready="{w}"]'): await clk(pg,f'#stage [data-ready="{w}"]',500);did=True
     return did
 async def play(P,name,pick,react):
     done=set();seen=[];idle=0
