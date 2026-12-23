@@ -125,7 +125,7 @@ const TEXT={
   /* ===== 4-1 · 노드 편집기 ===== */
   end_named:'엔딩 · {엔딩}',
   ed_t_start:'시작', ed_t_scene:'장면', ed_t_check:'탐색 장면', ed_t_end:'끝', ed_t_memo:'메모',
-  ed_t_clue:'단서 얻기', ed_t_clue_if:'단서 갈림', ed_t_choice:'선택지', ed_t_random:'무작위 갈림', ed_t_secret:'비밀 쪽지',
+  ed_t_clue_if:'단서 갈림', 
   ed_new_title:'새 시나리오', ed_first_scene:'첫 장면', ed_noname:'이름 없는 장면',
   /* ===== 4-2 · 단서 · 갈림 · 선택지 ===== */
   ed_t_choice:'선택지', ed_t_clue:'단서 얻기', ed_t_clueIf:'단서 갈림', ed_t_random:'무작위 갈림',
