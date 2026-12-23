@@ -1,0 +1,59 @@
+# 올릴 때마다 자동으로 시험 · 결과는 저장소의 Actions 탭에서 볼 수 있음
+name: 자동 시험
+on:
+  push:
+    paths-ignore: ['README.md', '.gitignore']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  code:
+    name: 코드 검사
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - name: 파일 주소(?v=)가 맞는지
+        run: python3 tools/stamp.py --check
+      - name: 빠진 이름이 없는지
+        run: |
+          npm install --no-save --no-package-lock --no-audit --no-fund eslint@9 globals@16
+          npx eslint --no-config-lookup -c tests/eslint.config.mjs app.js scenario.js editor.js audit.js fb.js texts.js texts-editor.js
+  screen:
+    name: 화면 시험
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: '3.13' }
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - run: python tests/run.py --retry
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: 화면, path: tests/out, if-no-files-found: ignore, retention-days: 7 }
+  server:
+    name: 실제 규칙 시험
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21 }
+      - uses: actions/setup-python@v7
+        with: { python-version: '3.13' }
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - uses: actions/cache@v6
+        with: { path: ~/.cache/firebase/emulators, key: emulators-16.0.1 }
+      - name: 가짜 Firebase에서 두 사람 플레이
+        run: npx --yes firebase-tools@16.0.1 emulators:exec --only auth,firestore --project yull-f248e "python tests/run.py server --retry"
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: 규칙 시험, path: tests/out, if-no-files-found: ignore, retention-days: 7 }

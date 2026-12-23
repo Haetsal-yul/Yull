@@ -906,7 +906,8 @@ function testPanel(s){if(!ROOM||!ROOM.local||!testTools)return'';
     <label class="ttc" style="margin-top:6px"><input type="checkbox" data-ttmute${st.mute?' checked':''}>${tH('tt_mute')}${oocMuted(curS())&&!st.mute?` <span class="small">(${tH('ed_split_mu')})</span>`:''}</label>
     <p class="small" style="margin:6px 0 0">${tH('tt_tip')}</p></div>`}
 /* 시험용 읽기 통로: ?mock 일 때만 */
-if(/[?&]mock\b/.test(location.search))window.__yull={card:p=>charFront(p),colors:()=>COLORS,room:()=>ROOM&&JSON.parse(JSON.stringify(ROOM)),txt:async()=>{const v=await viewedSession();return v?plain(v,false):''},html:async()=>{const v=await viewedSession();return v?htmlDoc(v,false):''}};
+/* 시험용 손잡이: ?mock, 또는 내 컴퓨터에서 가짜 서버로 돌리는 ?emu 에서만 */
+if(/[?&]mock\b/.test(location.search)||(/[?&]emu\b/.test(location.search)&&location.hostname==='localhost'))window.__yull={fail:()=>LASTFAIL,card:p=>charFront(p),colors:()=>COLORS,room:()=>ROOM&&JSON.parse(JSON.stringify(ROOM)),txt:async()=>{const v=await viewedSession();return v?plain(v,false):''},html:async()=>{const v=await viewedSession();return v?htmlDoc(v,false):''}};
 function setLocalSpeaker(w){if(!ROOM||!ROOM.local)return;LSPK=w;speaker=w;renderPlay()}
 function endTest(){closeRoom();renderPlay();show('write')}
 function testDialog(src){

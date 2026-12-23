@@ -29,6 +29,11 @@ async function real() {
   const forceLP = webkitOnly || new URLSearchParams(location.search).has('lp');
   const app = initializeApp(CONFIG), auth = A.getAuth(app),
     db = F.initializeFirestore(app, forceLP ? { experimentalForceLongPolling: true } : {});
+  /* 자동 시험용: 내 컴퓨터(localhost)에서 ?emu 로 열면 진짜 서버 대신 Firebase 에뮬레이터에 연결 · 실제 사이트 주소에서는 동작 안 함 */
+  if (location.hostname === 'localhost' && new URLSearchParams(location.search).has('emu')) {
+    A.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+    F.connectFirestoreEmulator(db, '127.0.0.1', 8080);
+  }
   const d = (...p) => F.doc(db, ...p);
   const ms = v => (v && v.toMillis ? v.toMillis() : 0);
   return {
